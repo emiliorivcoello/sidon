@@ -71,8 +71,10 @@ def bills(page: Page, shown: list[str]) -> list[tuple[str, str, int, int]]:
         times = [v for m, (_, v) in regular.paid(page, b).items() if m in shown]
         usual = analysis.average(times[-3:]) if times and b["every"] == "month" else b["amount"]
         out.append((b["name"], b["every"], usual * EVERY[b["every"]], sum(times)))
-    for b in regular.find(page, shown[-1]):
-        out.append((b.name, b.every, b.usual * EVERY[b.every], -sum(x["flow"] for i in b.ever if (x := page.tracker["lines"][i])["month"] in shown)))
+    found = regular.find(page, shown[-1])
+    for b in found:
+        which = f", around day {int(b.last[8:])}" if sum(o.name == b.name for o in found) > 1 else ""
+        out.append((b.name + which, b.every, b.usual * EVERY[b.every], -sum(x["flow"] for i in b.ever if (x := page.tracker["lines"][i])["month"] in shown)))
     return sorted(out, key=lambda b: (-b[2], b[0]))
 
 
@@ -112,7 +114,7 @@ def _state(page: Page, shown: list[str]) -> str:
     found = [f"{name(m)} is not complete yet." for m in shown if page.not_complete(m)]
     if len(found) > 3:
         found = [f"{len(found)} months are not complete yet, from {name(next(m for m in shown if page.not_complete(m)))}."]
-    return f'<div class="note wait"><b>The year {shown[0][:4]} can still change</b>{dashboard._list(found)}</div>' if found else ""
+    return dashboard._note("wait", f"The year {shown[0][:4]} can still change", found) if found else ""
 
 
 def _overview(page: Page, year: str) -> str:
@@ -297,7 +299,7 @@ def _portfolio(page: Page, year: str) -> str:
     chip = f'<span class="chip {dashboard._tone(total["growth"])}">{page.m(total["growth"], True)} <span class="lbl">growth in {year}</span></span>' if rows else ""
     inside = dashboard._big(page.m(sum(v["value"] for v in row.values())), chip)
     if rows:
-        inside += f'<div class="tiles">{dashboard._tile(f"Put in, {year}", page.m(total["put_in"], True), "--put")}{dashboard._tile(f"Growth, {year}", page.m(total["growth"], True), "--good")}</div>'
+        inside += f'<div class="tiles">{dashboard._tile(f"Put in, {year}", page.m(total["put_in"], True), "--put")}{dashboard._tile(f"Growth, {year}", page.m(total["growth"], True), "--good" if total["growth"] >= 0 else "--bad")}</div>'
     out = dashboard._card(f"Your investments in {name(shown[-1])}", inside, "lead") + dashboard._card("Value and money put in", dashboard._two_lines(page, shown[-1], shown))
     text = lambda i: f"New money {page.m(rows[i]['put_in'], True)}, growth {page.m(rows[i]['growth'], True)}" if i in rows else "A statement shows new money that Sidon does not count yet" if i in page.unread else "You type this value, so Sidon does not know its growth"  # noqa: E731
     out += dashboard._card(f"By account in {year}", dashboard._rows([_row(page.accounts[i]["name"], text(i), page.m(v["value"])) for i, v in sorted(row.items(), key=lambda x: -x[1]["value"])]), "wide")

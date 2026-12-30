@@ -66,8 +66,21 @@ def changes(home: Home) -> list[dict[str, Any]]:
         if not (gone or new or moved or values):
             continue
         late = not gone and not moved and {x[0] for x in new} | set(values) <= set(old["waiting"])
-        out.append({"month": month, "late": late, "text": _text(home, month, old, accounts, gone, new, moved, values, late)})
+        row = {"month": month, "late": late, "text": _text(home, month, old, accounts, gone, new, moved, values, late)}
+        # Only the categories are not the same, and Sidon is not the same.
+        out.append(row | ({"sorted": len(moved)} if old["version"] != __version__ and not (gone or new or values) else {}))
     return out
+
+
+def texts(rows: list[dict[str, Any]]) -> list[str]:
+    """1 sentence for each month. A new version of Sidon can sort the lines of all months in a better way, and that is 1 message."""
+    same = [r for r in rows if r.get("sorted")]
+    if len(same) < 2:
+        return [r["text"] for r in rows]
+    names = [name(r["month"]) for r in same]
+    where = f"{', '.join(names[:-1])} and {names[-1]}" if len(names) < 5 else f"the months from {names[0]} to {names[-1]}"
+    return [f"Sidon has a new version since you closed {where}. So {sum(r['sorted'] for r in same)} lines of these months have another category now. No line and no balance changed.",
+            *(r["text"] for r in rows if not r.get("sorted"))]  # fmt: skip
 
 
 def _compare(old: dict[str, list[Any]], now: dict[str, list[Any]]) -> tuple[list[Any], list[Any], list[Any]]:

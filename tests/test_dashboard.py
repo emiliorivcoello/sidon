@@ -230,7 +230,7 @@ def test_a_long_message_opens_and_a_short_one_stands_there():
     assert short.startswith("<div") and "points" not in short
     for items in (["One.", "Two.", "Three."], ["A long sentence. " * 12]):
         note = Page(dashboard._note("warn", "Missing data", items, "<p>The end.</p>"))
-        assert note.html.startswith("<details") and all(i in note.html for i in items) and ("3 points" in note.html) == (len(items) == 3)
+        assert note.html.startswith("<details") and all(i in note.html for i in items) and ('3<span class="lbl"> points' in note.html) == (len(items) == 3)
     assert "points" not in dashboard._note("warn", "2 closed months changed", ["One.", "Two."])  # The title has the number.
 
 

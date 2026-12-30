@@ -104,6 +104,25 @@ def test_a_new_version_of_sidon(user):
     assert texts(user)[0][1].endswith("Sidon has a new version since then.")
 
 
+def test_a_new_version_that_sorts_better_is_1_message(user):
+    keep(user, "everyday", "2031-05-01", "2031-05-31", 510_000, [("2031-05-05", "Example Foods", -10_000)])
+    user.save("accounts", [a | {"opening": None} for a in user.load("accounts")])
+    approve(user)
+    runs.run_both(user, "close", "2031-05")
+    runs.run_both(user, "close", "2031-06")
+    known = closed.read(user)
+    write_json(user.data / closed.FILE, {m: k | {"version": "0.0.1"} for m, k in known.items()})
+    user.save("rules", {"text": [{"match": "Example Foods", "category": "Household"}], "lines": {}})
+    runs.run_both(user, "refresh")
+    rows = closed.changes(user)
+    assert [r["month"] for r in rows] == ["2031-05", "2031-06"]
+    [text] = closed.texts(rows)
+    assert text == ("Sidon has a new version since you closed May 2031 and June 2031. So 2 lines of these months have another category now. No line and no balance changed.")
+    page = dashboard._warnings([], dashboard.Page(user))
+    assert "2 closed months changed" in page and page.count("<li>") == 1
+    assert closed.texts(rows[:1]) == [rows[0]["text"]] and "Household" in rows[0]["text"]
+
+
 def test_many_changes_stay_short(two):
     lines = [(f"2031-06-{d:02d}", f"Demo Shop {c}", -100 * d) for d, c in enumerate("ABCDEFGH", 1)]
     keep(two, "everyday", "2031-06-01", "2031-06-30", 500_000, lines)

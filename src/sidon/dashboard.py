@@ -158,8 +158,8 @@ class Page:
             over = [s for s in self.statements if s["account"] == i and s["start"] <= day < s["end"] and days_apart(s["start"], s["end"]) > 45]
             seen = self.tracker["balances"].get(month, {}).get(i)
             if a["kind"] in MARKET_KINDS and over and seen and seen["date"] < f"{month}-01":
-                out.append(f"{a['name']}: its statement goes from {day_name(over[0]['start'])} to {day_name(over[0]['end'])} and prints no value for {day_name(day)}. The net worth uses the last value before it, "
-                           f"{money.show(seen['amount'], self.currency)}.")  # fmt: skip
+                out.append(f"{a['name']}: its statement goes from {day_name(over[0]['start'])} to {day_name(over[0]['end'])} and prints no value for {day_name(day)}. The net worth uses the last value before it"
+                           f"{', and the money that went in or out since then' if seen.get('later') else ''}: {money.show(seen['amount'], self.currency)}.")  # fmt: skip
         return out
 
     def holdings(self, month: str) -> dict[str, int]:
@@ -304,7 +304,7 @@ SHORT_NOTE = 140
 def _note(kind: str, title: str, items: list[str], end: str = "") -> str:
     if len(items) <= 1 and sum(map(len, items)) <= SHORT_NOTE:
         return f'<div class="note {kind}"><b>{title}</b>{_list(items)}{end}</div>'
-    many = f' <span class="muted">{len(items)} points</span>' if len(items) > 1 and not re.search(r"\d", title.split()[0]) else ""
+    many = f' <span class="muted">{len(items)}<span class="lbl"> points</span></span>' if len(items) > 1 and not re.search(r"\d", title.split()[0]) else ""
     return (f'<details class="note {kind}"><summary><b>{title}{many}</b><span aria-hidden="true">&#8250;</span></summary>{_list(items)}{end}</details>')
 
 
@@ -316,10 +316,10 @@ def _warnings(found: list[str], page: Page) -> str:
     open_items = [i["text"] for i in found_open["items"] if i["id"] in found_open["open"]]
     if open_items:
         out += f'<div class="note err"><b>&#9888; {len(open_items)} open difference{"s" * (len(open_items) > 1)} between the systems</b>{_list(open_items[:5] + [f"The tab Analysis shows {len(open_items) - 5} more, in their months."] * (len(open_items) > 5))}</div>'
-    changed = [c["text"] for c in page.changed if not c["late"]]
-    if changed:
+    months = [c for c in page.changed if not c["late"]]
+    if changed := closed.texts(months):
         rest = [f"{len(changed) - 4} more closed months changed too."] if len(changed) > 5 else []
-        title = "A closed month changed" if len(changed) == 1 else f"{len(changed)} closed months changed"
+        title = "A closed month changed" if len(months) == 1 else f"{len(months)} closed months changed"
         out += _note("warn", title, changed[:4] + rest if rest else changed, '<p>If this is right, say to your assistant: "Close it again".</p>')
     missing = [m["text"] for m in page.missing]
     # An account counts from the day on which the user approves its starting balance.
@@ -641,9 +641,10 @@ def _portfolio(page: Page, month: str) -> str:
     chip = "" if step is None else f'<span class="chip {_tone(step)}">{page.m(step, True)} <span class="lbl">growth in {name(month)}</span></span>'
     inside = _big(page.m(p["value"]), chip)
     if p["growth"] is not None:
-        part = ("\u2212" if p["growth_percent"] < 0 else "+" if p["growth_percent"] else "") + f"{abs(p['growth_percent'])}%"
+        exact = 100 * p["growth"] / p["put_in"] if p["put_in"] else 0
+        part = ("\u2212" if exact < 0 else "+" if exact else "") + (f"{abs(exact):.0f}%" if abs(exact) >= 10 or not exact else f"{abs(exact):.1f}%" if abs(exact) >= 0.1 else f"{abs(exact):.2f}%")
         # The first statement can start at almost 0. Then a part of it says nothing.
-        tiles = [_tile("Put in", page.m(p["put_in"]), "--put"), _tile("Growth", page.m(p["growth"], True), "--good")]
+        tiles = [_tile("Put in", page.m(p["put_in"]), "--put"), _tile("Growth", page.m(p["growth"], True), "--good" if p["growth"] >= 0 else "--bad")]
         tiles += [_tile("In percent", f'<span class="num">{part}</span>')] if abs(p["growth_percent"]) <= MOST_GROWTH else []
         inside += f'<div class="tiles">{"".join(tiles)}</div>'
         inside += f'<p class="muted">Money that you put in is not growth. Sidon counts from your first value, on {day_name(since)}. That value counts as money that you put in.</p>'

@@ -105,6 +105,14 @@ The newest version is first. Each version says if Sidon calculates any number in
 - A rent that leaves your account on 1 March, 31 March, 30 April and 1 June is 1 payment for each month from March to June. Before, the page showed 2 payments in
   March and none in May.
 - If your months are very different from each other, the forecast says that it is only a rough guess.
+- If a loan statement prints a payment with its parts, such as principal 600.00, interest 1,100.00 and total 1,700.00, Sidon takes the whole payment. Before, it
+  could take the first part and say that the payment is too small. If the debt goes down each month, Sidon does not say this any more.
+- The last payment to a card with the last digits in its text is no spending, also if you have more accounts at the same bank and no statement shows the other side.
+- If a statement of an investment covers 3 months and lists each deposit, each month gets its own deposits. Before, all of them were in the last month, so the net
+  worth of the first months was too low. Sidon also reads the table of a broker with 1 column for money in and 1 for money out: a deposit that came back is no new
+  money. The cash at the start and at the end proves the table.
+- For a CSV file with the number of the card in a column, Sidon knows the account.
+- After an update that sorts shops better, Sidon says it 1 time for all closed months. A small loss of an investment shows "−0.3%" and not "0%", and has a red dot.
 
 **Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one. The net worth
 changes in each month in which a statement ends before the last day of the month. The spending grows by the interest of payments that Sidon did not join

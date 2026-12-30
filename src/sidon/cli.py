@@ -211,7 +211,7 @@ def cmd_refresh(home: Home, args: argparse.Namespace) -> None:
               "warnings": runs.warnings(home), "missing": [m["text"] for m in intake.coverage(home)],
               "dashboard": str(home.dashboard), "workbook": str(home.workbook)}  # fmt: skip
     if months := closed.changes(home):
-        result["closed_months"] = [("Expected: " if c["late"] else "") + c["text"] for c in months]
+        result["closed_months"] = [*("Expected: " + c["text"] for c in months if c["late"]), *closed.texts([c for c in months if not c["late"]])]
     if changed := interview.differs(home):
         result["details"] = changed
     if row["systems"]["comparison"] == "done":
@@ -503,7 +503,7 @@ def cmd_status(home: Home, args: argparse.Namespace) -> None:
     out({"version": __version__, **place, "started": True, "setup": "done" if step["id"] == "done" else step,
          "accounts": [f"{a['id']}: {a['name']} ({a['kind']}, {a['source']})" for a in home.load("accounts")],
          "statements": len(intake.store(home)), "missing": [m["text"] for m in intake.coverage(home)], "not_known": interview.gaps(home), "details": interview.differs(home),
-         "closed_months": [c["text"] for c in closed.changes(home)], "warnings": warnings + runs.warnings(home), "passcode": passcode.state(home),
+         "closed_months": closed.texts(closed.changes(home)), "warnings": warnings + runs.warnings(home), "passcode": passcode.state(home),
          **({"suggest": found} if (found := app.suggestion(home)) else {}), "saved_before": vault.exists(), "unsaved_work": not home.blank and vault.unsaved(home)})  # fmt: skip
 
 
