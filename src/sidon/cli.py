@@ -184,11 +184,14 @@ def cmd_refresh(home: Home, args: argparse.Namespace) -> None:
         month = month_check(args.month)
         if month >= home.today()[:7]:
             raise SidonError(f"{month_name(month)} has not ended yet.")
+    intake.look_again(home)
     row = runs.run_both(home, args.command, month)
     make(home)
     result = {"run": row["run"], "systems": row["systems"], "errors": row["errors"], "status": row.get("status"),
               "warnings": runs.warnings(home), "missing": [m["text"] for m in intake.coverage(home)],
               "dashboard": str(home.dashboard), "workbook": str(home.workbook)}  # fmt: skip
+    if changed := interview.differs(home):
+        result["details"] = changed
     if row["systems"]["comparison"] == "done":
         found = read_json(home.data / "comparison.json")["items"]
         result["differences"] = [f"{i['why'].upper()}: {i['text']}" for i in found if not month or i["month"] == month]
@@ -431,7 +434,7 @@ def cmd_status(home: Home, args: argparse.Namespace) -> None:
     step = setup_flow.question(home)
     out({"version": __version__, **place, "started": True, "setup": "done" if step["id"] == "done" else step,
          "accounts": [f"{a['id']}: {a['name']} ({a['kind']}, {a['source']})" for a in home.load("accounts")],
-         "statements": len(intake.store(home)), "missing": [m["text"] for m in intake.coverage(home)], "not_known": interview.gaps(home),
+         "statements": len(intake.store(home)), "missing": [m["text"] for m in intake.coverage(home)], "not_known": interview.gaps(home), "details": interview.differs(home),
          "warnings": warnings + runs.warnings(home), "passcode": passcode.state(home),
          "saved_before": vault.exists(), "unsaved_work": not home.blank and vault.unsaved(home)})  # fmt: skip
 

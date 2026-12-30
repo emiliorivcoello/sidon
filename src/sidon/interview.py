@@ -28,12 +28,15 @@ ASKS = {
 FORMS = {
     "type": "Text", "institution": "Text", "balance": '{"amount": "1000.00", "date": "YYYY-MM-DD"}. An amount alone means today',
     "limit": 'An amount, such as "2000.00"', "rate": 'A number in percent, such as "19.9"', "payment": 'An amount, such as "35.00"',
-    "due_day": "A number from 1 to 31", "ends": "A month, such as 2039-06",
+    "due_day": "A number from 1 to 31", "ends": "A month, such as 2039-06", "number": "The last 3 or 4 digits, never more",
 }  # fmt: skip
 WORDS = {
     "type": "type", "institution": "bank or company", "balance": "balance", "limit": "credit limit", "rate": "interest rate",
-    "payment": "monthly payment", "due_day": "payment day", "ends": "end date",
+    "payment": "monthly payment", "due_day": "payment day", "ends": "end date", "number": "last digits of the number",
 }  # fmt: skip
+#: Sidon needs these before the first statement, to know which file belongs to which account. A statement often prints the rest.
+FIRST = ("type", "institution")
+FROM_FILE = {"statement", "the statement", "from the statement"}
 SKIP = {"skip", "unknown", "i don't know", "i don\u2019t know", "i do not know", "don't know", "not sure"}
 ALL = {"skip all", "skip the rest"}
 
@@ -71,12 +74,74 @@ def fields(account: dict[str, Any]) -> list[str]:
     return out
 
 
-def left(home: Home, account: dict[str, Any]) -> list[str]:
-    """The questions that the user did not answer and did not skip."""
+def now(home: Home, account: dict[str, Any], first: bool) -> list[str]:
+    """The questions that belong to this part of the setup. `first` is the part before the statements.
+
+    A statement prints the balance, and often the limit, the rate and the payment. So these questions wait for it."""
+    if account["source"] == "manual":
+        return fields(account) if first else []
+    if first:
+        return [f for f in fields(account) if f in FIRST]
+    return [f for f in fields(account) if f not in FIRST and not (f == "balance" and _records(home, account["id"]))]
+
+
+def left(home: Home, account: dict[str, Any], first: bool | None = None) -> list[str]:
+    """The questions that the user did not answer and did not skip, and that no statement answers. Without `first`, all of them."""
     done = {*account.get("details", {}), *account.get("unknown", [])}
     if account["source"] == "manual" and any(b["account"] == account["id"] for b in home.load("balances")):
         done.add("balance")
-    return [f for f in fields(account) if f not in done]
+    return [f for f in (fields(account) if first is None else now(home, account, first)) if f not in done]
+
+
+def _records(home: Home, account_id: str) -> list[dict[str, Any]]:
+    """The statements of an account, the oldest first."""
+    rows = [r for r in read_json(home.data / "statements.json", {}).values() if r["account"] == account_id]
+    return sorted(rows, key=lambda r: (r["end"], r["start"]))
+
+
+def refill(home: Home, account_id: str) -> None:
+    """Take the details that the statements of this account print. The newest one counts. What the user typed stays."""
+    account = home.account(account_id)
+    before = account.get("from_statements", [])
+    details = {f: v for f, v in account.get("details", {}).items() if f not in before}
+    found: dict[str, Any] = {}
+    for record in _records(home, account_id):
+        found |= {f: v for f, v in record.get("details", {}).items() if f not in details}
+    if found or before:
+        unknown = [f for f in account.get("unknown", []) if f not in found]
+        home.update_account(account_id, details=details | found, unknown=unknown, from_statements=sorted(found))
+
+
+def shown(home: Home, field: str, value: Any) -> str:
+    """A detail in words, such as "credit limit $3,000.00"."""
+    text = money.show(value, home.currency) if field in ("limit", "payment") else f"{value}%" if field == "rate" else month_name(value) if field == "ends" else str(value)
+    return f"{WORDS[field]} {text}"
+
+
+def from_statements(home: Home) -> list[str]:
+    """What Sidon took from the statements, 1 text for each account, so that the user can check it."""
+    out = []
+    for a in home.load("accounts"):
+        found = [shown(home, f, a["details"][f]) for f in WORDS if f in a.get("from_statements", [])]
+        if found and not a.get("closed"):
+            out.append(f"{a['name']}: {', '.join(found)}.")
+    return out
+
+
+def differs(home: Home) -> list[str]:
+    """Where the newest statement prints another value than the user typed. A card can ask for another minimum payment each month."""
+    out = []
+    for a in home.load("accounts"):
+        found: dict[str, Any] = {}
+        for record in _records(home, a["id"]) if not a.get("closed") else ():
+            found |= record.get("details", {})
+        typed = {f: v for f, v in a.get("details", {}).items() if f not in a.get("from_statements", []) and (a["kind"], f) != ("card", "payment")}
+        for f in (f for f in WORDS if f in found and typed.get(f, found[f]) != found[f]):
+            if f == "rate" and Decimal(typed[f]) == Decimal(found[f]):
+                continue
+            out.append(f"{a['name']}: the statement prints the {shown(home, f, found[f])}. You typed {shown(home, f, typed[f]).removeprefix(WORDS[f] + ' ')}. "
+                       f"To use the statement: `sidon account {a['id']} {f} statement`.")  # fmt: skip
+    return out
 
 
 def unknown(account: dict[str, Any], balance: bool = True) -> list[str]:
@@ -136,6 +201,11 @@ def clean(home: Home, field: str, value: Any) -> Any:
         return int(found[1])
     if field == "ends":
         return month_check(str(value).strip()[:7])
+    if field == "number":
+        found = re.fullmatch(r"[\W_x]*(\d{3,4})", str(value).strip(), re.I)
+        if not found:
+            raise SidonError("Give only the last 3 or 4 digits of the number. Sidon does not need more and does not save more.")
+        return found[1]
     raise SidonError(f"{field!r} is not a detail of an account. Details: {', '.join(WORDS)}.")
 
 
@@ -163,7 +233,8 @@ def keep(home: Home, account_id: str, ready: dict[str, Any]) -> None:
             save_balance(home, account_id, **value)
         else:
             details[field] = value
-    home.update_account(account_id, details=details, unknown=sorted(unknown), source=source)
+    taken = [f for f in account.get("from_statements", []) if f not in ready]
+    home.update_account(account_id, details=details, unknown=sorted(unknown), source=source, **({"from_statements": taken} if "from_statements" in account else {}))
 
 
 def save_balance(home: Home, account_id: str, amount: int, date: str) -> None:
@@ -212,5 +283,6 @@ def table(home: Home) -> list[dict[str, Any]]:
         row = {"id": a["id"], "name": a["name"], "kind": a["kind"], "side": "owe" if is_liability(a) else "own", "source": a["source"]}
         if a["source"] == "manual" and (typed := [b for b in home.load("balances") if b["account"] == a["id"]]):
             row["balance"] = {k: typed[-1][k] for k in ("amount", "date")}  # The list is in the order of the dates.
-        out.append(row | a.get("details", {}) | {"unknown": unknown(a, "balance" in row or a["id"] in read), "closed": a.get("closed")})
+        row |= a.get("details", {}) | ({"from_statements": a["from_statements"]} if a.get("from_statements") else {})
+        out.append(row | {"unknown": unknown(a, "balance" in row or a["id"] in read), "closed": a.get("closed")})
     return out

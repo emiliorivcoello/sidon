@@ -22,11 +22,12 @@ def at_home(home: Home) -> Home:
 
 
 def ask_all(home: Home, value: object = "skip") -> list[str]:
-    """Skip every question about the accounts. Returns the questions."""
-    out = []
-    while (step := setup_flow.question(home))["id"].startswith("about:"):
-        out.append(step["field"])
-        setup_flow.answer(home, value)
+    """Skip every question about the accounts, before and after the statements. Returns the questions."""
+    out, rest = [], {"time_zone": "UTC", "statements": {"skip": [a["id"] for a in home.load("accounts")]}}
+    while (step := setup_flow.question(home))["id"] != "missing":
+        if step["id"].startswith("about:"):
+            out.append(step["field"])
+        setup_flow.answer(home, value if step["id"].startswith("about:") else rest.get(step["id"], []))
     return out
 
 
@@ -46,6 +47,9 @@ def test_each_kind_has_its_own_questions(at_home, kind):
     assert account["unknown"] == sorted(asked) and account["details"] == {}
     [gap] = interview.gaps(at_home) or [""]
     assert all(interview.WORDS[f] in gap for f in asked if f != "balance") and "balance" not in gap
+    # The questions that a statement can answer come after the statements.
+    first = [f for f in asked if account["source"] == "manual" or f in ("type", "institution")]
+    assert interview.now(at_home, account, True) == first and interview.now(at_home, account, False) == asked[len(first):]
 
 
 def test_every_question_is_plain(at_home):
@@ -59,8 +63,12 @@ def test_the_answers_of_a_card(at_home):
     go_to(at_home, "card")
     setup_flow.answer(at_home, ["Blue card"])
     step = setup_flow.question(at_home)
-    assert step["field"] == "institution" and step["next"] == {f: interview.WORDS[f] for f in ("balance", "limit", "rate", "payment", "due_day")}
+    assert step["field"] == "institution" and step["next"] == {} and step["number"] == "1 of 1 about Blue card"
     setup_flow.answer(at_home, "Sample Cards")
+    go_to(at_home, "time_zone")
+    for value in ("UTC", [], [], {"skip": "blue-card"}):
+        setup_flow.answer(at_home, value)
+    assert setup_flow.question(at_home)["next"] == {f: interview.WORDS[f] for f in ("limit", "rate", "payment", "due_day")}
     assert setup_flow.question(at_home)["ask"].startswith("How much do you owe on Blue card now?")
     setup_flow.answer(at_home, "1,250.00")
     # The user says 3 things in 1 message, and does not know the last one.

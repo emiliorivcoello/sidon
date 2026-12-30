@@ -39,7 +39,7 @@ TYPED = "you typed it"
 EVERY = {"week": 52, "two weeks": 26, "half month": 24, "month": 12, "quarter": 4, "year": 1}
 ACCOUNT_FORMAT = ('A JSON list, or []. Each account: {"name": "...", "source": "statements" or "manual"}. '
                   '"manual" is for things without statements: the user types the value. Add what the user already said, such as '
-                  '"type", "institution", "balance", "rate". For an account in another currency, add "currency".')  # fmt: skip
+                  '"type", "institution", "balance", "rate", or "number" for the last 4 digits. For an account in another currency, add "currency".')  # fmt: skip
 DETAIL_FORMAT = 'Or "skip". Several answers at once: {"rate": "19.9", "due_day": 12}. To leave this account now: "skip all".'
 
 
@@ -68,13 +68,8 @@ def question(home: Home) -> dict[str, Any]:
         if kind not in answers:
             return ask(kind, step, text, ACCOUNT_FORMAT, said=answers["track"])
         for a in accounts:
-            if a["kind"] == kind and not a.get("closed") and (left := interview.left(home, a)):
-                total, text = len(interview.fields(a)), interview.text_for(a, left[0])
-                if a.get("currency") and left[0] == "balance":
-                    text += f" Give the value in {home.currency}, because Sidon adds up 1 currency."
-                return ask(f"about:{a['id']}:{left[0]}", step, text, f"{interview.FORMS[left[0]]}. {DETAIL_FORMAT}",
-                           account=a["id"], field=left[0], number=f"{total - len(left) + 1} of {total} about {a['name']}",
-                           next={f: interview.WORDS[f] for f in left[1:]})  # fmt: skip
+            if a["kind"] == kind and (about := _about(home, a, True)):
+                return ask(step=step, **about)
     if not accounts:
         return ask("bank", 2, "Sidon needs at least one account. Which account do you want to start with?",
                    ACCOUNT_FORMAT + " This saves a bank account. For another kind, run `sidon setup add KIND LIST`.")  # fmt: skip
@@ -108,6 +103,9 @@ def question(home: Home) -> dict[str, Any]:
                    "does not add up, that file is wrong: the user asks the bank for a new one, or leaves it out. "
                    'If the user decides to leave a file out: {"leave_out": ["file name"]}',
                    files=in_inbox, problems=intake.problems(home), readers=sorted(load_readers(home)))  # fmt: skip
+    for a in accounts:
+        if a["source"] == "statements" and (about := _about(home, a, False)):
+            return ask(step=7, **about)
     pending = proposals(home)
     finished = answers.get("finished") and not pending
     missing = [] if finished else intake.coverage(home)
@@ -120,9 +118,11 @@ def question(home: Home) -> dict[str, Any]:
         return ask("passcode", 8, "Now you create a 10-digit passcode for your dashboard. Do not write it in this chat.",
                    "See the passcode part of the setup skill. Never ask for the passcode in the chat.", state=passcode.state(home))  # fmt: skip
     if pending:
-        return ask("opening", 8, "These are your starting balances. Are they correct?",
-                   '"approve", or {"account-id": {"amount": "...", "date": "YYYY-MM-DD"}} to correct one, and then "approve"',
-                   balances=pending)  # fmt: skip
+        read = interview.from_statements(home)
+        text = "These are your starting balances, and the details that I found on your statements. Are they correct?" if read else "These are your starting balances. Are they correct?"
+        return ask("opening", 8, text, '"approve", or {"account-id": {"amount": "...", "date": "YYYY-MM-DD"}} to correct one, and then "approve"'
+                   + (". A detail: `sidon account ID limit 2000.00`" if read else ""),
+                   balances=pending, **({"details": read} if read else {}))  # fmt: skip
     if not any(a.get("opening") for a in accounts):
         return ask("statements", 5, "Sidon needs a statement or a typed balance for at least one account.", f"Put files in {home.inbox}")
     if not home.dashboard.exists():
@@ -132,6 +132,18 @@ def question(home: Home) -> dict[str, Any]:
         state["answers"]["finished"] = True
         home.save("setup", state)
     return {"id": "done", "step": 8, "step_name": STEPS[8], "of": 8, "ask": "The setup is complete.", "answer_form": ""}
+
+
+def _about(home: Home, account: dict[str, Any], first: bool) -> dict[str, Any]:
+    """The next question about 1 account, before or after its statements."""
+    left = [] if account.get("closed") else interview.left(home, account, first)
+    if not left:
+        return {}
+    field, total, text = left[0], len(interview.now(home, account, first)), interview.text_for(account, left[0])
+    if account.get("currency") and field == "balance":
+        text += f" Give the value in {home.currency}, because Sidon adds up 1 currency."
+    return {"key": f"about:{account['id']}:{field}", "text": text, "form": f"{interview.FORMS[field]}. {DETAIL_FORMAT}", "account": account["id"], "field": field,
+            "number": f"{total - len(left) + 1} of {total} about {account['name']}", "next": {f: interview.WORDS[f] for f in left[1:]}}  # fmt: skip
 
 
 def proposals(home: Home) -> list[dict[str, Any]]:
@@ -444,6 +456,13 @@ def change_account(home: Home, account_id: str, field: str, given: list[str]) ->
         if account["source"] != "manual":
             raise SidonError(f"{account['name']} uses statements, so its balance comes from them. Add a newer statement.")
         raise SidonError(f"Run `sidon balance {account_id} AMOUNT DATE`.")
+    elif value.casefold() in interview.FROM_FILE and field in interview.WORDS:
+        details = {f: v for f, v in account.get("details", {}).items() if f != field}
+        home.update_account(account_id, details=details)
+        interview.refill(home, account_id)
+        if field not in home.account(account_id)["details"]:
+            home.update_account(account_id, details=account.get("details", {}))
+            raise SidonError(f"No statement of {account['name']} prints the {interview.WORDS[field]} clearly. Type the value.")
     else:
         interview.keep(home, account_id, interview.checked(home, {field: value}))
     return "Saved. Run `sidon refresh` to use it."

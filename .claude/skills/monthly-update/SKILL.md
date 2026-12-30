@@ -76,6 +76,8 @@ Run `./sidon close 2031-06`. Then read the answer:
 - `not_complete`: the statements of these accounts stop before the month ends. Say which lines are still missing. The user can wait, or accept the
   month for now. When the next statement is there, run the same `close` again. It is always possible to close a month again.
 - `differences`: `TIMING` is normal and needs one sentence. `MISSING DATA` needs a file. `ERROR` needs the skill `reconcile`.
+- `details` is there only if the newest statement prints another limit, rate or payment than the user typed. Read it to the user. If the statement is
+  right, run the command that it shows.
 - `open` must be empty. Do not call a month finished while a difference is open.
 
 If `facts` in `./sidon analysis 2031-06` says that money left and no other account shows it, ask the user where it went. A payment gets a category

@@ -34,9 +34,11 @@ account in 1 answer. `number` shows where you are, such as "2 of 5 about Juniper
 retirement accounts, crypto, or anything else of value?" Later: "Do you owe anything else, such as a car loan, a student loan or money to a
 person?" Then answer each question of Sidon, with `[]` for "none".
 
-**The details of an account** (`about:`) make the spreadsheet and the dashboard better: the bank, the balance today, and for a debt the limit, the interest rate,
-the monthly payment, the payment day and the end. The user can say "I do not know": answer `skip`. For the rest of this account: `skip all`.
-The user can add each detail later. The name of the bank is the most useful one, because Sidon sorts the statements with it.
+**The details of an account** (`about:`) make the spreadsheet and the dashboard better. Before the statements, Sidon asks only for the type and the bank. The name of
+the bank is the most useful detail, because Sidon sorts the statements with it. The rest waits for the statements: they print the balance, and often the limit, the
+interest rate, the payment, the payment day, the end and the last digits of the number. Sidon takes these itself. After step 6, it asks only for what no statement
+prints. The user can say "I do not know": answer `skip`. For the rest of this account: `skip all`. The user can add each detail later.
+If the user tells a detail before Sidon asks for it, save it at once. What the user says counts more than the statement.
 
 Examples of the form, in the order of the questions:
 
@@ -46,14 +48,13 @@ Examples of the form, in the order of the questions:
 | `currency` | One currency for all | `./sidon setup answer USD` |
 | `bank` | Step 2. What the user owns | `./sidon setup answer '[{"name": "Everyday account", "type": "checking"}]'` |
 | `about:everyday-account:institution` | 1 detail | `./sidon setup answer "Example Harbor Bank"` |
-| `about:everyday-account:balance` | The balance, with its date | `./sidon setup answer '{"amount": "2400.00", "date": "2031-01-01"}'` |
 | `investment` | | `./sidon setup answer '[{"name": "Investments", "institution": "Sample Meadow Invest", "balance": "18200.00"}]'` |
 | `retirement` | | `./sidon setup answer '[]'` |
 | `property` | No statements, so the user tells the value | `./sidon setup answer '[{"name": "Home", "source": "manual", "type": "home", "balance": "265000.00"}]'` |
 | `crypto` | | `./sidon setup answer '[]'` |
 | `other-asset` | | `./sidon setup answer '[]'` |
-| `card` | Step 3. What the user owes | `./sidon setup answer '[{"name": "Juniper card", "institution": "Sample Juniper", "balance": "612.40"}]'` |
-| `about:juniper-card:limit` | Several details in 1 answer | `./sidon setup answer '{"limit": "3000.00", "rate": "21.9", "payment": "35.00", "due_day": 12}'` |
+| `card` | Step 3. What the user owes | `./sidon setup answer '[{"name": "Juniper card"}]'` |
+| `about:juniper-card:institution` | Several details in 1 answer, if the user knows them | `./sidon setup answer '{"institution": "Sample Juniper", "limit": "3000.00", "number": "4417"}'` |
 | `loan` | | `./sidon setup answer '[]'` |
 | `mortgage` | | `./sidon setup answer '[{"name": "Home loan"}]'` |
 | `about:home-loan:institution` | The user does not want to give details now | `./sidon setup answer "skip all"` |
@@ -63,7 +64,8 @@ Examples of the form, in the order of the questions:
 | `bills` | Regular bills | `./sidon setup answer '[{"name": "Internet", "amount": "45.00", "every": "month", "day": 10, "match": "Demo Fiber"}]'` |
 
 - `source`: `statements` means that the user has PDF or CSV files. `manual` means that the user tells you the value from time to time.
-- Give each account a short name that the user knows. **Never ask for an account number.** Sidon refuses it.
+- Give each account a short name that the user knows. **Never ask for an account number.** Sidon refuses it. If the user has 2 cards at 1 bank and tells you the
+  last 4 digits, add them as `"number": "4417"`. Then Sidon knows which file belongs to which card.
 - `every`: `week`, `two weeks`, `half month`, `month`, `quarter` or `year`.
 - `match` is a part of the text that the statement shows for the bill. If the user does not know it, leave it out and correct it later.
 - For a debt, the amount is what the user owes, without a minus sign.
@@ -93,7 +95,7 @@ Then work through the groups. `next` says what to do:
 | `next` | What to do |
 |---|---|
 | `read` | Nothing. The reader is ready |
-| `ask` | Ask the user which account this is. Use `say`: the likely accounts come first. Tell the user the dates and 1 or 2 lines of the file. Then run `./sidon sort --account ID FILE FILE` |
+| `ask` | Ask the user which account this is. Use `say`: the likely accounts come first. Tell the user the dates and `shows`, such as the last digits of the number and the limit. Then run `./sidon sort --account ID FILE FILE` |
 | `new` | The user has an account that is not in the list. Ask what it is. Add it with `./sidon setup add KIND LIST`. Then run `./sidon sort` again |
 | `build` | Sidon knows the account, but not the layout. Look at `first_rows` first: do they show the bank of this account? Then build the reader with the skill `statement-reader`. The user does nothing here |
 | `problem` | Read `say`. A scan or a file with a password has steps in the skill `statement-reader` |
@@ -110,6 +112,8 @@ Then run `./sidon read`. Each file must have the status `added` or `known`. For 
 Say the result in plain words: "I can read all your statements. Every line adds up to the printed balances, to the cent."
 
 ## Step 7: what is missing
+
+First, Sidon asks for the details that no statement prints (`about:`). Use the same loop as before.
 
 Read the list to the user in plain words. Say what each gap means: "Without the March statement, the spending of March is too low."
 The user can add files now, or continue: `./sidon setup answer continue`. The dashboard shows what is missing. It never guesses.
@@ -145,7 +149,8 @@ If it prints `ready`, save, commit and push. If not, wait again, or start again 
 ### Starting balances
 
 Show the list: the name, the amount in `shown`, the date, and "you owe" for a debt. Ask: "Are these amounts correct?"
-Compare them with the statements yourself first. Read each `note` and explain it: the user told another amount than the statement shows, or an account has only a new value, so the net worth starts late.
+`details` shows what Sidon found on the statements, such as the limit and the interest rate. Show it too, and correct a wrong value with
+`./sidon account juniper-card limit 3000.00`. Compare the balances with the statements yourself first. Read each `note` and explain it: the user told another amount than the statement shows, or an account has only a new value, so the net worth starts late.
 
 - To correct one: `./sidon setup answer '{"home-loan": {"amount": "184000.00", "date": "2030-12-31"}}'`. Change it only when the user or a
   statement shows the correct amount.
@@ -187,6 +192,7 @@ At the end, say what comes next: "Next month, open Sidon in Claude and say: Run 
 |---|---|
 | Name | `./sidon account juniper-card name "Travel card"` |
 | Interest rate, `limit`, `payment`, `due_day`, `ends`, `institution`, `type` | `./sidon account juniper-card rate 19.9` |
+| The statement is right, and the typed value is old | `./sidon account juniper-card limit statement` |
 | The user closed the account. Its history stays | `./sidon account juniper-card closed 2031-05-31` |
 | The account is in Sidon by mistake and has no statements | `./sidon account juniper-card remove` |
 | The account has no statements any more | `./sidon account juniper-card source manual` |
