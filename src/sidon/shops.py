@@ -31,6 +31,8 @@ GENERAL = LABELS | {
     "direct", "web", "ach", "wire", "transaction", "fee", "fees", "interest", "charge", "refund", "return", "external", "internal", "recurring", "mr", "mrs", "sale",
 }  # fmt: skip
 MANY = 3  # So many shops must end with the same words before these words are a place.
+#: So many shops with the same 2 words or more at the end: the bank or the card writes these words, such as "paid with a phone".
+PHRASE, LONGEST = 6, 7
 #: So many letters after a name can be a code, such as "Example Labs Ab-Txgekdn". It has another code each time.
 CODE = 6
 
@@ -99,6 +101,7 @@ def _parts(text: str) -> tuple[str, str]:
 def names(texts: Iterable[str]) -> dict[str, str]:
     """The name of the shop in each text. It is always a part of the text, so it can be a rule."""
     found = {t: _parts(t) for t in texts}
+    found |= _without_phrase(found)
     found |= _without_code(found)
     places = _places(found)
     # Only a text without a number can have the place in its name. In the others, the place comes after the number.
@@ -122,6 +125,25 @@ def _without_code(found: dict[str, tuple[str, str]]) -> dict[str, tuple[str, str
         head, _, end = name.rpartition(" ")
         if (head.casefold(), re.sub(r"[^\W\d_]", "a", end)) in codes:
             out[t] = (head, after)
+    return out
+
+
+def _without_phrase(found: dict[str, tuple[str, str]]) -> dict[str, tuple[str, str]]:
+    """The same words at the end of many different shops. "Car wash" says what a shop sells, so it stays."""
+    ends = defaultdict(set)
+    for name, _ in found.values():
+        words = name.casefold().split()
+        for n in range(2, min(LONGEST, len(words) - 1) + 1):
+            ends[tuple(words[-n:])].add(words[0])
+    phrases = {e for e, shops in ends.items() if len(shops) >= PHRASE and not any(p.search(" ".join(e)) for p in PATTERNS.values())}
+    out = {}
+    for t, (name, after) in found.items():
+        words = [(m[0].casefold(), m.end()) for m in re.finditer(r"\S+", name)]
+        for n in range(min(LONGEST, len(words) - 1), 1, -1):
+            head = name[: words[-n - 1][1]].rstrip(" -,")
+            if tuple(w for w, _ in words[-n:]) in phrases and _names_a_shop(head):
+                out[t] = (head, after)
+                break
     return out
 
 

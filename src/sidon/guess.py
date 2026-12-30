@@ -11,12 +11,12 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .home import Home, read_json, write_json
+from .home import Home, is_liability, read_json, write_json
 
 #: General words only. Names of companies belong in the rules of the user.
 WORDS = {
     "Income": "payroll|salary|wages|paycheck|pension payment|interest earned|dividends?|tax refund|cash ?back|social security|unemployment benefits?",
-    "Groceries": "grocery|groceries|grocers?|supermarket|foods|food market|farmers market|butcher|greengrocer|meat market|fish market|fishmonger|produce|liquors?|wines?|cheese shop|(?<!money )(?<!flea )(?<!stock )(?<!capital )markets?|mkt|mini ?mart|convenience|bodega|kiosco|candy|supermercado|fruteria",
+    "Groceries": "grocery|groceries|grocers?|supermarket|foods|food market|farmers market|butcher|greengrocer|meat market|fish market|fishmonger|produce|liquors?|wines|wine (?:shop|store|merchants?)|cheese shop|(?<!money )(?<!flea )(?<!stock )(?<!capital )markets?(?! (?:st|street|sq|square|ave|avenue|pl|place|plaza|rd|road)\\b)|mkt|mini ?mart|convenience|bodega|kiosco|candy|supermercado|fruteria",
     "Eating out": "restaurant|cafe|caf\u00e9|coffee|pizza|pizzeria|burgers?|sushi|taqueria|tacos|grill|diner|bistro|bakery|noodles?|steakhouse|brewery|pub|bar|ice cream|catering|deli|delicatessen|kitchen|eatery|bagels?|donuts?|doughnuts?|juice|espresso|roasters|barbecue|bbq|ramen|burritos?|taco|sandwich(?:es)?|salads?|wings|chicken|creamery|gelato|frozen yogurt|tavern|cantina|trattoria|ristorante|osteria|brasserie|creperie|patisserie|dumplings?|cocktails?|cafeteria|food court|food truck|eats|steaks?|hamburgers?|hamburguesas|restaurantes?|taquerias?|parrilla|caffe|panaderia|cerveceria|chefs?",
     "Transport": "taxi|cab|metro|transit|bus|train|railway|parking|tolls?|fuel|gasoline|petrol|gas station|car wash|auto repair|tires?|mechanic|taxis|cabs|rideshare|ferry|shuttle|bike ?share|scooters?|garage|car park|oil change|auto parts|charging station|motor vehicles|rides?|trips?|paygo",
     "Health": "pharmacy|drugstore|clinic|dental|dentist|doctor|hospital|medical|optician|optical|physiotherapy|laboratory|health|dermatology|orthodontics?|orthopedics?|pediatrics?|eye ?care|chiropractic|therapy|therapist|counseling|urgent care|wellness|hair|hairdresser|salon|spa|barbers?|barbershop|massage|skin ?care|farmacia|nails?",
@@ -31,11 +31,13 @@ WORDS = {
 }  # fmt: skip
 #: Words that only a bank uses in the column for the category. "Merchandise" says less than the word after it.
 OF_BANKS = {
-    "Groceries": "supermarkets?|grocery", "Eating out": "restaurants?|bars?|dining|food (?:and|&) drinks?|fast food", "Transport": "transportation|taxis?|coach|rail|automotive|auto|gas|fuel",
+    "Groceries": "supermarkets?|grocery|groceries", "Eating out": "restaurants?|bars?|dining|food (?:and|&) drinks?|fast food", "Transport": "transportation|taxis?|coach|rail|automotive|auto|gas|fuel",
     "Travel": "travel|lodging|airlines?|hotels?", "Health": "health ?care|medical|pharmac(?:y|ies)|personal care", "Utilities": "cable|communications?|telecom\\w*|utilities",
     "Leisure": "entertainment|recreation", "Education": "education", "Housing": "home|rent", "Family": "pets?|children|kids", "Fees and interest": "fees?|interest",
-    "Shopping": "merchandise|shopping|internet purchases?|retail|clothing|electronics|department stores?",
+    "Shopping": "merchandise|shopping|retail|clothing|electronics|department stores?",
 }  # fmt: skip
+#: These words say how the user paid, and not what for.
+SAYS_NOTHING = re.compile(r"\b(?:internet|online|web|mail|phone) (?:purchases?|orders?|sales?)\b|\b(?:other|miscellaneous|uncategorized)\b", re.I)
 BANK_PATTERNS = {category: re.compile(rf"\b(?:{words})\b", re.I) for category, words in OF_BANKS.items()}
 PATTERNS = {category: re.compile(rf"\b(?:{words})\b", re.I) for category, words in WORDS.items()}
 
@@ -49,7 +51,10 @@ def category(text: str) -> str:
 
 def of_bank(kind: str) -> str:
     """The category for the words of the bank, such as "Merchandise & Supplies-Groceries". The last part says more than the first one."""
-    for part in reversed(re.split(r"\s*[-:>/]\s*", kind)):
+    parts = [p for p in re.split(r"\s*[-:>/]\s*", kind) if p]
+    if not parts or SAYS_NOTHING.search(parts[-1]):
+        return ""  # "Merchandise-Internet Purchase" can be food, a film or shoes.
+    for part in reversed(parts):
         plain = re.sub(r"[^\w&]+", " ", part)
         found = [c for c in BANK_PATTERNS if BANK_PATTERNS[c].search(plain) or (c in PATTERNS and PATTERNS[c].search(plain))]
         if len(found) == 1:
@@ -58,14 +63,26 @@ def of_bank(kind: str) -> str:
 
 
 def _from_banks(home: Home, texts: set[str]) -> dict[str, str]:
-    """What the files say about the lines whose words say nothing. 1 file can print it, and it counts for the same shop in the other files."""
+    """What the files say about the lines whose words say nothing. 1 file can print it, and it counts for the same shop in the other files.
+
+    The same purchase can have another text in the PDF of the same days. Its account, amount and day show that it is the same."""
     from .shops import names  # It uses the general words of this module.
+    from .twins import pairs
 
     said: dict[str, set[str]] = {}
-    for s in read_json(home.data / "statements.json", {}).values():
+    debts = {a["id"] for a in home.load("accounts") if is_liability(a)}
+    sheets = list(read_json(home.data / "statements.json", {}).values())
+    of_line: dict[int, str] = {}
+    for s in sheets:
         for x in s["lines"]:
-            if (kind := x.get("kind")) and (found := of_bank(kind)):
+            comes_back = (x["change"] < 0) == (s["account"] in debts)
+            if (kind := x.get("kind")) and (found := of_bank(kind)) and not (comes_back and found == "Fees and interest"):  # A credit is no fee.
                 said.setdefault(x["text"], set()).add(found)
+                of_line[id(x)] = found
+    for x, y in pairs(sheets) if of_line else ():
+        for a, b in ((x, y), (y, x)):
+            if id(a) in of_line and id(b) not in of_line:
+                said.setdefault(b["text"], set()).add(of_line[id(a)])
     if not said:
         return {}
     shop, shops = names(texts), {}

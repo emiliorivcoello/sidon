@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
+from collections.abc import Iterator
 from itertools import combinations
 from typing import Any
 
@@ -27,18 +28,12 @@ def _start(line: dict[str, Any]) -> str:
 
 def unite(statements: list[dict[str, Any]], rules: dict[str, Any]) -> list[dict[str, Any]]:
     """The statements, in which each purchase has the same text in every file. A changed line keeps its own text in `raw`."""
-    by_account: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for s in statements:
-        by_account[s["account"]].append(s)
     group: dict[int, list[dict[str, Any]]] = {}
-    for sheets in by_account.values():
-        for a, b in combinations(sheets, 2):
-            if a["start"] <= b["end"] and b["start"] <= a["end"]:
-                for x, y in _pairs(a, b):
-                    ours, theirs = group.get(id(x), [x]), group.get(id(y), [y])
-                    if ours is not theirs:
-                        ours += theirs
-                    group |= {id(z): ours for z in ours}
+    for x, y in pairs(statements):
+        ours, theirs = group.get(id(x), [x]), group.get(id(y), [y])
+        if ours is not theirs:
+            ours += theirs
+        group |= {id(z): ours for z in ours}
     needles = [r["match"].casefold() for r in rules.get("text", [])]
     new: dict[int, str] = {}
     for same in {id(g): g for g in group.values()}.values():
@@ -49,6 +44,17 @@ def unite(statements: list[dict[str, Any]], rules: dict[str, Any]) -> list[dict[
     if not new:
         return statements
     return [s | {"lines": [x | {"text": new[id(x)], "raw": x["text"]} if id(x) in new else x for x in s["lines"]]} for s in statements]
+
+
+def pairs(statements: list[dict[str, Any]]) -> Iterator[tuple[dict[str, Any], dict[str, Any]]]:
+    """Each purchase that is in 2 files of the same account."""
+    by_account: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for s in statements:
+        by_account[s["account"]].append(s)
+    for sheets in by_account.values():
+        for a, b in combinations(sheets, 2):
+            if a["start"] <= b["end"] and b["start"] <= a["end"]:
+                yield from _pairs(a, b)
 
 
 def _pairs(a: dict[str, Any], b: dict[str, Any]) -> list[tuple[dict[str, Any], dict[str, Any]]]:

@@ -128,6 +128,16 @@ def test_a_code_that_changes_each_time_is_no_name():
     assert names(texts[:2]) == {t: t for t in texts[:2]}  # 2 times can be 2 names.
 
 
+def test_words_that_the_card_adds_to_each_shop():
+    """6 shops end with the same words, so these words are not a name. "Car wash" says what a shop sells."""
+    shops = ["Example Foods", "Sample Lantern", "Harbor Diner", "Demo Fable", "Orchid House", "Amber Lane"]
+    texts = [f"{s} paid with my phone" for s in shops]
+    assert list(names(texts).values()) == shops
+    assert names(texts[:5]) == {t: t for t in texts[:5]}
+    washes = [f"{s} car wash" for s in shops]
+    assert names(washes) == {t: t for t in washes}
+
+
 def test_a_name_that_the_bank_prints_2_times():
     assert names(["HARBOR DINER HARBOR DINER SHELBY EX", "Example Example Foods", "New New Garden Demo"]) == {
         "HARBOR DINER HARBOR DINER SHELBY EX": "HARBOR DINER", "Example Example Foods": "Example Example Foods", "New New Garden Demo": "New New Garden Demo"}  # fmt: skip

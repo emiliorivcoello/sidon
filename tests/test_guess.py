@@ -11,6 +11,7 @@ from conftest import approve, keep, systems
 
 from sidon import cli, guess
 from sidon.home import CATEGORIES, write_json
+from sidon.intake import store
 from sidon.readers import csv_reader
 from sidon.readers.base import to_json
 
@@ -24,7 +25,7 @@ def test_the_words(text, expected):
 
 
 @pytest.mark.parametrize("kind, expected", [
-    ("Merchandise & Supplies-Groceries", "Groceries"), ("Merchandise & Supplies-Internet Purchase", "Shopping"), ("Restaurant-Bar & Caf\u00e9", "Eating out"), ("Transportation-Rail Services", "Transport"),
+    ("Merchandise & Supplies-Groceries", "Groceries"), ("Merchandise & Supplies-Internet Purchase", ""), ("Merchandise & Supplies-General Retail", "Shopping"), ("Restaurant-Bar & Caf\u00e9", "Eating out"), ("Transportation-Rail Services", "Transport"),
     ("Travel-Lodging", "Travel"), ("Business Services-Health Care Services", "Health"), ("Communications-Cable & Internet Comm", "Utilities"), ("Fees & Adjustments-Fees & Adjustments", "Fees and interest"),
     ("Payment", ""), ("Installment", ""), ("Other-Miscellaneous", ""), ("Food & Drink", "Eating out"), ("Gas", "Transport"), ("Personal", ""),
 ])  # fmt: skip
@@ -44,6 +45,34 @@ def test_1_file_with_categories_helps_the_others(two):
     write_json(two.data / "statements.json", records)
     keep(two, "everyday", "2031-06-01", "2031-06-30", 100_000, [("2031-06-02", "Unknown Place 0099", -900)])
     assert guess.fill(two) == {"Unknown Place 0042": "Eating out", "Unknown Place 0099": "Eating out", "Example Foods": "Groceries"}
+
+
+def with_kinds(home, account, start, end, lines):
+    """A file with a category for each line."""
+    keep(home, account, start, end, 0, [x[:3] for x in lines])
+    records = store(home)
+    for x, (*_, kind) in zip(list(records.values())[-1]["lines"], lines, strict=True):
+        x["kind"] = kind
+    write_json(home.data / "statements.json", records)
+
+
+def test_the_category_of_the_same_purchase_in_the_other_file(two):
+    """The PDF cuts the name and adds words of the card. The account, the amount and the day show that it is the same purchase."""
+    keep(two, "card", "2031-06-01", "2031-06-30", 0, [("2031-06-02", "SAMPLE LANTERN HOU Demo phone wallet", 900), ("2031-06-05", "Sample Orchid", 700), ("2031-06-20", "Sample Orchid", 700)])
+    with_kinds(two, "card", "2031-06-01", "2031-06-30", [("2031-06-02", "Sample Lantern House", 900, "Restaurants"), ("2031-06-05", "Orchid 1", 700, "Travel"), ("2031-06-06", "Orchid 2", 700, "Groceries")])
+    found = guess.fill(two)
+    assert found["SAMPLE LANTERN HOU Demo phone wallet"] == found["Sample Lantern House"] == "Eating out"
+    assert found["Sample Orchid"] == "Travel"  # Only the purchase of 5 June is in both files.
+
+
+def test_a_credit_is_no_fee(two):
+    with_kinds(two, "card", "2031-06-01", "2031-06-30", [("2031-06-02", "Sample statement credit", -900, "Fees & Adjustments"), ("2031-06-03", "Sample yearly amount", 900, "Fees & Adjustments")])
+    assert guess.fill(two) == {"Sample yearly amount": "Fees and interest"}
+
+
+@pytest.mark.parametrize("text, expected", [("Demo 12 Market St", ""), ("Demo Market", "Groceries"), ("Food & Wine Demo", ""), ("Demo Wine Shop", "Groceries"), ("Demo Wines", "Groceries")])
+def test_a_word_with_2_meanings(text, expected):
+    assert guess.category(text) == expected
 
 
 def test_every_category_exists():

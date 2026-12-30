@@ -94,6 +94,9 @@ The newest version is first. Each version says if Sidon calculates any number in
 - Some bills print only their own date. If this date moves by some days, Sidon starts each bill on the day after the bill before it. Before, 2 bills could overlap,
   and Sidon said that they do not join.
 - If you type the dates of a PDF, the monthly check still expects the next one a month later, and not at the end of the month.
+- If a purchase is in a PDF and in a CSV of the same days, the category of the CSV counts for both, also if the 2 texts are different. "Internet purchase" says how
+  you paid and not what for, so Sidon does not call it shopping. A credit is not a fee.
+- Words that your bank or card adds to many different shops are no longer part of the name of a shop.
 
 **Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one. The net worth
 changes in each month in which a statement ends before the last day of the month. The spending grows by the interest of payments that Sidon did not join
