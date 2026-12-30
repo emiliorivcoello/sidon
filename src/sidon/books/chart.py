@@ -29,6 +29,7 @@ class Real:
     opening_day: str
     opening: int
     invested: bool = False  # part of the portfolio
+    called: tuple[str, ...] = ()  # the name of the account and of its bank
 
     @property
     def side(self) -> int:
@@ -46,5 +47,6 @@ def build(accounts: list[dict[str, Any]]) -> dict[str, Real]:
             a["id"], f"{'Liabilities' if debt else 'Assets'}:{a['id']}", debt,
             a["kind"] in MARKET_KINDS, debt and a["kind"] != "card",
             a["opening"]["date"], a["opening"]["amount"], a["kind"] in PORTFOLIO_KINDS,
+            tuple(n for n in (a["name"], a.get("details", {}).get("institution")) if n),
         )  # fmt: skip
     return out

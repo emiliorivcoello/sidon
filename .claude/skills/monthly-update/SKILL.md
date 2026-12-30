@@ -56,6 +56,8 @@ Sidon gives each line a category: first with the rules of the user, then with ge
   `Value change` is for investments. Money that the user puts in an investment is a `Transfer`.
 - "other side not seen" means that Sidon saw only one half of a transfer. Often the other statement is missing. If the other account is not in
   Sidon, ask the user what the payment was for.
+- "only the other side looks like a transfer" means that 2 accounts show the same amount, but only 1 of the 2 texts says that it is a transfer. Sidon counts it
+  as one. Ask the user: "Did 100.00 go from Everyday to Savings on 4 June?" If not, save a rule with the correct category for that line.
 
 ## 5. Close the month
 
