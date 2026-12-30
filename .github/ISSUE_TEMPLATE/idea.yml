@@ -38,3 +38,10 @@ body:
         - I do not know
     validations:
       required: true
+  - type: input
+    id: ai
+    attributes:
+      label: Did an AI help with this text? Where and how?
+      description: For example, "It wrote the text from my description, and I read it". If not, write "No AI".
+    validations:
+      required: true

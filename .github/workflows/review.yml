@@ -62,6 +62,8 @@ jobs:
           DEMO: ${{ needs.demo.outputs.demo }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
+          # The program looks only if the author says where and how AI helped. It never runs or repeats this text.
+          PULL_REQUEST_TEXT: ${{ github.event.pull_request.body }}
         run: |
           mkdir "$RUNNER_TEMP/after"
           printf '%s' "$DEMO" | base64 -d | tar -xz -C "$RUNNER_TEMP/after" || true

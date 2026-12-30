@@ -9,7 +9,7 @@ You do not need to write code. Open your own Sidon in your AI assistant and say:
 > I want to improve Sidon.
 
 The assistant asks what you want. Then it makes the change in a separate, fresh copy of the public project, so your data stays out of it. It tests the change,
-looks for private data, shows you what becomes public, and asks for your yes. Then it sends the proposal.
+looks for private data, shows you what becomes public, and asks for your yes. Then it sends the proposal. The proposal says where and how the assistant helped.
 
 This is what happens after that:
 
@@ -39,6 +39,28 @@ Use the demo in place of your own data. It has an invented person with invented 
 ```
 
 On Windows, write `sidon.cmd` in place of `./sidon`.
+
+## Say where and how you used AI
+
+You can use AI for your work on Sidon. But say it openly, and exactly. This is true for a pull request, an issue and a comment.
+
+In the form of the pull request, answer the question "Did you use AI? Where and how?". Write:
+
+- **Where:** each part with work of an AI. For example the idea, the code, the tests, a text, a picture, a translation, or the text of the pull request itself.
+- **How:** what the AI did in each part. For example "wrote it from my description", "changed my code", "looked for mistakes" or "corrected my English".
+- **What a person checked:** what you read, tried or measured yourself. If nobody checked a part, say that too.
+
+If you used no AI, write "No AI". The name of the assistant is your choice, because Sidon prefers no company.
+
+A good answer:
+
+> Where: the code in `src/sidon/regular.py`, its test, and this text. The idea is mine.
+> How: my assistant wrote the code and the test from my description. It also wrote this text, and I made it shorter.
+> Checked by a person: I read the change, opened the demo and compared 3 bills with a calculator.
+
+"I used AI for some things" is not enough. It does not say where to look.
+
+AI is welcome and no reason for a "no". A missing or wrong answer is a reason. You are responsible for every line that you send, also for a line that an AI wrote.
 
 ## Report a problem
 
@@ -98,13 +120,14 @@ For a large change, open an issue first. Then nobody does work that does not fit
    python tools/scan_private.py
    ```
 
-5. Write the change in `CHANGELOG.md`, under the heading `## Next`. Add this heading at the top if it is not there.
-6. Update the list of files: `git add -A`, then `python tools/release.py`, then `git add core-files.json`.
-7. If you use Sidon yourself, look for your own words in the change: `python tools/private_words.py YOUR-SIDON/my LIST`, then
+5. If the change is on a screen, follow [DESIGN.md](DESIGN.md). Every color, size, corner and space comes from 1 file, and a test checks it.
+6. Write the change in `CHANGELOG.md`, under the heading `## Next`. Add this heading at the top if it is not there.
+7. Update the list of files: `git add -A`, then `python tools/release.py`, then `git add core-files.json`.
+8. If you use Sidon yourself, look for your own words in the change: `python tools/private_words.py YOUR-SIDON/my LIST`, then
    `python tools/scan_private.py --words LIST`. `LIST` is a new file outside every repository. Delete it at the end.
-8. Open a pull request and fill in the form.
+9. Open a pull request and fill in the form. Say where and how you used AI.
 
-If two changes both edit `core-files.json`, do step 6 again.
+If two changes both edit `core-files.json`, do step 7 again.
 
 ### Changes to numbers
 
@@ -119,7 +142,7 @@ Sidon has 2 systems that calculate the same numbers in different ways. Do not le
 
 Sidon uses the [AGPL 3.0](LICENSE) (`AGPL-3.0-only`). Your contribution comes under the same license. When you open a pull request, you say that:
 
-- you made the change yourself, or you have the right to share it under this license
+- you made the change yourself, with or without AI, or you have the right to share it under this license
 - everybody may use, change and share it under this license
 
 You keep the copyright in your own work. If your change has code, a picture or a font of another person, name the source and its license in the pull request.
