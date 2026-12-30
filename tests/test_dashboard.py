@@ -218,6 +218,45 @@ def test_the_axis_of_a_chart():
         assert all(len(dashboard._short(t, "USD")) <= 6 for t in ticks)
 
 
+def test_the_axis_leaves_no_large_empty_part():
+    """With steps of 5,000, the bars of 5,200 used only half of the chart."""
+    for low, high in ((0, 520_000), (-150_000, 430_000), (0, 1_010_000), (0, 2_100_000), (-90_000, 2_600_000)):
+        ticks = dashboard._ticks(low, high, "USD")
+        assert (high - low) / (ticks[-1] - ticks[0]) > 0.6, (low, high, ticks)
+
+
+def test_a_long_message_opens_and_a_short_one_stands_there():
+    short = dashboard._note("warn", "Missing data", ["Card: the statements reach 17 Jun 2031."])
+    assert short.startswith("<div") and "points" not in short
+    for items in (["One.", "Two.", "Three."], ["A long sentence. " * 12]):
+        note = Page(dashboard._note("warn", "Missing data", items, "<p>The end.</p>"))
+        assert note.html.startswith("<details") and all(i in note.html for i in items) and ("3 points" in note.html) == (len(items) == 3)
+    assert "points" not in dashboard._note("warn", "2 closed months changed", ["One.", "Two."])  # The title has the number.
+
+
+def test_a_sign_stays_beside_its_amount():
+    for text in ("\u2212$20.00", "+$1,204.50", "\u2212MXN 500", "+\u20ac7"):
+        assert f'less, <span class="num">{text}</span>.' in dashboard._words(f"It is less, {text}.")
+    for text in ("Shop A+ 24", "A < B & C", "10 + 2"):
+        assert "num" not in dashboard._words(text)
+    assert dashboard._words("<b>") == "&lt;b&gt;"
+
+
+def test_a_long_list_of_unclear_lines_shows_5(two):
+    keep(two, "everyday", "2031-06-01", "2031-06-30", 900_000, [(f"2031-06-{n:02d}", f"Demo Thing {'ABCDEFGHIJKL'[n]}", -100 * n) for n in range(1, 10)])
+    text = show(two).html.split("Sidon is not sure about these")[1].split("Tell your assistant what they are")[0]
+    first, rest = text.split('<details class="rest">')
+    assert first.count('class="row"') == 5 and rest.count('class="row"') == 4 and "4 more" in rest
+    assert "Demo Thing J" in first and "9 Jun 2031" in first  # The largest amount stands first.
+
+
+def test_2_bills_with_the_same_name_show_their_day(two):
+    lines = [(f"{month}-{day}", "Example Mobile", -amount) for month in between("2031-01", "2031-06") for day, amount in (("04", 3_000), ("19", 5_500))]
+    keep(two, "everyday", "2031-01-01", "2031-06-30", 900_000, lines)
+    text = show(two).text["overview 2031-06"]
+    assert "Example Mobile |around day 4|" in text and "Example Mobile |around day 19|" in text
+
+
 # A real browser. It measures each element, in 3 sizes and 2 color modes.
 
 LOOK = """
@@ -238,7 +277,7 @@ const { chromium } = require('playwright');
       (await p.evaluate(() => {
         const bad = [], wide = document.documentElement.clientWidth;
         if (document.documentElement.scrollWidth > wide) bad.push('the page scrolls sideways');
-        document.querySelectorAll('[data-month]:not([hidden]) details').forEach(d => { d.open = true; });
+        document.querySelectorAll('[data-month]:not([hidden]) details, details.note').forEach(d => { d.open = true; });
         document.querySelectorAll('main *').forEach(e => {
           if (e.closest('.months') || !e.getClientRects().length) return;
           const r = e.getBoundingClientRect(), box = e.closest('.tile') || e.closest('.card, .note'), b = box ? box.getBoundingClientRect() : { left: 0, right: wide };

@@ -119,7 +119,8 @@ def test_the_rhythm_of_each_account(home, day):
         day(today)
         assert bool(missing(home)) == late
     assert "from" not in missing(home)[0] and "1 Apr 2031 to about 30 Jun 2031" in missing(home)[0]
-    assert [a["state"] for m in ("2031-05", "2031-06") for a in monthly.look(home, m)] == ["here", "missing"]
+    assert [a["state"] for m in ("2031-05", "2031-06") for a in monthly.look(home, m)] == ["not due yet", "missing"]
+    assert monthly.look(home, "2031-03")[0]["state"] == "here" and "ask" not in (row := monthly.look(home, "2031-05")[0]) and "The next one has this month" in row["note"]
 
 
 def test_a_hole_that_the_balance_hides(card):

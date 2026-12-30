@@ -108,7 +108,8 @@ Use a part from this list before you make a new one. The names are the classes i
 | The period: month or year, and the row of pills | `.period`, `.mode`, `.months`, `.head`, `.yr`, `.part` |
 | The bar with the tabs | `.held`, `.aleph` |
 | The grid with cards | `.grid`, `.card`, `.lit`, `.wide`, `.narrow`, `.last`, `.top`, `.split`, `.pie`, `.systems`, `.why` |
-| A message | `.note`, `.err`, `.warn`, `.wait`, `.app`, `.found` |
+| A message. A long one opens, so that the numbers stay near the top | `.note`, `.err`, `.warn`, `.wait`, `.app`, `.found` |
+| The rest of a long list, which opens | `.rest` |
 | A label | `.chip`, `.lbl`, `.same`, `.timing`, `.missing`, `.error`, `.badge`, `.done`, `.better`, `.worse` |
 | The large number | `.lead`, `.big`, `.hero`, `.meter`, `.tiles`, `.tile` |
 | A forecast with its range | `.reach`, `.span`, `.aim`, `.real` |

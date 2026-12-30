@@ -99,6 +99,9 @@ The newest version is first. Each version says if Sidon calculates any number in
 - Words that your bank or card adds to many different shops are no longer part of the name of a shop.
 - For a CSV file, Sidon looks at the last digits in the name of the file, knows a short and a long form of the same bank, and proposes a card or a bank account
   before a loan. An old date in the text of a statement is no longer taken for its period.
+- A long message on the dashboard is now 1 line that opens, so the numbers stay near the top of the phone. The list of lines that Sidon is not sure about shows the 5
+  largest first. The bars of a chart use the full height. If 2 regular bills have the same name, you see the day of each one.
+- The list of your accounts says "Not due yet" for a plan with 1 statement each quarter, until that statement must be there.
 
 **Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one. The net worth
 changes in each month in which a statement ends before the last day of the month. The spending grows by the interest of payments that Sidon did not join

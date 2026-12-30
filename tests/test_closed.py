@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import re
 from argparse import Namespace
 
 import pytest
@@ -51,7 +52,7 @@ def test_a_late_line_in_a_month_that_was_complete(user):
     keep(user, "everyday", "2031-06-01", "2031-06-30", 500_000, [("2031-06-05", "Example Foods", -8_000), ("2031-06-09", "Demo Studio", -2_000), ("2031-06-29", "Example Foods", -700)])
     [(late, text)] = texts(user)
     assert not late and text == "June 2031 changed after you closed it on 20 Jul 2031. Groceries +$7.00. 1 new line: Example Foods, \u2212$7.00 on 29 Jun 2031."
-    page = dashboard._warnings([], dashboard.Page(user))
+    page = re.sub("<[^>]*>", "", dashboard._warnings([], dashboard.Page(user)))
     assert "A closed month changed" in page and "Groceries +$7.00" in page
 
 
@@ -111,3 +112,14 @@ def test_many_changes_stay_short(two):
     two.save("rules", {"text": [{"match": f"Demo Shop {c}", "category": two.settings["categories"][n]} for n, c in enumerate("ABCDEFGH")], "lines": {}})
     [(_, text)] = texts(two)
     assert "8 lines have another category" in text and "more categories" in text and len(text) < 260
+
+
+def test_a_payment_to_an_own_account_is_named_1_time(two):
+    """After the close, the user says that 20.00 went to a fund with typed values. The line has another category, and the fund gets the money."""
+    setup_flow.add_accounts(two, "investment", [{"name": "Coins", "source": "manual", "balance": {"amount": "10.00", "date": "2031-05-31"}}])
+    keep(two, "everyday", "2031-06-01", "2031-06-30", 500_000, [("2031-06-09", "Demo Studio", -2_000)])
+    approve(two)
+    runs.run_both(two, "close", "2031-06")
+    two.save("rules", {"text": [{"match": "Demo Studio", "category": "Transfer", "account": "coins"}], "lines": {}})
+    [(_, text)] = texts(two)
+    assert text.count("Demo Studio") == 1 and "1 line has another category" in text and "new line" not in text and "balance of" not in text

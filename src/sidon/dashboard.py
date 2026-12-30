@@ -69,6 +69,7 @@ class Page:
             self.lines[x["month"]].append(x | {"id": i})
         self.shops = labels.names({labels.base(x) for x in self.tracker["lines"].values()}, home.load("rules").get("names"))
         self.by_shop: dict[str, list[dict[str, Any]]] | None = None
+        self.found: dict[str, list[regular.Bill]] = {}
         self.notes = home.load("analysis")
         self.changed = closed.changes(home)
         #: What Sidon said about a month before it was over, and what it calculates for each month.
@@ -283,8 +284,28 @@ def write(home: Home, demo: bool = False) -> Path:
     return home.dashboard
 
 
+#: An amount with a sign, inside a sentence.
+SIGNED = re.compile(r"[+\u2212](?:[^\s\d<&]{1,3} ?)?\d(?:[\d.,]*\d)?")
+
+
+def _words(text: str) -> str:
+    """A sentence for the page. A browser can end a line between a sign and its amount, and then \u2212$20 looks like $20."""
+    return SIGNED.sub(r'<span class="num">\g<0></span>', escape(text))
+
+
 def _list(items: list[str]) -> str:
-    return "<ul>" + "".join(f"<li>{escape(i)}</li>" for i in items) + "</ul>"
+    return "<ul>" + "".join(f"<li>{_words(i)}</li>" for i in items) + "</ul>"
+
+
+#: A message with 1 short point stands on the page as it is. A longer one opens, so that the numbers stay near the top of a phone.
+SHORT_NOTE = 140
+
+
+def _note(kind: str, title: str, items: list[str], end: str = "") -> str:
+    if len(items) <= 1 and sum(map(len, items)) <= SHORT_NOTE:
+        return f'<div class="note {kind}"><b>{title}</b>{_list(items)}{end}</div>'
+    many = f' <span class="muted">{len(items)} points</span>' if len(items) > 1 and not re.search(r"\d", title.split()[0]) else ""
+    return (f'<details class="note {kind}"><summary><b>{title}{many}</b><span aria-hidden="true">&#8250;</span></summary>{_list(items)}{end}</details>')
 
 
 def _warnings(found: list[str], page: Page) -> str:
@@ -298,14 +319,15 @@ def _warnings(found: list[str], page: Page) -> str:
     changed = [c["text"] for c in page.changed if not c["late"]]
     if changed:
         rest = [f"{len(changed) - 4} more closed months changed too."] if len(changed) > 5 else []
-        out += f'<div class="note warn"><b>{"A closed month" if len(changed) == 1 else f"{len(changed)} closed months"} changed</b>{_list(changed[:4] + rest if rest else changed)}<p>If this is right, say to your assistant: "Close it again".</p></div>'
+        title = "A closed month changed" if len(changed) == 1 else f"{len(changed)} closed months changed"
+        out += _note("warn", title, changed[:4] + rest if rest else changed, '<p>If this is right, say to your assistant: "Close it again".</p>')
     missing = [m["text"] for m in page.missing]
     # An account counts from the day on which the user approves its starting balance.
     waiting = {b["account"] for b in page.home.load("balances")} | set(page.reach)
     missing += [f"{a['name']}: approve the starting balance. Until then, the net worth does not count this account."
                 for i, a in page.accounts.items() if i in waiting and not a.get("opening")]  # fmt: skip
     if missing:
-        out += f'<div class="note warn"><b>Missing data</b>{_list(missing)}</div>'
+        out += _note("warn", "Missing data", missing)
     return out
 
 
@@ -317,7 +339,7 @@ def _state(page: Page, month: str) -> str:
     late = [page.accounts[i]["name"] for i, start in page.starts.items() if start > month]
     if late:
         found.append(f"{', '.join(late)}: the first full month comes later.")
-    return f'<div class="note {"wait" if now else "warn"}"><b>{title}</b>{_list(found)}</div>' if found else ""
+    return _note("wait" if now else "warn", title, found) if found else ""
 
 
 def _tile(label: str, value: str, color: str = "") -> str:
@@ -424,16 +446,18 @@ def _overview(page: Page, month: str) -> str:
     card += _worth_card(page, month, True) + _card("Income and spending by month", _bars(page, month))
     if shift(month, -1) in page.months:
         before = page.flow(shift(month, -1))[1]
-        moves = [(abs(step), c, step) for c in set(spending) | set(before) if (step := spending.get(c, 0) - before.get(c, 0))]
-        rows = [f'<div class="row"><span>{escape(c)}<small>{page.m(before.get(c, 0))} before</small></span><span class="{_tone(step, False)}">{page.m(step, True)}</span></div>'
-                for _, c, step in sorted(moves, reverse=True)[:4]]  # fmt: skip
+        # A line without a category says nothing about spending. It comes last, and it is not good or bad.
+        moves = [(c != "Uncategorized", abs(step), c, step) for c in set(spending) | set(before) if (step := spending.get(c, 0) - before.get(c, 0))]
+        rows = [f'<div class="row"><span>{escape(c)}<small>{page.m(before.get(c, 0))} before</small></span><span class="{_tone(step, False) if clear else ""}">{page.m(step, True)}</span></div>'
+                for clear, _, c, step in sorted(moves, reverse=True)[:4]]  # fmt: skip
         if rows:
             card += _card("What changed most in spending", _rows(rows))
     card += _forecast(page, month)
     status = page.compared["months"].get(month, compare.SAME) if page.compared else ""
+    card += _bills(page, month)
     card += (f'<button type="button" class="card go" data-go="systems"><span class="chip {CHIP[status]}">{WORDS[status]}</span>'
              '<span>The 2 systems of Sidon check each other</span><span aria-hidden="true">&#8250;</span></button>' if status else "")  # fmt: skip
-    return f'<div class="grid">{card}{_bills(page, month)}</div>'
+    return f'<div class="grid">{card}</div>'
 
 
 def _forecast(page: Page, month: str) -> str:
@@ -482,15 +506,22 @@ def _bills(page: Page, month: str) -> str:
         rows.append(f'<div class="row"><span>{escape(b["name"])}<small>{state}</small></span><span>{page.m(amount)}</span></div>')
     out = _rows(rows) if rows else ""
     rows = []
-    for bill in regular.find(page, month)[:8]:
+    found = regular.find(page, month)[:8]
+    twice = {b.name for b in found if sum(o.name == b.name for o in found) > 1}
+    for bill in found:
         each = "Every 2 weeks" if bill.every == "two weeks" else f"Each {bill.every}"
         last = [-x["flow"] for x in page.lines[month] if x["id"] in bill.lines]
         state = f"Paid {day_name(bill.last)}" if last else f"The last one was on {day_name(bill.last)}"
         change = "" if bill.steady or bill.new_price else f", from {page.m(min(bill.amounts[-6:]))} to {page.m(max(bill.amounts[-6:]))}"
-        rows.append(f'<div class="row"><span>{escape(bill.name)}<small>{each}{change}. {state}</small></span><span>{page.m(sum(last) if last else bill.usual)}</span></div>')
+        which = f" <span class=\"muted\">around day {int(bill.last[8:])}</span>" if bill.name in twice else ""
+        rows.append(f'<div class="row"><span>{escape(bill.name)}{which}<small>{each}{change}. {state}</small></span><span>{page.m(sum(last) if last else bill.usual)}</span></div>')
     if rows:
         out += ('<h4 class="found">Found by Sidon</h4>' if out else "") + _rows(rows) + '<p class="muted">These payments come again and again. You did not name them as bills. Tell your assistant if you want them in your list.</p>'
     return _card("Regular bills", out, "last") if out else ""
+
+
+#: So many rows of a long list show at once. The others open.
+FEW = 5
 
 
 def _spending(page: Page, month: str) -> str:
@@ -511,7 +542,10 @@ def _spending(page: Page, month: str) -> str:
     out = _card("By category", f'<div class="split pie">{donut}{rows}</div>' if donut else rows, "wide")
     unsure = sorted((x for x in page.lines[month] if x["flags"]), key=lambda x: x["flow"])
     if unsure:
-        rows = _rows([f'<div class="row"><span>{escape(x["text"])}<small>{escape(x["category"])}, {escape(", ".join(x["flags"]))}</small></span><span>{page.m(x["flow"], True)}</span></div>' for x in unsure])
+        items = [f'<div class="row"><span>{escape(page.shop(x))}<small>{day_name(x["date"])}, {escape(x["category"])}, {escape(", ".join(x["flags"]))}</small></span><span>{page.m(x["flow"], True)}</span></div>' for x in unsure]
+        rows = _rows(items[:FEW])
+        if len(items) > FEW:
+            rows += f'<details class="rest"><summary>{len(items) - FEW} more <span aria-hidden="true">&#8250;</span></summary>{_rows(items[FEW:])}</details>'
         out += _card("Sidon is not sure about these", rows + '<p class="muted">Tell your assistant what they are. Sidon keeps the answer as a rule.</p>', "wide")
     return f'<div class="grid">{out}</div>'
 
@@ -632,7 +666,7 @@ def _portfolio(page: Page, month: str) -> str:
 
 
 def _insight(kind: str, icon: str, title: str, text: str, badge: str = "") -> str:
-    return f'<div class="tip {kind}"><i aria-hidden="true">{icon}</i><div><h4>{badge}{escape(title)}</h4><p>{escape(text)}</p></div></div>'
+    return f'<div class="tip {kind}"><i aria-hidden="true">{icon}</i><div><h4>{badge}{_words(title)}</h4><p>{_words(text)}</p></div></div>'
 
 
 def _analysis(page: Page, month: str) -> str:
@@ -658,7 +692,7 @@ def _analysis(page: Page, month: str) -> str:
 
 def _accounts(page: Page, month: str) -> str:
     """Each account with the state of its statement, so that nobody forgets one."""
-    look = {monthly.HERE: ("same", "Here"), monthly.MISSING: ("missing", "Missing"), monthly.LATER: ("missing", "Comes later"), monthly.NONE: ("", "No statement"), monthly.CLOSED: ("", "Closed")}
+    look = {monthly.HERE: ("same", "Here"), monthly.MISSING: ("missing", "Missing"), monthly.LATER: ("missing", "Comes later"), monthly.NOT_YET: ("", "Not due yet"), monthly.NONE: ("", "No statement"), monthly.CLOSED: ("", "Closed")}
     rows = [f'<div class="row"><span>{escape(r["name"])}<small>{escape(r["note"])}</small></span><span class="chip {look[r["state"]][0]}">{look[r["state"]][1]}</span></div>'
             for r in monthly.look(page.home, month, page.statements)]  # fmt: skip
     return _card(f"Your accounts in {name(month)}", _rows(rows), "wide") if rows else ""
@@ -729,7 +763,8 @@ def _ticks(low: int, high: int, currency: str) -> list[int]:
     # A small change of a large amount is almost a flat line, with short labels.
     span = max(high - low, max(abs(high), abs(low)) // 20, unit)
     step = unit
-    while span / step > 4:
+    # The smallest step with at most 6 parts. With larger steps, half of the chart can stay empty.
+    while -(-high // step) - low // step > 6 or span / step > 6:
         step = next(s for s in (step * 2, step * 5, step * 10) if s > step and str(s // unit).rstrip("0") in ("1", "2", "5"))
     first = low // step * step
     out = [first, first + step]  # A flat line also needs 2 grid lines.

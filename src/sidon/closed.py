@@ -16,6 +16,8 @@ from .months import day_name, last_day, name
 
 FILE = "closed.json"
 NOT_MONEY = ("Transfer", "Value change", "Duplicate")
+#: The end of the id of a line that both systems add, because no statement shows it.
+NO_STATEMENT = "+half"
 
 
 def read(home: Home) -> dict[str, Any]:
@@ -72,8 +74,8 @@ def _compare(old: dict[str, list[Any]], now: dict[str, list[Any]]) -> tuple[list
     """The lines that went away, the new ones, and the ones with another category. A line can come back from another
     file with another text. So a line with the same account, amount and category is the same line."""
     moved = [(old[i], now[i]) for i in old if i in now and old[i][3] == now[i][3] and old[i][4] != now[i][4]]
-    gone = [x for i, x in old.items() if i not in now or now[i][3] != x[3]]
-    new = [x for i, x in now.items() if i not in old or old[i][3] != x[3]]
+    gone = [x + [i] for i, x in old.items() if i not in now or now[i][3] != x[3]]
+    new = [x + [i] for i, x in now.items() if i not in old or old[i][3] != x[3]]
     key = lambda x: (x[0], x[3], x[4])  # noqa: E731
     both = Counter(map(key, gone)) & Counter(map(key, new))
     return _less(gone, both.copy(), key), _less(new, both.copy(), key), moved
@@ -93,12 +95,14 @@ def _text(home: Home, month: str, old: dict[str, Any], accounts: dict[str, Any],
     show = lambda v, sign=True: money.show(v, home.currency, sign)  # noqa: E731
     sums: dict[str, int] = defaultdict(int)
     for side, rows in ((-1, gone), (1, new), (-1, [a for a, _ in moved]), (1, [b for _, b in moved])):
-        for *_, flow, category in rows:
+        for _, _, _, flow, category, *_ in rows:
             if category not in NOT_MONEY:
                 sums["Income" if category == "Income" else category] += side * (flow if category == "Income" else -flow)
     parts = [f"{c} {show(v)}" for c, v in sorted(sums.items(), key=lambda kv: -abs(kv[1])) if v]
     said = [", ".join(parts[:4]) + (f" and {len(parts) - 4} more categories" if len(parts) > 4 else "")] if parts else []
-    for rows, one, many in ((new, "1 new line", "new lines"), (gone, "1 line went away", "lines went away"), (moved, "1 line has another category", "lines have another category")):
+    # The other side of a move that no statement shows is not a new line for the user. The line with the new category says it.
+    seen = [[x for x in rows if not (moved and str(x[5]).endswith(NO_STATEMENT))] for rows in (new, gone)]
+    for rows, one, many in ((seen[0], "1 new line", "new lines"), (seen[1], "1 line went away", "lines went away"), (moved, "1 line has another category", "lines have another category")):
         if rows:
             x = rows[0][-1] if isinstance(rows[0], tuple) else rows[0]
             said.append(f"{one}: {x[2]}, {show(x[3], False)} on {day_name(x[1])}" if len(rows) == 1 else f"{len(rows)} {many}")

@@ -116,7 +116,14 @@ def _bill(page: Page, rows: list[dict[str, Any]], part: bool = False) -> Bill | 
 
 
 def find(page: Page, month: str) -> list[Bill]:
-    """The regular bills up to the end of this month that the user did not name, the largest first. A bill that stopped long ago is not there."""
+    """The regular bills up to the end of this month that the user did not name, the largest first. A bill that stopped long ago is not there.
+    The page keeps them, because 5 parts of the dashboard ask for the same month."""
+    if month not in page.found:
+        page.found[month] = _find(page, month)
+    return list(page.found[month])
+
+
+def _find(page: Page, month: str) -> list[Bill]:
     end = last_day(month)
     out = []
     for rows in _shops(page).values():

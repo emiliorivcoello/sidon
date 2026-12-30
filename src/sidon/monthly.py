@@ -22,7 +22,7 @@ WAIT = 7
 SLOW = ("property", "other-asset")
 #: The account is closed, and nobody knows since when.
 UNKNOWN = "0000-00-00"
-HERE, MISSING, LATER, NONE, CLOSED = "here", "missing", "comes later", "no statement", "closed"
+HERE, MISSING, LATER, NOT_YET, NONE, CLOSED = "here", "missing", "comes later", "not due yet", "no statement", "closed"
 HOW = ('Ask the user these questions. Then add the files, or give the answers and close again: `sidon close {month} --accounts \'{{"account-id": "later", "new": "no"}}\'`. '
        'Answers for an account: "later" (the statement comes later), "none" (the bank sends no statement for this time), "closed 2031-06-17" (the last day of the account), '
        'or "same" (a value that you type did not change). For "new": "no", or add the new account first with the skill setup.')  # fmt: skip
@@ -154,8 +154,8 @@ def look(home: Home, month: str, records: list[dict[str, Any]] | None = None) ->
             quiet = silent(home, a["id"])
             lost = [x for x in absent(mine, last) if x[1] > quiet]
             ask = text(a, lost) if lost else ""
-            state = MISSING if lost else NONE if reach < last <= quiet else HERE
-            note = f"Statements until {day_name(reach)}" + (". The next one has the rest of the month" if state == HERE and reach < last else "")
+            state = MISSING if lost else NONE if reach < last <= quiet else NOT_YET if reach < first else HERE
+            note = f"Statements until {day_name(reach)}" + (". The next one has the rest of the month" if state == HERE and reach < last else ". The next one has this month" if state == NOT_YET else "")
         if ask and said.get(a["id"]) == "later":
             state, ask = LATER, ""
         out.append({"account": a["id"], "name": a["name"], "state": state, "note": note} | ({"ask": ask} if ask else {}))
