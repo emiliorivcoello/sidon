@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem in private
+    url: https://github.com/emiliorivcoello/sidon/security/advisories/new
+    about: Use this if the problem can show or change the data of other people. Do not open a public issue.

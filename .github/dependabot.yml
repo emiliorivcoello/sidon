@@ -1,0 +1,19 @@
+# 0 turns off the monthly pull requests. This file is also in every private copy that a person makes
+# from the template. There, each update would open a pull request that this person did not ask for and
+# that the privacy check stops, because it changes a file of Sidon. Fixes for known security problems
+# still arrive in a repository that has "Dependabot security updates" turned on.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0

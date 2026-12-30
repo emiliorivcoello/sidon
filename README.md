@@ -1,0 +1,171 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="src/sidon/assets/logo-white.svg">
+    <img src="src/sidon/assets/logo.svg" alt="Sidon" width="300">
+  </picture>
+</p>
+
+<h3 align="center">All your money on 1 private page. Claude sets it up with you.</h3>
+
+<p align="center">
+  <b>Step-by-step guide:</b> <a href="guide/setup-guide.pdf">PDF</a> | <a href="guide/setup-guide.html">web page</a>
+  &nbsp; &nbsp; <b>How Sidon works:</b> <a href="guide/how-sidon-works.pdf">PDF</a>
+  &nbsp; &nbsp; <b><a href="demo/README.md">Open the demo</a></b>
+</p>
+
+![The Sidon dashboard on a computer and on 2 phones, in the light and the dark design, with fake data](guide/images/poster.png)
+
+You drop your bank statements in 1 place. Sidon finds out which account each one belongs to, reads it, and checks it to the last cent. Then you see what
+came in, what went out, what you own and what you owe. You write no code, and Sidon never connects to your bank.
+
+## Start in 3 steps
+
+**1. Open Claude Code on your computer.** Use the [Claude desktop app](https://claude.ai/download): press **Code**, then **Local**, then choose any folder.
+
+**2. Paste this sentence:**
+
+```
+Install Sidon from https://github.com/emiliorivcoello/sidon and start the guided setup.
+```
+
+**3. Answer the questions.** Claude makes your own private copy, asks what you own and what you owe, and builds your page from your statements.
+
+> [!TIP]
+> Do not press **Fork** on this page. A fork is always public. Claude makes a **private** copy for you and checks that it is private.
+
+Claude: read [INSTALL.md](INSTALL.md) and follow it.
+
+<details>
+<summary><b>No computer? Use the browser or the phone</b></summary>
+<br>
+
+<a href="https://github.com/new?template_owner=emiliorivcoello&template_name=sidon&owner=@me&name=my-sidon&visibility=private"><kbd> <br> <b>Make my private copy</b> <br> </kbd></a>
+
+1. Press the button above. You need a free GitHub account. **Private** must be on. Press **Create repository**.
+2. Open [claude.ai/code](https://claude.ai/code) and choose your copy. Claude asks for access to it.
+3. Say: **Start the Sidon setup.**
+
+</details>
+
+## Look inside
+
+<img align="right" src="guide/images/tour.gif" alt="A tour of the phone page with fake data: the opening with the logo and the passcode, overview, spending, net worth, portfolio, analysis, hidden amounts" width="270">
+
+**Overview.** What you kept this month, and what changed most.
+
+**Spending.** Each category and each line in it. Sidon sorts the lines by itself and asks only about the unclear ones.
+
+**Net worth.** What you own minus what you owe, month by month. Your debts show the interest rate, the limit and the end date.
+
+**Portfolio.** What you put in, and what your investments really earned. New money never counts as growth.
+
+**Analysis.** What Sidon finds in your month, and short notes from Claude with 1 clear next step.
+
+**Private in public.** Face ID or a passcode opens the page. The eye hides every amount.
+
+**Light and dark.** Sidon follows your device. The left side of each picture is the light design, and the right side is the dark design.
+
+**An icon on your phone and your computer.** The page opens like an app on iPhone, Android, Mac and Windows. On a phone, a small vibration answers each tap.
+[The guide](guide/setup-guide.pdf) shows each step with a picture, from the web page to the icon.
+
+**A spreadsheet too.** All numbers are also in an Excel file on your computer.
+
+<sub>All pictures show the demo. All names and numbers are fake.</sub>
+
+<br clear="right">
+
+## Why you can trust the numbers
+
+```mermaid
+flowchart LR
+  A[Your statements<br>PDF or CSV] --> B{Do all lines and the<br>printed balances agree?}
+  B -- No --> C[Sidon refuses the file<br>and says why]
+  B -- Yes --> D[System 1<br>the tracker]
+  B -- Yes --> E[System 2<br>double-entry ledger]
+  D --> F{Same result?}
+  E --> F
+  F --> G[Your page.<br>It shows each open difference]
+```
+
+- **Each statement must agree with itself to the last cent.** If 1 line is missing, Sidon does not use the file.
+- **2 separate systems calculate everything.** Neither sees the result of the other. Sidon compares them each time and explains each difference: timing, missing data or an error.
+- **Sidon never guesses.** If a statement is missing, the page says it.
+
+## Where your data lives
+
+| Place | What is there | Can other people read it? |
+|---|---|---|
+| **The folder `Sidon` on your computer** | Everything: your statements, your answers, the page and the spreadsheet, in the folder `my` | Each person who can use your computer account |
+| **Your private copy on GitHub** (if you want one) | A sealed copy of `my`, and the locked page if you publish it | No. It opens only with your passcode and your setup code |
+| **Claude** | Claude reads your statements and your answers in the chat. The chat goes to Anthropic, the company that makes Claude | The [privacy settings](https://claude.ai/settings/data-privacy-controls) of your Claude account apply |
+| **The Sidon project** | Nothing | Nobody |
+
+- 1 file is outside the folder: your passcode and your setup code are in `~/.config/sidon`, so that they never get into the copy on GitHub.
+  If your computer has no new Python, Claude also installs the free program uv in your home folder.
+- Sidon uses the internet only to install its parts, to get a new version, and to save to your private copy. It never connects to your bank.
+- Without a computer, Claude works in a temporary place. It holds your readable files only for that time. What stays is the sealed copy.
+- A check stops readable statements, pictures and passcodes before they can go to GitHub.
+- Keep your passcode and your setup code in a password manager. Nobody can bring them back.
+
+[SECURITY.md](SECURITY.md) says what Sidon protects and what it does not protect.
+
+## What it costs
+
+| What | Price | Do you need it? |
+|---|---|---|
+| Sidon | $0 | Yes |
+| A paid Claude plan | Claude Pro: $20 for each month, or $200 for each year | Yes |
+| A GitHub account | $0 | Recommended. It keeps the sealed copy, and you need it for your phone |
+| GitHub Pro | $4 for each month | No. Only for option 2 below |
+
+We checked these prices in December 2026: [claude.com/pricing](https://claude.com/pricing), [github.com/pricing](https://github.com/pricing),
+[GitHub Pro](https://docs.github.com/en/get-started/learning-about-github/faq-about-changes-to-githubs-plans).
+
+**To see the page on your phone and other computers, choose 1 of 3 options:**
+
+| Option | Price | Phone and other computers |
+|---|---|---|
+| 1. No publishing. You open the file on your computer | $0 | No |
+| 2. GitHub Pages from your private copy | GitHub Pro | Yes |
+| 3. GitHub Pages from a second, public repository with only the locked page | $0 | Yes |
+
+With option 2 or 3, everybody with the address can load the lock screen. Nobody can read your numbers without your 2 codes.
+
+## Each month
+
+Download your new statements, open the folder `Sidon` in Claude, and say: **Run the monthly update.** Do you want the newest version of Sidon? Say:
+**Update Sidon.** An update never changes your data.
+
+## Make Sidon better
+
+Say to your Claude: **I want to improve Sidon**, and then your idea. Claude builds and tests the change in a clean copy of this project, without your data. It shows you
+what becomes public and sends the proposal only after your yes. Then the maintainer reads it and decides.
+
+[CONTRIBUTING.md](CONTRIBUTING.md) has the rules. Use only invented names and numbers. **Never post a real statement**, not even a part of it.
+
+<details>
+<summary><b>For developers</b></summary>
+<br>
+
+Sidon needs Python 3.11 or newer. The code is in `src/sidon/`, and the user's data stays in `my/`, which git ignores.
+
+```sh
+./sidon demo                                         # build a demo with fake data in my-demo/
+.venv/bin/python -m pip install -e ".[dev]"          # or: uv pip install --python .venv/bin/python -e ".[dev]"
+.venv/bin/python -m pytest -q                        # run the tests
+uvx ruff check src tests tools                       # check the style
+.venv/bin/python tools/build_guide.py                # build the guide, the pictures and the demo pages again
+```
+
+The last command needs Node with Playwright and Chromium. The text of the guide is in `tools/guide/`.
+
+</details>
+
+## License
+
+Sidon is free software under the [AGPL 3.0](LICENSE). You may use it, change it and share it. If you share it, or let other people use your changed version
+on the internet, you must give them your complete code under the same license. For your own private use, you publish nothing.
+
+The name Sidon and the logo are not part of this license. Give your own product another name and another logo. [NOTICE.md](NOTICE.md) explains both rules in plain words.
+
+What changed in each version is in [CHANGELOG.md](CHANGELOG.md). GitHub and Claude belong to their owners, who did not make Sidon.

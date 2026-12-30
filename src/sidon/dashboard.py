@@ -1,0 +1,585 @@
+# SPDX-FileCopyrightText: 2026 the owner of https://github.com/emiliorivcoello/sidon and the contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Make the dashboard: one HTML file with everything inside. It asks no other site for anything."""
+
+from __future__ import annotations
+
+import base64
+import re
+from collections import defaultdict
+from html import escape
+from pathlib import Path
+from typing import Any
+
+from . import NOTICE, SOURCE, __version__, analysis, compare, intake, interview, money, runs
+from .home import ASSET_KINDS, PORTFOLIO_KINDS, Home, is_liability, read_json, write_text
+from .months import day_name, day_shift, last_day, name, of, shift
+from .setup_flow import EVERY
+
+ASSETS = Path(__file__).parent / "assets"
+#: Text in every readable dashboard. The guard uses it to stop a readable page from going public.
+PLAIN_MARK = "sidon-plain-dashboard"
+WORDS = {compare.SAME: "The systems agree", compare.TIMING: "Timing only", compare.MISSING: "A statement is missing",
+         compare.ERROR: "Open difference"}  # fmt: skip
+CHIP = {compare.SAME: "same", compare.TIMING: "timing", compare.MISSING: "missing", compare.ERROR: "error"}
+
+
+class Page:
+    def __init__(self, home: Home) -> None:
+        self.home = home
+        self.currency = home.currency
+        self.accounts = {a["id"]: a for a in home.load("accounts")}
+        empty: dict[str, Any] = {"balances": {}, "months": {}, "lines": {}, "portfolio": {}, "growth": {}}
+        self.tracker = read_json(home.data / "tracker.json", empty)
+        self.ledger = read_json(home.data / "books.json", empty)
+        self.compared = read_json(home.data / "comparison.json")
+        self.bills = home.load("money")["bills"]
+        self.runs = [r for r in runs.log(home) if r["state"] == "finished"]
+        self.missing = intake.coverage(home)
+        self.lines: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for x in self.tracker["lines"].values():
+            self.lines[x["month"]].append(x)
+        self.notes = home.load("analysis")
+        #: The last day that the statements of each account cover, and what each investment held on the last day of a statement.
+        self.reach: dict[str, str] = {}
+        self.held: dict[str, dict[str, list[tuple[str, int]]]] = defaultdict(dict)
+        for s in intake.store(home).values():
+            self.reach[s["account"]] = max(s["end"], self.reach.get(s["account"], ""))
+            if s.get("holdings"):
+                self.held[s["account"]][s["end"]] = s["holdings"]
+        self.starts = {i: _first_full_month(a) for i, a in self.accounts.items() if a.get("opening")}
+        # A typed value can be years old. It adds no empty months in front of the first statement.
+        base = [i for i in self.starts if i in self.reach] or list(self.starts)
+        self.now = now = of(home.today())
+        first = min((self.starts[i] for i in base), default="9999-12")
+        part = min((of(self.accounts[i]["opening"]["date"]) for i in base), default="9999-12")
+        found = sorted(m for m in set(self.tracker["balances"]) | set(self.tracker["months"]) if part <= m <= now)
+        #: The current month shows once it has a line. A new user has no full month yet, and sees the part that is there.
+        self.months = [m for m in found if m >= first and (m in self.tracker["months"] or m < now)] or found
+
+    def m(self, units: int, sign: bool = False) -> str:
+        return f'<span class="num">{money.show(units, self.currency, sign)}</span>'
+
+    def flow(self, month: str) -> tuple[int, dict[str, int]]:
+        row = self.tracker["months"].get(month, {"income": 0, "spending": {}})
+        return row["income"], row["spending"]
+
+    def worth(self, month: str) -> int | None:
+        """Net worth, or None when an account that belongs in it has no balance yet."""
+        row = self.tracker["balances"].get(month, {})
+        if not row or any(a.get("opening") and i not in row for i, a in self.accounts.items()):
+            return None
+        return sum(-v["amount"] if is_liability(self.accounts[i]) else v["amount"] for i, v in row.items())
+
+    def portfolio(self, month: str) -> dict[str, Any] | None:
+        """The investments together. Growth counts only the accounts whose statements show the money that went in."""
+        row = self.tracker["portfolio"].get(month)
+        if not row:
+            return None
+        last = dict(self.tracker["portfolio"].get(shift(month, -1), {})) if shift(month, -1) in self.months else {}
+        for i in row:  # An account that starts on the last day of a month has its full growth in the next one.
+            if (a := self.accounts[i]).get("opening") and a["opening"]["date"] == last_day(shift(month, -1)):
+                last.setdefault(i, {"put_in": a["opening"]["amount"], "growth": 0})
+        known = {i: v for i, v in row.items() if v["growth"] is not None}
+        both = [i for i in known if i in last]
+        out: dict[str, Any] = {"value": sum(v["value"] for v in row.values()), "put_in": None, "growth": None, "growth_this_month": None, "put_in_this_month": None}
+        if known:
+            out |= {"put_in": sum(v["put_in"] for v in known.values()), "growth": sum(v["growth"] for v in known.values())}
+            out["growth_percent"] = analysis.percent(out["growth"], out["put_in"])
+        if both:
+            out |= {"growth_this_month": sum(known[i]["growth"] - last[i]["growth"] for i in both), "put_in_this_month": sum(known[i]["put_in"] - last[i]["put_in"] for i in both)}
+        return out
+
+    def holdings(self, month: str) -> dict[str, int]:
+        """What the investments hold, from the last statement of each account that ends in this month or before it."""
+        out: dict[str, int] = defaultdict(int)
+        for i, days in self.held.items():
+            seen = [d for d in days if d <= last_day(month)]
+            if seen and i in self.tracker["portfolio"].get(month, {}):
+                for what, value in days[max(seen)]:
+                    out[what] += value
+        return dict(sorted(out.items(), key=lambda x: (-x[1], x[0])))
+
+    def latest(self) -> str:
+        """The dashboard opens on this month: the last one that is over and that most statements reach."""
+        over = [m for m in self.months if m < self.now]
+        days = [day for i, day in self.reach.items() if not self.accounts[i].get("closed")]
+        most = [m for m in over if sum(day < last_day(m) for day in days) * 2 <= len(days)]
+        return (most or over or self.months or [""])[-1]
+
+    def not_complete(self, month: str) -> list[str]:
+        """Why this month can still change, for each account."""
+        out = [f"{a['name']}: the statements reach {day_name(self.reach[i])}." for i, a in self.accounts.items()
+               if self.reach.get(i, "9999") < last_day(month) and not a.get("closed")]  # fmt: skip
+        return out + [g["text"] for g in self.missing if g["type"] == "gap" and of(g["from"]) <= month <= of(g["to"])]
+
+
+def _first_full_month(account: dict[str, Any]) -> str:
+    """A card that starts on the 18th is complete a month later. A typed balance is complete at once."""
+    day = account["opening"]["date"]
+    return of(day) if account.get("source") == "manual" else of(day_shift(day, 1)) if day == last_day(of(day)) else shift(of(day), 1)
+
+
+#: The mark of Sidon: the letter Aleph. It is the icon of the first tab.
+MARK = "".join(re.findall(r"<(?:polygon|rect).*?/>", (ASSETS / "mark.svg").read_text(encoding="utf-8")))
+#: The tabs, each with its icon: lines in a box of 24. Without an investment, there is no Portfolio tab.
+TABS = (
+    ("overview", "Overview", f'<g class="aleph" transform="translate(0 .6) scale(.19)">{MARK}</g>'),
+    ("spending", "Spending", '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5V12l6 6"/>'),
+    ("worth", "Net worth", '<path d="M3.5 16.5l5-6 4 3 5-7 3 3.5M3.5 20.5h17"/>'),
+    ("portfolio", "Portfolio", '<path d="M4 20V11.5M9.3 20V6.5M14.7 20v-9M20 20V4"/>'),
+    ("analysis", "Analysis", '<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9zM18.5 16v4.5M16.25 18.25h4.5"/>'),
+)  # fmt: skip
+EYE = ('<button type="button" class="step" id="eye" aria-label="Hide amounts" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true">'
+       '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path class="off" d="M4 20L20 4"/></svg></button>')  # fmt: skip
+#: It runs before the first number shows. So hidden amounts never flash, and the page waits behind the opening.
+#: The opening comes after each unlock. In the file on the computer, it comes 1 time in each tab of the browser.
+FIRST = """(function(){var on=document.documentElement.classList,lock=window.sidonLock;
+try{if(localStorage.getItem("sidon-hide"))on.add("hold")}catch(e){}
+try{if(!matchMedia("(prefers-reduced-motion:reduce)").matches&&(lock||!sessionStorage.getItem("sidon-seen"))){
+if(!lock)sessionStorage.setItem("sidon-seen","1");on.add("opens")}}catch(e){}})()"""
+
+
+def logo() -> str:
+    """The logo in the color of the text around it."""
+    return (ASSETS / "logo.svg").read_text(encoding="utf-8").replace("#5D1A8B", "currentColor").replace("<svg ", '<svg class="logo" ').strip()
+
+
+def render(home: Home, demo: bool = False) -> str:
+    page = Page(home)
+    demo = demo or (home.path / "THIS-IS-A-DEMO").exists()
+    latest = page.latest()
+    menu = steps = ""
+    parts = {"overview": _overview, "spending": _spending, "worth": _worth, "portfolio": _portfolio, "analysis": _analysis}
+    shown = [t for t in TABS if t[0] != "portfolio" or any(a["kind"] in PORTFOLIO_KINDS and a.get("opening") for a in page.accounts.values())]
+    if page.months:
+        tabs = "".join(f'<button type="button" data-pick-tab="{k}" aria-pressed="{"true" if k == "overview" else "false"}"><svg viewBox="0 0 24 24" aria-hidden="true">{icon}</svg>{v}</button>' for k, v, icon in shown)
+        pills = "".join(f'<button type="button" data-pick-month="{m}" data-name="{name(m)}" aria-pressed="{"true" if m == latest else "false"}"{" class=part" if m == page.now else ""}>'
+                        f'{name(m, True)[:3]} <span class="yr">{m[:4]}</span></button>' for m in page.months)  # fmt: skip
+        menu = f'<nav aria-label="Sections"><div style="--tabs:{len(shown)}">{tabs}</div></nav><div class="months" role="group" aria-label="Month">{pills}</div>'
+        steps = (EYE + '<button type="button" class="step" data-step="-1" aria-label="The month before">&#8249;</button>'
+                 '<button type="button" class="step" data-step="1" aria-label="The next month">&#8250;</button>')  # fmt: skip
+    body = [f'<aside><div class="brand">{logo()}</div>{menu}</aside><header><div class="titles"><h1 id="title">{name(latest) if latest else "Your money"}</h1>'
+            f'<div class="sub">Updated {day_name(home.today())}{" <span class=demo>Demo, fake data</span>" if demo else ""}</div></div>{steps}</header>',
+            _warnings(runs.warnings(home), page)]  # fmt: skip
+    if page.months:
+        for tab, title, _ in shown:
+            blocks = "".join(f'<div data-month="{m}"{" class=wait" if m == page.now else ""}{"" if m == latest else " hidden"}>'
+                             f'{_state(page, m) if m == page.now or tab == "overview" else ""}{parts[tab](page, m)}</div>' for m in page.months)  # fmt: skip
+            body.append(f'<section data-tab="{tab}"><h2>{title}</h2>{blocks}</section>')
+    else:
+        body.append('<div class="card"><h3>No numbers</h3><p>The last run gave no result. The warning above says why.</p></div>' if page.starts else
+                    '<div class="card"><h3>No data yet</h3><p>Finish the setup to see your first month.</p></div>')  # fmt: skip
+    body.append(f"<footer>Sidon {__version__}. All numbers come from your statements and your own answers.<br>"
+                f'<a href="{SOURCE}" target="_blank" rel="noopener noreferrer">Source code and license</a></footer>')
+    css, js, touch = ((ASSETS / f).read_text(encoding="utf-8") for f in ("dashboard.css", "dashboard.js", "touch.js"))
+    return (f'<!DOCTYPE html>\n<!-- {NOTICE} -->\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="generator" content="{PLAIN_MARK}">\n'
+            '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
+            '<meta name="robots" content="noindex">\n<meta name="referrer" content="no-referrer">\n'
+            '<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme:light)">\n<meta name="theme-color" content="#0a0a0b">\n'
+            f'<link rel="icon" href="data:image/svg+xml;base64,{base64.b64encode((ASSETS / "mark.svg").read_bytes()).decode()}">\n'
+            f"<title>Sidon</title>\n<style>{css}</style>\n<script>{FIRST}</script>\n</head>\n<body>\n<main data-sign=\"{escape(money.SYMBOLS.get(page.currency) or page.currency)}\">{''.join(body)}</main>\n<script>{js}</script>\n<script>{touch}</script>\n</body>\n</html>\n")  # fmt: skip
+
+
+def write(home: Home, demo: bool = False) -> Path:
+    write_text(home.dashboard, render(home, demo))
+    return home.dashboard
+
+
+def _list(items: list[str]) -> str:
+    return "<ul>" + "".join(f"<li>{escape(i)}</li>" for i in items) + "</ul>"
+
+
+def _warnings(found: list[str], page: Page) -> str:
+    out = ""
+    if found:
+        out += f'<div class="note err"><b>&#9888; Warning about the 2 systems</b>{_list(found)}</div>'
+    found_open = page.compared or {"items": [], "open": []}
+    open_items = [i["text"] for i in found_open["items"] if i["id"] in found_open["open"]]
+    if open_items:
+        out += f'<div class="note err"><b>&#9888; {len(open_items)} open difference{"s" * (len(open_items) > 1)} between the systems</b>{_list(open_items[:5] + [f"The tab Analysis shows {len(open_items) - 5} more, in their months."] * (len(open_items) > 5))}</div>'
+    missing = [m["text"] for m in page.missing]
+    # An account counts from the day on which the user approves its starting balance.
+    waiting = {b["account"] for b in page.home.load("balances")} | set(page.reach)
+    missing += [f"{a['name']}: approve the starting balance. Until then, the net worth does not count this account."
+                for i, a in page.accounts.items() if i in waiting and not a.get("opening")]  # fmt: skip
+    if missing:
+        out += f'<div class="note warn"><b>Missing data</b>{_list(missing)}</div>'
+    return out
+
+
+def _state(page: Page, month: str) -> str:
+    """The banner of a month that can still change."""
+    now = month == page.now
+    title = f"{name(month)} is not over yet" if now else f"{name(month)} is not complete yet"
+    found = ["The numbers grow with each new statement."] if now else page.not_complete(month)
+    late = [page.accounts[i]["name"] for i, start in page.starts.items() if start > month]
+    if late:
+        found.append(f"{', '.join(late)}: the first full month comes later.")
+    return f'<div class="note {"wait" if now else "warn"}"><b>{title}</b>{_list(found)}</div>' if found else ""
+
+
+def _tile(label: str, value: str, color: str = "") -> str:
+    dot = f'<i style="background:var({color})"></i>' if color else ""
+    return f'<div class="tile"><span class="muted">{dot}{label}</span><b>{value}</b></div>'
+
+
+def _big(value: str, below: str, color: str = "") -> str:
+    """The main number of a card. Its size follows the number of characters, so that a phone shows all of it."""
+    size = max(7, len(value) - len('<span class="num"></span>'))
+    return f'<div class="big"><div class="hero {color}" style="--n:{size}">{value}</div>{below}</div>'
+
+
+def _card(title: str, inside: str, kind: str = "") -> str:
+    return f'<div class="card{" " + kind if kind else ""}"><h3>{title}</h3>{inside}</div>'
+
+
+def _rows(rows: list[str]) -> str:
+    return f'<div class="rows">{"".join(rows)}</div>'
+
+
+def _tone(change: int, more_is_good: bool = True) -> str:
+    return "" if not change else "good" if (change > 0) == more_is_good else "bad"
+
+
+def _worth_card(page: Page, month: str) -> str:
+    worth, last_month = page.worth(month), shift(month, -1)
+    if worth is None:
+        return _card("Net worth", "<p>Not every account has a balance for this month, so there is no total.</p>")
+    # The first month has no month before it, so it shows no comparison.
+    last = page.worth(last_month) if last_month in page.months else None
+    chip = "" if last is None else f'<span class="chip {_tone(worth - last)}">{page.m(worth - last, True)} <span class="lbl">since {name(last_month)}</span></span>'
+    return _card("Net worth", _big(page.m(worth), chip), "lead")
+
+
+def _overview(page: Page, month: str) -> str:
+    income, spending = page.flow(month)
+    spent = sum(spending.values())
+    kept = income - spent
+    share = f"{round(100 * kept / income)}%".replace("-", "\u2212") if income > 0 else "-"
+    whole = max(income, 0) + max(spent, 0)
+    meter = "".join(f'<i style="flex-grow:{100 * v / whole:.1f};background:var({c})"></i>' for v, c in ((income, "--up"), (spent, "--down")) if v > 0)
+    card = _card(f"Kept in {name(month)}", _big(page.m(kept, True), '<div class="muted">Income minus spending</div>', "good" if kept >= 0 else "bad")
+                 + (f'<div class="meter" aria-hidden="true">{meter}</div>' if meter else "")
+                 + f'<div class="tiles">{_tile("Income", page.m(income), "--up")}{_tile("Spending", page.m(spent), "--down")}{_tile("Share kept", share)}</div>', "lead")  # fmt: skip
+    card += _worth_card(page, month) + _card("Income and spending by month", _bars(page, month))
+    if shift(month, -1) in page.months:
+        before = page.flow(shift(month, -1))[1]
+        moves = [(abs(step), c, step) for c in set(spending) | set(before) if (step := spending.get(c, 0) - before.get(c, 0))]
+        rows = [f'<div class="row"><span>{escape(c)}<small>{page.m(before.get(c, 0))} before</small></span><span class="{_tone(step, False)}">{page.m(step, True)}</span></div>'
+                for _, c, step in sorted(moves, reverse=True)[:4]]  # fmt: skip
+        if rows:
+            card += _card("What changed most in spending", _rows(rows))
+    status = page.compared["months"].get(month, compare.SAME) if page.compared else ""
+    card += (f'<button type="button" class="card go" data-go="systems"><span class="chip {CHIP[status]}">{WORDS[status]}</span>'
+             '<span>The 2 systems of Sidon check each other</span><span aria-hidden="true">&#8250;</span></button>' if status else "")  # fmt: skip
+    return f'<div class="grid">{card}{_bills(page, month)}</div>'
+
+
+def _bills(page: Page, month: str) -> str:
+    if not page.bills:
+        return ""
+    spent = [x for x in page.lines[month] if x["flow"] < 0 and x["category"] != "Duplicate"]
+    rows = []
+    for b in sorted(page.bills, key=lambda b: b["day"]):
+        match = [x for x in spent if b["match"].upper() in x["text"].upper()]
+        if match:
+            state, amount = f"Paid {day_name(match[0]['date'])}", -sum(x["flow"] for x in match)
+        else:
+            state, amount = ("Not seen on a statement" if EVERY[b["every"]] >= 12 else f"Every {b['every']}"), b["amount"]
+        rows.append(f'<div class="row"><span>{escape(b["name"])}<small>{state}</small></span><span>{page.m(amount)}</span></div>')
+    return _card("Regular bills", _rows(rows), "last")
+
+
+def _spending(page: Page, month: str) -> str:
+    spending = sorted(((c, v) for c, v in page.flow(month)[1].items() if v), key=lambda i: (-i[1], i[0]))
+    lines: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for x in page.lines[month]:
+        lines[x["category"]].append(x)
+    whole = sum(v for _, v in spending if v > 0)
+    rows = ""
+    for n, (category, value) in enumerate(spending):
+        items = "".join(
+            f'<li><span>{escape(x["text"])} <span class="muted">{day_name(x["date"])}</span></span>{page.m(-x["flow"])}</li>'
+            for x in sorted(lines[category], key=lambda x: x["flow"])
+        )  # fmt: skip
+        part = f' <span class="muted">{round(100 * value / whole)}%</span>' if value > 0 else ""
+        rows += (f'<details><summary class="cat"><i style="--c:var(--c{n + 1 if n < 9 else 0})"></i><span>{escape(category)}</span><span><b>{page.m(value)}</b>{part}</span>'
+                 f'<span aria-hidden="true">&#8250;</span></summary><ul class="items">{items}</ul></details>')  # fmt: skip
+    total = sum(v for _, v in spending)
+    rows = f'<div class="rows">{rows or "<p>No spending in this month.</p>"}<div class="row sum"><span>Total</span><span>{page.m(total)}</span></div></div>'
+    donut = _donut([v for _, v in spending if v > 0], money.show(total, page.currency))
+    out = _card("By category", f'<div class="split pie">{donut}{rows}</div>' if donut else rows, "wide")
+    unsure = sorted((x for x in page.lines[month] if x["flags"]), key=lambda x: x["flow"])
+    if unsure:
+        rows = _rows([f'<div class="row"><span>{escape(x["text"])}<small>{escape(x["category"])}, {escape(", ".join(x["flags"]))}</small></span><span>{page.m(x["flow"], True)}</span></div>' for x in unsure])
+        out += _card("Sidon is not sure about these", rows + '<p class="muted">Tell Claude what they are. Sidon keeps the answer as a rule.</p>', "wide")
+    return f'<div class="grid">{out}</div>'
+
+
+def _donut(values: list[int], total: str, label: str = "The parts of the spending") -> str:
+    """The parts of a whole, the largest first. After 9 parts, the rest is 1 gray part."""
+    if not values:
+        return ""
+    parts = [*values[:9], sum(values[9:])] if len(values) > 9 else values
+    around, start, out = 546.6, 0.0, '<circle cx="100" cy="100" r="87" style="stroke:rgb(var(--ink)/.07)"/>'
+    for n, value in enumerate(parts):
+        long = around * value / sum(values)
+        gap = 2 if len(parts) > 1 else 0
+        out += (f'<circle cx="100" cy="100" r="87" transform="rotate(-90 100 100)" style="stroke:var(--c{n + 1 if n < 9 else 0})" '
+                f'stroke-dasharray="{max(long - gap, 1):.1f} {around}" stroke-dashoffset="{-start:.1f}"/>')  # fmt: skip
+        start += long
+    size = min(22, 205 / len(total))
+    return (f'<svg class="donut" viewBox="0 0 200 200" role="img" aria-label="{label}">{out}'
+            f'<text class="lbl" x="100" y="90">TOTAL</text><text x="100" y="{100 + size * .75:.1f}" style="font-size:{size:.1f}px">{total}</text></svg>')  # fmt: skip
+
+
+def _worth(page: Page, month: str) -> str:
+    row, before = page.tracker["balances"].get(month, {}), page.tracker["balances"].get(shift(month, -1), {})
+    order = {k: n for n, k in enumerate(ASSET_KINDS)}
+    sheet = ""
+    for title, debt in (("What you own", False), ("What you owe", True)):
+        rows, total = "", 0
+        for i, a in sorted(page.accounts.items(), key=lambda x: (order.get(x[1]["kind"], 0), x[1]["name"])):
+            if is_liability(a) != debt or not a.get("opening"):
+                continue
+            seen = row.get(i)
+            if not seen:
+                rows += f'<div class="row"><span>{escape(a["name"])}</span><span>No balance yet</span></div>'
+                continue
+            total += seen["amount"]
+            change = seen["amount"] - before[i]["amount"] if i in before else 0
+            step = f'<small class="{_tone(change, not debt)}">{page.m(change, True)}</small>' if change else ""
+            rows += f'<div class="row"><span>{escape(a["name"])}<small>Balance of {day_name(seen["date"])}</small></span><span>{page.m(seen["amount"])}{step}</span></div>'
+        if rows:
+            sheet += f'<div class="{"owe" if debt else "own"}"><div class="bd"><h3>{title}</h3>{page.m(total)}</div>{rows}</div>'
+    out = _worth_card(page, month) + _card("Net worth by month", _line(page, month))
+    return f'<div class="grid">{out}<div class="card wide"><div class="split">{sheet}</div></div>{_debts(page, month)}</div>'
+
+
+def _debts(page: Page, month: str) -> str:
+    """The rules of each debt: what the user said about the interest, the limit and the payment."""
+    seen = page.tracker["balances"].get(month, {})
+    rows, whole = "", 0
+    debts = [a for i, a in page.accounts.items() if is_liability(a) and i in seen and not a.get("closed")]
+    for a in sorted(debts, key=lambda a: (a.get("details", {}).get("due_day", 32), a["name"])):
+        payment, unknown = a.get("details", {}).get("payment"), [interview.WORDS[f] for f in a.get("unknown", []) if f != "balance"]
+        text = ", ".join(interview.facts(page.home, a, seen[a["id"]]["amount"]))
+        whole += payment or 0
+        rows += (f'<div class="row"><span>{escape(a["name"])}<small>{escape(text or "No details yet")}</small>'
+                 + (f'<small>Not known yet: {escape(", ".join(unknown))}</small>' if unknown else "")
+                 + f'</span><span>{page.m(payment) if payment is not None else "-"}</span></div>')  # fmt: skip
+    if not rows:
+        return ""
+    total = f'<div class="row sum"><span>Payments each month</span><span>{page.m(whole)}</span></div>' if whole else ""
+    return _card("Your debts and their payments", f'<div class="rows">{rows}{total}</div>', "wide")
+
+
+def _portfolio(page: Page, month: str) -> str:
+    row, p = page.tracker["portfolio"].get(month, {}), page.portfolio(month)
+    if not p:
+        return f'<div class="grid">{_card("Your investments", "<p>No investment has a value for this month yet.</p>", "wide")}</div>'
+    since, step = min(page.accounts[i]["opening"]["date"] for i in row), p["growth_this_month"]
+    chip = "" if step is None else f'<span class="chip {_tone(step)}">{page.m(step, True)} <span class="lbl">growth in {name(month)}</span></span>'
+    inside = _big(page.m(p["value"]), chip)
+    if p["growth"] is not None:
+        part = ("\u2212" if p["growth_percent"] < 0 else "+" if p["growth_percent"] else "") + f"{abs(p['growth_percent'])}%"
+        inside += f'<div class="tiles">{_tile("Put in", page.m(p["put_in"]), "--put")}{_tile("Growth", page.m(p["growth"], True), "--mint")}{_tile("In percent", part)}</div>'
+        inside += f'<p class="muted">Money that you put in is not growth. Sidon counts from your first value, on {day_name(since)}. That value counts as money that you put in.</p>'
+    out = _card("Your investments", inside, "lead") + _card("Value and money put in", _two_lines(page, month))
+    rows = ""
+    for i, v in sorted(row.items(), key=lambda x: -x[1]["value"]):
+        share = analysis.percent(v["value"], p["value"])
+        text = "You type this value, so Sidon does not know how much of it is growth." if v["growth"] is None else (
+            f"Put in {page.m(v['put_in'])}, growth <span class=\"{_tone(v['growth'])}\">{page.m(v['growth'], True)}</span>")  # fmt: skip
+        rows += (f'<div class="row bar" style="--share:{min(max(share, 0), 100)}%"><span>{escape(page.accounts[i]["name"])}<small>{text}</small></span><span>{page.m(v["value"])}<small>{share}%</small></span></div>')
+    out += _card("By account", f'<div class="rows">{rows}</div>', "wide")
+    held, whole = page.holdings(month), sum(page.holdings(month).values())
+    if held and whole > 0:
+        items = [*list(held.items())[:9], *([("Everything else", sum(list(held.values())[9:]))] if len(held) > 9 else [])]
+        rows = "".join(f'<div class="row piece"><i style="--c:var(--c{n + 1 if n < 9 else 0})"></i><span>{escape(what)}</span><span>{page.m(v)}<small>{analysis.percent(v, whole)}%</small></span></div>' for n, (what, v) in enumerate(items))
+        inside = f'<div class="split pie">{_donut([v for _, v in items if v > 0], money.show(whole, page.currency), "The parts of the portfolio")}<div class="rows">{rows}</div></div>'
+        out += _card("What you hold", inside + '<p class="muted">From the last statement of each account.</p>', "wide")
+    else:
+        out += _card("What you hold", "<p>No statement shows it yet. If your statements list your funds or stocks, ask Claude to read them.</p>")
+    return f'<div class="grid">{out}</div>'
+
+
+def _insight(kind: str, icon: str, title: str, text: str, badge: str = "") -> str:
+    return f'<div class="tip {kind}"><i aria-hidden="true">{icon}</i><div><h4>{badge}{escape(title)}</h4><p>{escape(text)}</p></div></div>'
+
+
+def _analysis(page: Page, month: str) -> str:
+    good, old = analysis.notes(page, month)
+    written = "".join(_insight(n["kind"], analysis.KINDS[n["kind"]], n["title"], n["text"],
+                               f'<span class="badge {n["state"]}">{analysis.STATES[n["state"]]}</span> ' if "state" in n else "") for n in good)  # fmt: skip
+    if old:
+        written += f'<p class="muted">{old} note{"s" if old > 1 else ""} used numbers that changed later, so Sidon does not show {"them" if old > 1 else "it"}. Ask Claude for new notes.</p>'
+    if month == page.now:
+        found = "<p>The analysis comes when the month is over.</p>"
+    else:
+        found = "".join(_insight(f["kind"], f["icon"], f["title"], f["text"]) for f in analysis.facts(page, month)) or "<p>Nothing stands out in this month.</p>"
+        late = page.not_complete(month)
+        found += f'<p class="muted">{name(month)} is not complete yet, so this can change.</p>' if late else ""
+    out = _card(f"Notes from Claude about {name(month)}", written, "wide tips") if written else ""
+    out += _card("What Sidon sees", found, "wide tips")
+    if not written and month != page.now:
+        out += _card("Notes from Claude", '<p>There are no notes for this month yet. Say to Claude: "Write the analysis of ' + name(month) + '".</p>', "wide")
+    return f'<div class="grid">{out}</div><h2 class="systems">The 2 systems</h2>{_check(page, month)}'
+
+
+def _check(page: Page, month: str) -> str:
+    last = ""
+    if page.runs:
+        r = page.runs[-1]
+        done = all(v == "done" for v in r["systems"].values())
+        what = "Close of " + name(r["month"]) if r["kind"] == "close" else "Refresh"
+        last = _card("Last run", _rows([
+            f'<div class="row"><span>{what}<small>{day_name(r["time"][:10])}, run {r["run"]}</small></span><span>{"Complete" if done else "Not complete"}</span></div>',
+            *(f'<div class="row"><span>{label}</span><span class="{"good" if r["systems"][k] == "done" else "bad"}">{r["systems"][k].capitalize()}</span></div>'
+              for k, label in (*runs.NAMES.items(), ("comparison", "The comparison")))]), "narrow")  # fmt: skip
+    if not page.compared:
+        return f'<div class="grid">{_card("No comparison", "<p>The 2 systems have no complete run to compare.</p>")}{last}</div>'
+    items = compare.in_month(page.compared["items"], month)
+    status = page.compared["months"].get(month, compare.SAME)
+    ledger = page.ledger
+    income, spending = page.flow(month)
+    b = ledger["months"].get(month, {"income": 0, "spending": {}})
+    worth = page.worth(month)
+    keys = [k for k in ledger["balances"] if k <= month]
+    other = ledger["balances"][max(keys)] if keys else {}
+    theirs = sum(-v if is_liability(page.accounts[i]) else v for i, v in other.items())
+    table = [("Income", income, b["income"]), ("Spending", sum(spending.values()), sum(b["spending"].values()))]
+    if worth is not None:
+        table.append(("Net worth", worth, theirs))
+    grown = [(v["growth"], ledger["growth"][i][month]) for i, v in page.tracker["portfolio"].get(month, {}).items()
+             if v["growth"] is not None and month in ledger["growth"].get(i, {})]  # fmt: skip
+    if grown:
+        table.append(("Growth of the investments", sum(x for x, _ in grown), sum(y for _, y in grown)))
+    rows = [f'<div class="row"><span>{t}<small>Tracker {page.m(x)}</small><small>Ledger {page.m(y)}</small></span>'
+            f'<span>{"Same" if x == y else page.m(y - x, True) + "<small>difference</small>"}</span></div>' for t, x, y in table]  # fmt: skip
+    out = (f'<div class="card"><div class="top"><h3>{name(month)}</h3><span class="chip {CHIP[status]}">{WORDS[status]}</span></div>{_rows(rows)}'
+           '<p class="muted">The tracker uses the last balance on a statement. The ledger adds every line to the starting balance. Each system works alone.</p></div>')  # fmt: skip
+    rows = [f'<div class="row"><span><span class="chip {CHIP[i["why"]]}">{i["why"].capitalize()}</span> {escape(i["text"]).replace(chr(0x2212), chr(0x2212) + "&NoBreak;")}'
+            f'<small>{escape(i.get("fix", ""))}</small></span><span>{page.m(i["amount"], True)}</span></div>' for i in items]  # fmt: skip
+    out += _card("Every difference, explained", _rows(rows) if rows else "<p>There is no difference in this month.</p>", "wide")
+    return f'<div class="grid">{out}{last}</div>'
+
+
+def _ticks(low: int, high: int, currency: str) -> list[int]:
+    unit = 10 ** money.decimals(currency)
+    # A small change of a large amount is almost a flat line, with short labels.
+    span = max(high - low, max(abs(high), abs(low)) // 20, unit)
+    step = unit
+    while span / step > 4:
+        step = next(s for s in (step * 2, step * 5, step * 10) if s > step and str(s // unit).rstrip("0") in ("1", "2", "5"))
+    first = low // step * step
+    out = [first, first + step]  # A flat line also needs 2 grid lines.
+    while out[-1] < high:
+        out.append(out[-1] + step)
+    return out
+
+
+def _short(units: int, currency: str) -> str:
+    value = units / 10 ** money.decimals(currency)
+    sign = "\u2212" if value < 0 else ""
+    value = abs(value)
+    for size, letter in ((1e6, "M"), (1e3, "K")):
+        if value >= size * 10 or (value >= size and letter == "M"):
+            return f"{sign}{value / size:g}{letter}"
+    return f"{sign}{value:,.0f}"
+
+
+W, H, BASE = 340, 196, 166
+
+
+def _margin(ticks: list[int], currency: str) -> int:
+    """Space for the longest label of the axis."""
+    return max(42, 10 + 7 * max(len(_short(t, currency)) for t in ticks))
+
+
+def _frame(ticks: list[int], y: Any, currency: str, both_ways: bool = False) -> str:
+    x = _margin(ticks, currency)
+    return "".join(f'<line class="{"zero" if both_ways and not t else "gridline"}" x1="{x}" x2="{W}" y1="{y(t):.1f}" y2="{y(t):.1f}"/>'
+                   f'<text x="{x - 8}" y="{y(t) + 4:.1f}" text-anchor="end">{_short(abs(t) if both_ways else t, currency)}</text>' for t in ticks)  # fmt: skip
+
+
+def _hit(tip: str, left: float, right: float, x: float, y: float | None = None) -> str:
+    """One month of a chart. The script and a screen reader use its text and its place."""
+    place = f' data-y="{y:.1f}"' if y is not None else ""
+    return f'<rect class="hit" tabindex="0" data-x="{x:.1f}"{place} x="{left:.1f}" y="0" width="{right - left:.1f}" height="{BASE}"><title>{escape(tip)}</title></rect>'
+
+
+def _bar(left: float, wide: float, zero: float, end: float, color: str) -> str:
+    """A bar from the zero line to `end`, with round corners at the end."""
+    way = 1 if end > zero else -1
+    r = min(4, abs(end - zero), wide / 2)
+    return (f'<path style="fill:var({color})" d="M{left:.1f} {zero:.1f}V{end - way * r:.1f}q0 {way * r:.1f} {r:.1f} {way * r:.1f}h{wide - 2 * r:.1f}'
+            f'q{r:.1f} 0 {r:.1f} {-way * r:.1f}V{zero:.1f}z"/>')  # fmt: skip
+
+
+def _bars(page: Page, month: str) -> str:
+    """Income goes up from the zero line and spending goes down, so the place shows it, and not only the color."""
+    shown = [m for m in page.months if m <= month][-12:]
+    data = [(m, page.flow(m)[0], sum(page.flow(m)[1].values())) for m in shown]
+    ends = [v for _, income, spent in data for v in (income, -spent)]
+    ticks = _ticks(min(0, *ends), max(1, *ends), page.currency)
+    y = lambda v: BASE - (BASE - 10) * (v - ticks[0]) / (ticks[-1] - ticks[0])  # noqa: E731
+    edge = _margin(ticks, page.currency)
+    slot = (W - edge) / len(data)
+    wide = min(22, slot - 5)
+    out = _frame(ticks, y, page.currency, True)
+    for n, (m, income, spent) in enumerate(data):
+        middle = edge + slot * (n + 0.5)
+        # A negative income or a refund goes the other way. Then the 2 bars share the space.
+        half = income < 0 or spent < 0
+        for place, value, color in ((0, income, "--up"), (1, -spent, "--down")):
+            if value:
+                size = wide / 2 - 1 if half else wide
+                out += _bar(middle - wide / 2 + (wide / 2 + 1) * place * half, size, y(0), y(value), color)
+        tip = f"{name(m)}\nIncome {money.show(income, page.currency)}\nSpending {money.show(spent, page.currency)}"
+        out += f'<text x="{middle:.1f}" y="{BASE + 20}" text-anchor="middle">{name(m, True)[:3]}</text>' + _hit(tip, middle - slot / 2, middle + slot / 2, middle)
+    legend = '<div class="legend"><span><i style="background:var(--up)"></i>Income</span><span><i style="background:var(--down)"></i>Spending</span></div>'
+    return f'{legend}<div class="chart bars"><svg viewBox="0 0 {W} {H}" role="group" aria-label="Income and spending by month">{out}</svg></div>'
+
+
+def _line(page: Page, month: str) -> str:
+    data = [(m, w) for m in page.months if m <= month and (w := page.worth(m)) is not None][-24:]
+    if len(data) < 2:
+        return '<p class="muted">The line appears after 2 months with a balance for every account.</p>'
+    return _curve(page, f"fade-{month}", data, "Net worth by month")
+
+
+def _two_lines(page: Page, month: str) -> str:
+    """The value of the investments, and the money that went in. The space between them is growth."""
+    data = [(m, p["value"], p["put_in"]) for m in page.months if m <= month and (p := page.portfolio(m))][-24:]
+    if len(data) < 2:
+        return '<p class="muted">The lines appear after 2 months with a value.</p>'
+    # A typed value has no money put in, so with such an account the 2 lines are not about the same accounts.
+    whole = all(v["growth"] is not None for m, *_ in data for v in page.tracker["portfolio"][m].values())
+    legend = '<div class="legend"><span><i style="background:var(--mint)"></i>Value</span><span><i style="background:var(--put)"></i>Money put in</span></div>' if whole else ""
+    return legend + _curve(page, f"folio-{month}", [(m, v) for m, v, _ in data], "Value of the investments by month", [p for *_, p in data] if whole else None)
+
+
+def _curve(page: Page, fade: str, data: list[tuple[str, int]], label: str, under: list[int] | None = None) -> str:
+    values = [w for _, w in data]
+    ticks = _ticks(min(values + (under or [])), max(values + (under or [])), page.currency)
+    y = lambda v: BASE - (BASE - 10) * (v - ticks[0]) / (ticks[-1] - ticks[0])  # noqa: E731
+    edge = _margin(ticks, page.currency)
+    step = (W - edge - 26) / (len(data) - 1)
+    points = [(edge + 12 + step * n, y(v)) for n, v in enumerate(values)]
+    path = " ".join(f"{a:.1f},{b:.1f}" for a, b in points)
+    second = " ".join(f"{a:.1f},{y(v):.1f}" for (a, _), v in zip(points, under or [], strict=False))
+    out = (f'<linearGradient id="{fade}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--mint);stop-opacity:.32"/><stop offset="1" style="stop-color:var(--mint);stop-opacity:0"/></linearGradient>'
+           + _frame(ticks, y, page.currency)
+           + f'<polygon points="{points[0][0]:.1f},{BASE} {path} {points[-1][0]:.1f},{BASE}" fill="url(#{fade})"/>'
+           + (f'<polyline points="{second}" style="fill:none;stroke:var(--put);stroke-width:2;stroke-dasharray:5 4;stroke-linejoin:round;stroke-linecap:round"/>' if under else "")
+           + f'<polyline points="{path}" style="fill:none;stroke:var(--mint);stroke-width:2;stroke-linejoin:round;stroke-linecap:round"/>'
+           f'<circle cx="{points[-1][0]:.1f}" cy="{points[-1][1]:.1f}" r="4.5" style="fill:var(--mint);stroke:var(--bg);stroke-width:2"/>')  # fmt: skip
+    every = max(1, -(-len(data) // 8))
+    for n, ((m, v), (x, at)) in enumerate(zip(data, points, strict=True)):
+        if (len(data) - 1 - n) % every == 0:
+            out += f'<text x="{x:.1f}" y="{BASE + 20}" text-anchor="middle">{name(m, True)[:3]}</text>'
+        change = f"\nPut in {money.show(under[n], page.currency)}\nGrowth {money.show(v - under[n], page.currency, True)}" if under else f"\n{money.show(v - values[n - 1], page.currency, True)}" if n else ""
+        out += _hit(f"{name(m)}\n{money.show(v, page.currency)}{change}", max(edge, x - step / 2), min(W, x + step / 2), x, at)
+    return f'<div class="chart"><svg viewBox="0 0 {W} {H}" role="group" aria-label="{label}">{out}</svg></div>'

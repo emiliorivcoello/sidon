@@ -1,0 +1,160 @@
+/* SPDX-FileCopyrightText: 2026 the owner of https://github.com/emiliorivcoello/sidon and the contributors */
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* 1. Values. The device chooses light or dark. Nothing below this part names a color of its own. */
+:root{color-scheme:light dark;--bg:#0a0a0b;--solid:linear-gradient(180deg,#1e1e20,#171719);--line:rgba(255,255,255,.09);
+--text:#f5f5f7;--text2:#c6c6ca;--text3:#b0b0b5;--mint:#30d158;--coral:#ff7a70;--amber:#ff9f0a;--up:#30d158;--down:#ff5a50;
+--c1:#ff9f0a;--c2:#0a84ff;--c3:#30d158;--c4:#bf5af2;--c5:#ff7a70;--c6:#5e5ce6;--c7:#64d2ff;--c8:#ffd60a;--c9:#ff6482;--c0:#8e8e93;--put:#a9a9b0;
+--ink:255 255 255;--glass:linear-gradient(180deg,rgba(255,255,255,.105),rgba(255,255,255,.05));
+--rim:linear-gradient(155deg,rgba(255,255,255,.5),rgba(255,255,255,.1) 28%,rgba(255,255,255,.05) 62%,rgba(255,255,255,.26));
+--edge:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(255,255,255,.07),inset 0 0 0 .5px rgba(255,255,255,.14);
+--lens:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,.11));--well:inset 0 1px 3px rgba(0,0,0,.38);
+--lift:0 14px 34px -10px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.22);--float:0 16px 40px -6px rgba(0,0,0,.6),0 3px 10px rgba(0,0,0,.28);
+--field:radial-gradient(62vmax 52vmax at 8% -6%,rgba(255,255,255,.15),transparent 70%),radial-gradient(56vmax 50vmax at 104% 26%,rgba(255,255,255,.1),transparent 70%),radial-gradient(64vmax 52vmax at 22% 108%,rgba(255,255,255,.11),transparent 70%);
+--gloss:linear-gradient(180deg,#8a43c2,#6a22a0);--glow:rgba(138,67,194,.4);--brand:#fff;--active:#d9bdf7;--bar:rgba(38,38,41,.7);--light:rgb(255 255 255/.09);
+--font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Segoe UI",system-ui,Roboto,"Helvetica Neue",Arial,sans-serif;
+--fluid:cubic-bezier(.3,1.32,.5,1);--rise:cubic-bezier(.2,.7,.2,1);--blur:blur(22px) saturate(1.8);--side:max(16px,env(safe-area-inset-left))}
+@media (prefers-color-scheme:light){:root{--bg:#f2f2f7;--solid:linear-gradient(180deg,#fff,#fafafd);--line:rgba(60,60,67,.13);
+--text:#000;--text2:#3c3c43;--text3:#54545e;--mint:#157a33;--coral:#cc0a1c;--amber:#8a4900;--up:#2fa84f;--down:#ff5a50;
+--c1:#e08a00;--c2:#0063d1;--c3:#157a33;--c4:#9a3bd0;--c5:#cc0a1c;--c6:#4b49c8;--c7:#1c9bd1;--c8:#f0b400;--c9:#e0436a;--put:#6b6b76;
+--ink:60 60 67;--glass:linear-gradient(180deg,rgba(255,255,255,.86),rgba(255,255,255,.62));
+--rim:linear-gradient(155deg,#fff,rgba(255,255,255,.55) 30%,rgba(120,124,150,.2) 70%,#fff);
+--edge:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(255,255,255,.7),inset 0 0 0 .5px rgba(60,60,67,.16);
+--lens:linear-gradient(180deg,#fff,rgba(255,255,255,.78));--well:inset 0 1px 3px rgba(40,48,96,.16);
+--lift:0 12px 30px -10px rgba(40,48,96,.2),0 1px 3px rgba(40,48,96,.07);--float:0 14px 36px -6px rgba(40,48,96,.28),0 2px 8px rgba(40,48,96,.1);
+--field:radial-gradient(62vmax 52vmax at 8% -6%,rgba(120,176,255,.5),transparent 70%),radial-gradient(56vmax 50vmax at 104% 26%,rgba(196,170,255,.42),transparent 70%),radial-gradient(64vmax 52vmax at 22% 108%,rgba(140,220,240,.42),transparent 70%);
+--gloss:linear-gradient(180deg,#7b35b0,#5d1a8b);--glow:rgba(93,26,139,.32);--brand:#5d1a8b;--active:#5d1a8b;--bar:rgba(250,250,255,.78);--light:rgb(255 255 255/.7)}}
+
+/* 2. The page: a fixed field of soft light, and one column on it. */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+html{background:var(--bg);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;color:var(--text);font:15px/1.45 var(--font);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:100vh;height:100lvh;z-index:-1;pointer-events:none;background:var(--field)}
+main{max-width:520px;margin:0 auto;display:flex;flex-direction:column;padding:calc(14px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(100px + env(safe-area-inset-bottom)) var(--side)}
+button{border:0;margin:0;cursor:pointer;font-family:inherit;background:none;color:inherit}
+h1,h2,h3,p{margin:0}h1{font-size:28px;line-height:1.1;letter-spacing:-.02em}h2{font-size:22px;line-height:1.2;letter-spacing:-.015em;margin:0 4px 12px}h3,h4{font-size:15px;line-height:1.3;font-weight:600;letter-spacing:-.005em}h4{margin:0}
+.muted,small{color:var(--text3);font-size:12px;font-weight:500}.num{white-space:nowrap}.good{color:var(--mint)}.bad{color:var(--coral)}
+:where(button,summary,.hit):focus-visible{outline:2px solid var(--active);outline-offset:2px}
+
+/* 3. Title. It has no edge: what scrolls under it fades out. */
+aside{display:contents}.brand{order:-3;position:sticky;top:calc(14px + env(safe-area-inset-top));z-index:41;padding:0 4px 4px;pointer-events:none}.logo{display:block;height:17px;width:auto;color:var(--brand)}
+header{order:-2;position:sticky;top:calc(28px + env(safe-area-inset-top));z-index:40;display:flex;align-items:center;gap:8px;margin:0 -16px;padding:8px 16px 10px 20px}
+header::before{content:"";position:absolute;inset:calc(-28px - env(safe-area-inset-top)) 0 -16px;z-index:-1;pointer-events:none;opacity:0;transition:opacity .2s;background:linear-gradient(180deg,var(--bg),transparent);
+-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);-webkit-mask-image:linear-gradient(180deg,#000 80%,transparent);mask-image:linear-gradient(180deg,#000 80%,transparent)}
+.scrolled header::before{opacity:1}.titles{flex:1;min-width:0}.sub{display:flex;flex-wrap:wrap;gap:3px 8px;margin-top:3px;font-size:13px;font-weight:500;color:var(--text3)}
+.demo{padding:1px 9px;border-radius:99px;background:var(--gloss);color:#fff;font-size:11px;font-weight:600;line-height:18px;white-space:nowrap}
+.step{flex:none;width:44px;height:44px;padding:0 0 2px;border-radius:99px;background:var(--glass);box-shadow:var(--edge),var(--lift);font-size:22px;line-height:1;transition:transform .32s var(--fluid),opacity .2s}
+.step svg{width:20px;margin:1px auto 0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.step .off{display:none}.step[aria-pressed=true] .off{display:inline}
+.step:active:not(:disabled){transform:scale(1.1);background:var(--lens);transition-duration:.12s}.step:disabled{opacity:.3;cursor:default}.step:disabled>.tick{pointer-events:none}
+
+/* 4. Months: a row of pills. */
+.months{order:-1;position:relative;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 10px;padding:8px 16px 12px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 18px),transparent)}
+.months::-webkit-scrollbar{display:none}
+.months button{flex:none;min-height:44px;padding:0 14px;border-radius:99px;border:1px solid transparent;color:var(--text2);font-size:13px;font-weight:600;white-space:nowrap;transition:transform .32s var(--fluid)}
+.months button:active{transform:scale(1.07);transition-duration:.12s}.months .yr{color:var(--text3);font-weight:500}
+.months .part{border:1px dashed rgb(var(--ink)/.3)}
+.months [aria-pressed=true]{color:#fff;background:var(--gloss) border-box;border-color:transparent;box-shadow:inset 0 1px 0 rgb(255 255 255/.38),0 4px 12px var(--glow)}.months [aria-pressed=true] .yr{color:inherit}
+
+/* 5. Tabs: a capsule that floats, with one lens that slides. */
+nav{position:fixed;z-index:50;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:center;padding:0 12px;pointer-events:none}
+nav div{--tab-i:0;position:relative;display:flex;width:100%;max-width:440px;padding:5px;border-radius:99px;pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none;background:var(--bar);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--edge),var(--float)}
+nav div::before{content:"";position:absolute;inset:5px auto 5px 5px;width:calc((100% - 10px)/var(--tabs,5));border-radius:99px;background:var(--lens);box-shadow:var(--edge),0 4px 12px rgba(0,0,0,.18);transform:translateX(calc(var(--tab-i)*100%));transition:transform .42s var(--fluid)}
+nav .held::before{transition-duration:.06s;scale:1.08 1.12}
+nav button{position:relative;flex:1 1 0;min-width:0;min-height:50px;padding:4px 0;border-radius:99px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--text2);font-size:10.5px;font-weight:600;letter-spacing:0;transition:color .16s}
+nav [aria-pressed=true]{color:var(--active)}nav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.aleph{fill:currentColor;stroke:none}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){nav div,#tip{background:var(--solid)}}
+
+/* 6. Glass: cards, notes, chips. */
+section{container:tab/inline-size;margin-top:4px}.js section,.js [data-month]{animation:appear .18s ease-out}@keyframes appear{from{opacity:0}}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;grid-auto-flow:dense}
+.card,.note{overflow-wrap:anywhere}
+.card{container:card/inline-size;position:relative;min-width:0;padding:20px;border-radius:20px;background:var(--glass);box-shadow:var(--lift)}
+.card::after{content:"";position:absolute;inset:0;padding:1px;border-radius:inherit;background:var(--rim);pointer-events:none;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.card::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;background:radial-gradient(260px circle at var(--gx,50%) var(--gy,0),var(--light),transparent 70%);transition:opacity .32s}.card.lit::before{opacity:1}
+.card>*{position:relative}.card>p{margin-top:12px}.card>p.muted{font-size:12px;line-height:1.45}
+.top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px 12px}
+.note{border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:13px;line-height:1.45;color:var(--text2);background:rgb(var(--ink)/.05);box-shadow:var(--edge)}
+.note b{display:block;font-size:14px;font-weight:600;color:var(--text)}.note b::before{content:"";display:inline-block;width:8px;height:8px;border-radius:9px;margin-right:8px;vertical-align:1px;background:var(--hue)}
+.note ul{margin:2px 0 0;padding-left:16px;list-style:none}.note.warn{--hue:var(--amber);background:rgba(255,159,10,.11)}.note.err{--hue:var(--coral);background:rgba(255,69,58,.13)}.note.wait{--hue:var(--amber);background:none;box-shadow:none;border:1px dashed rgb(var(--ink)/.3)}
+.chip{display:inline-flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:0 5px;min-height:26px;padding:3px 10px;border-radius:99px;background:rgb(var(--ink)/.06);color:var(--text2);font-size:12.5px;font-weight:600}
+.chip .lbl{color:var(--text2);font-weight:500}.chip.good,.chip.same,.chip.timing{background:rgba(48,209,88,.14);color:var(--mint)}.chip.bad,.chip.error{background:rgba(255,69,58,.12);color:var(--coral)}.chip.missing{background:rgba(255,159,10,.14);color:var(--amber)}
+.row .chip{min-height:20px;padding:1px 8px;font-size:11px;margin-right:4px}
+
+/* 7. Large numbers. The size follows the space and the number of characters. */
+.lead{display:flex;flex-direction:column}.big{margin:auto 0;padding:12px 0 2px;text-align:center}
+.hero{font-size:32px;font-size:clamp(17px,calc(100cqw/(var(--n)*.6)),48px);font-weight:700;letter-spacing:-.02em;line-height:1.08}.big .muted{margin-top:4px}.big .chip{margin-top:10px}
+.meter{display:flex;gap:2px;height:10px;margin-top:16px;border-radius:9px;overflow:hidden;background:rgb(var(--ink)/.05);box-shadow:var(--well)}.meter i{flex:0 1 0;min-width:2px}
+.tiles{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.tile{flex:1 1 68px;padding:9px 10px;border-radius:12px;background:rgb(var(--ink)/.045)}.tile .muted{display:block;white-space:nowrap}.tile b{display:block;margin-top:2px;font-size:15px;font-weight:600;letter-spacing:-.005em}
+.tile i,.legend i{display:inline-block;width:7px;height:7px;border-radius:9px;margin-right:6px;vertical-align:1px}
+
+/* 8. Rows, and categories that open. */
+.rows{margin-top:6px}.row{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding:11px 0;border-top:1px solid var(--line);font-size:14.5px;letter-spacing:-.005em}.rows>.row:first-child,.bd+.row{border-top:0}
+.row>:first-child{min-width:0;font-weight:500}.row>:last-child{flex:none;text-align:right;font-weight:600;font-size:15px}.row small{display:block;margin-top:2px;letter-spacing:0}.row small.good,.row small.bad,.row small .good,.row small .bad{font-weight:600}
+.row small.good{color:var(--mint)}.row small.bad{color:var(--coral)}.sum{font-weight:700}.sum>:first-child{font-weight:700}
+.cat{display:grid;grid-template-columns:10px minmax(0,1fr) auto 12px;align-items:center;gap:12px;min-height:48px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer;list-style:none;font-size:14.5px;font-weight:500;letter-spacing:-.005em;transition:transform .12s,opacity .12s}
+.cat::-webkit-details-marker{display:none}details:first-child>.cat{border-top:0}.cat:active{transform:scale(.98);opacity:.85}
+.cat>i{width:10px;height:10px;border-radius:9px;background:var(--c);box-shadow:0 0 0 3px rgb(var(--ink)/.03)}.cat b{font-size:15px;font-weight:600}.cat .muted{margin-left:6px}.cat>:nth-child(3){text-align:right;white-space:nowrap}
+.cat>span:last-of-type{color:var(--text3);font-size:16px;line-height:1;text-align:center;transition:transform .22s var(--rise)}details[open]>.cat>span:last-of-type{transform:rotate(90deg)}
+.items{margin:0;padding:0 0 12px 22px;list-style:none;color:var(--text2);font-size:13px}.items li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;border-top:1px dashed var(--line)}.items li:first-child{border-top:0}.items li>:first-child{min-width:0}.items li>:last-child{color:var(--text);font-weight:600}
+.donut{width:200px;max-width:100%;margin:16px auto 8px}.donut circle{fill:none;stroke-width:26}.donut text{text-anchor:middle;fill:var(--text);font-weight:700;letter-spacing:-.01em}.donut .lbl{font-size:11px;font-weight:600;letter-spacing:.06em;fill:var(--text3)}
+.bd{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:6px}.bd h3{font-weight:700}.bd h3::before{content:"";display:inline-block;width:9px;height:9px;border-radius:9px;margin-right:9px;background:var(--mint)}.owe .bd h3::before{background:var(--coral)}.bd>:last-child{font-size:20px;font-weight:700;letter-spacing:-.012em}
+.owe:not(:first-child){margin-top:14px;padding-top:18px;border-top:1px solid var(--line)}
+
+.piece>i{flex:none;width:10px;height:10px;border-radius:9px;background:var(--c)}.piece>:nth-child(2){flex:1;min-width:0;font-weight:500}.piece.row>:first-child{min-width:10px}
+.bar{position:relative;padding-bottom:18px}.bar::after{content:"";position:absolute;left:0;bottom:8px;height:5px;width:var(--share);min-width:3px;border-radius:9px;background:var(--mint)}
+.go{display:flex;align-items:center;gap:10px;width:100%;text-align:left;font-size:13px;font-weight:500;color:var(--text2);transition:transform .32s var(--fluid)}.go:active{transform:scale(1.02)}.go>:nth-child(2){flex:1;min-width:0}.go>span:last-of-type{font-size:18px;color:var(--text3)}.go .chip{flex:none}
+
+/* 8b. Analysis: a tile with a sign, a title and 1 or 2 sentences. */
+.tip{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:start;padding:14px 0;border-top:1px solid var(--line);color:var(--text)}h3+.tip{border-top:0;padding-top:10px;margin-top:6px}.tip:last-child{padding-bottom:0}
+.tip>i{display:grid;place-items:center;width:44px;height:44px;border-radius:13px;font-style:normal;font-size:21px;line-height:1;background:rgb(var(--ink)/.07)}.tip.watch>i{background:rgba(255,159,10,.17)}.tip.good>i{background:rgba(48,209,88,.17)}.tip.idea>i{background:rgba(10,132,255,.17)}.tip.report>i{background:rgba(191,90,242,.17)}
+.tip p{margin-top:3px;font-size:14px;line-height:1.45;color:var(--text2)}.badge{display:inline-block;padding:0 8px;margin-right:3px;border-radius:99px;font-size:11px;font-weight:700;line-height:19px;background:rgba(255,159,10,.16);color:var(--amber)}.badge.done,.badge.better{background:rgba(48,209,88,.15);color:var(--mint)}.badge.worse{background:rgba(255,69,58,.13);color:var(--coral)}
+.systems{margin-top:26px;scroll-margin-top:124px}
+
+/* 9. Charts. The readout glides from month to month. */
+svg{display:block;width:100%;height:auto;overflow:visible}.chart{position:relative;margin-top:12px;touch-action:pan-y;-webkit-user-select:none;user-select:none}.chart text{font:500 11px var(--font);fill:var(--text3);letter-spacing:-.01em}
+.gridline{stroke:var(--line)}.zero{stroke:rgb(var(--ink)/.34)}.legend{display:flex;gap:16px;margin-top:10px;font-size:12px;font-weight:500;color:var(--text2)}.legend i{width:8px;height:8px}
+.hit{fill:transparent}.bars .hit:hover,.bars .hit:focus{fill:rgb(var(--ink)/.06)}
+.guide,.dot{position:absolute;left:0;top:0;display:none;pointer-events:none;will-change:transform;transition:transform .09s var(--rise)}.scrub>.guide,.scrub>.dot{display:block}
+.guide{width:1px;height:85%;background:rgb(var(--ink)/.3)}.dot{width:11px;height:11px;margin:-5.5px;border-radius:9px;background:var(--mint);border:2px solid var(--bg)}
+#tip{position:fixed;left:0;top:0;z-index:60;display:grid;padding:7px 11px;border-radius:11px;pointer-events:none;white-space:nowrap;font-size:12.5px;font-weight:700;color:var(--text);background:var(--bar);-webkit-backdrop-filter:blur(12px) saturate(1.6);backdrop-filter:blur(12px) saturate(1.6);box-shadow:var(--edge),var(--float);will-change:transform;transition:transform .09s var(--rise)}#tip :first-child{color:var(--text3);font-weight:500;font-size:12px}
+footer{margin-top:28px;text-align:center;color:var(--text3);font-size:12px}
+
+/* 9b. Hidden amounts. The digits become points, and no color says if a number is good. */
+/* The opening: the logo in the middle of the screen, above a page that waits. */
+.opens main{opacity:0}.opens .brand .logo{visibility:hidden}.opening{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center}
+.opening div{display:grid;width:297px}.opening .logo{grid-area:1/1;width:100%;height:56px}.opening .pale{opacity:.2}.pale path{display:none}
+.hold main{visibility:hidden}.secret .good,.secret .bad,.secret .row small.good,.secret .row small.bad{color:inherit}.secret .chip.good,.secret .chip.bad{background:rgb(var(--ink)/.06);color:var(--text2)}
+#pin{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;background:var(--field),var(--bg);user-select:none;-webkit-user-select:none;touch-action:manipulation}#pin h2{font-size:20px;font-weight:600;margin:0 0 20px;text-align:center}
+#pin .dots{display:flex;gap:12px;height:13px;margin-bottom:12px}#pin .dots i{width:13px;height:13px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--text3)}#pin .dots i.on{background:var(--text);box-shadow:none}#pin p{min-height:22px;margin:0 0 12px;font-size:14px;font-weight:500;color:var(--text2)}
+#pin .pad{display:grid;grid-template-columns:repeat(3,min(72px,20vw,13vh));gap:min(14px,2vh) 22px}#pin .pad button{width:100%;aspect-ratio:1;padding:0;border-radius:50%;font-size:min(28px,6vh);background:var(--glass);box-shadow:var(--edge),var(--lift);transition:transform .32s var(--fluid)}#pin .pad button:active{transform:scale(1.1);background:var(--lens)}#pin .pad .text{background:none;box-shadow:none;font-size:15px;font-weight:500;color:var(--text2)}
+footer a{display:inline-block;padding:6px 8px;color:inherit}
+footer button{display:block;margin:12px auto 0;min-height:44px;padding:0 16px;border-radius:99px;font-size:13px;font-weight:600;color:var(--active)}
+
+/* 10. A month that is not over: all of it is there, but quiet. */
+.wait .card{filter:grayscale(.85);opacity:.88}
+
+/* 11. A wide card, a wide tab, a computer. */
+@container card (min-width:380px){.chart text{font-size:9.5px}}
+@container card (min-width:600px){.split{display:grid;grid-template-columns:1fr 1fr;column-gap:48px;align-items:start}.split.pie{grid-template-columns:240px minmax(0,1fr);column-gap:40px}.split .donut{width:240px;position:sticky;top:96px;margin:12px 0}.split>.owe:not(:first-child){margin:0;padding:0;border:0}}
+@container tab (min-width:620px){.grid>.go{align-self:start}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.wide,.grid>.card:last-child:nth-child(odd):not(.narrow){grid-column:1/-1}.card{padding:24px}.hero{font-size:clamp(17px,calc(100cqw/(var(--n)*.6)),54px)}.last:nth-child(odd)>.rows{columns:2;column-gap:48px}.last:nth-child(odd) .row{break-inside:avoid}.last:nth-child(odd) .row:first-child{border-top:1px solid var(--line)}}
+@media (max-width:430px){h1{font-size:24px}header{gap:6px}}@media (max-width:359px){[data-step]{display:none}}
+@media (min-width:768px){
+.js main{max-width:min(1060px,calc(100vw - 288px));margin:0 0 0 calc(232px + max(28px,(100vw - 1292px)/2));padding:0 0 60px}
+.js aside{display:flex;flex-direction:column;position:fixed;z-index:50;left:12px;top:12px;bottom:12px;width:220px;padding:20px 12px 12px;overflow-y:auto;border-radius:24px;background:var(--glass);box-shadow:var(--edge),var(--lift)}
+.js .brand{position:static;padding:2px 12px 20px}.js .brand .logo{height:20px}
+.js nav{position:static;padding:0}.js nav div{flex-direction:column;gap:3px;padding:0;border-radius:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;touch-action:auto}.js nav div::before{display:none}
+.js aside button{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:11px;width:100%;min-height:44px;padding:0 12px;border-radius:12px;border:0;font-size:13.5px;font-weight:600;color:var(--text2);letter-spacing:-.005em}
+.js nav svg{width:18px;height:18px}
+.js .months{order:0;flex-direction:column-reverse;gap:2px;overflow:visible;margin:14px 0 0;padding:14px 0 0;border-top:1px solid var(--line);-webkit-mask-image:none;mask-image:none}.js .months button{min-height:38px;gap:5px;font-weight:500}.js .months .part{font-style:italic}
+.js aside [aria-pressed=true]{background:var(--lens);box-shadow:var(--edge),0 2px 8px rgba(0,0,0,.14);color:var(--text)}.js nav [aria-pressed=true]{color:var(--active)}
+.js header{top:0;margin:0 -4px 6px;padding:20px 8px 12px}.js header::before{inset:0 -20px -16px -28px;-webkit-mask-image:linear-gradient(180deg,#000 72%,transparent),linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(180deg,#000 72%,transparent),linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent);-webkit-mask-composite:source-in;mask-composite:intersect}
+h1{font-size:30px}.step{width:38px;height:38px;font-size:20px}h2{margin-bottom:14px}
+}
+@media (hover:hover) and (pointer:fine){.js aside button:hover:not([aria-pressed=true]){background:rgb(var(--ink)/.05);color:var(--text)}.step:hover:not(:disabled){background:var(--lens)}.cat:hover{background:rgb(var(--ink)/.03)}}
+
+/* 12. Without the script, on the home screen, and for people who need less glass or less motion. */
+html:not(.js) nav,html:not(.js) .months,html:not(.js) .step{display:none}html:not(.js) section{margin-top:20px}
+@supports selector(::details-content) and (interpolate-size:allow-keywords){:root{interpolate-size:allow-keywords}details::details-content{height:0;overflow:clip;transition:height .22s var(--rise),content-visibility .22s allow-discrete}details[open]::details-content{height:auto}}
+@media (prefers-color-scheme:light) and (display-mode:standalone){body::after{content:"";position:fixed;inset:0 0 auto;z-index:45;height:env(safe-area-inset-top,0);pointer-events:none;background:linear-gradient(180deg,rgba(40,42,60,.62),rgba(40,42,60,.42))}}
+@media (prefers-reduced-transparency:reduce){body::before{display:none}.card,.step,.js aside,nav div,#tip{background:var(--solid)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}header::before{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after,::details-content{animation:none!important;transition:none!important}}
+@media print{nav,.months,.step,body::before,header::before{display:none!important}.js aside,aside{position:static;display:block;background:none;box-shadow:none;width:auto;padding:0}header{position:static}.js main{margin:0;max-width:none}.card{break-inside:avoid;box-shadow:none;border:1px solid #ccc}}

@@ -1,0 +1,69 @@
+name: Something is wrong
+description: Sidon does something wrong, stops, or cannot read a statement.
+title: "Problem: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        # Warning: this page is public. Never post real financial data.
+
+        Do not post a real statement, a picture of your own dashboard, account numbers or amounts.
+        Do not post a passcode or a setup code.
+        Everybody can read this page, and a deleted post can stay in copies. Use the demo: `./sidon demo`.
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Private data
+      options:
+        - label: I removed all personal and financial data
+          required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Write what you did, and the message that you saw. Change names and amounts to invented ones.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: dropdown
+    id: demo
+    attributes:
+      label: Does it also happen in the demo?
+      options:
+        - "Yes"
+        - "No"
+        - I do not know
+    validations:
+      required: true
+  - type: textarea
+    id: fake
+    attributes:
+      label: For a statement that Sidon cannot read, a fake example
+      description: |
+        Type a few lines with the same layout and invented content.
+        CONTRIBUTING.md explains how. Do not add the real file.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version of Sidon
+      description: "`./sidon --version` shows it. Claude can do this for you."
+    validations:
+      required: true
+  - type: dropdown
+    id: place
+    attributes:
+      label: Where do you use Sidon?
+      options:
+        - Claude in the cloud (web or phone)
+        - Mac
+        - Windows
+        - Linux
+    validations:
+      required: true

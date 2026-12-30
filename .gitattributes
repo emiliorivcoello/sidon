@@ -1,0 +1,9 @@
+# Git on Windows can change the line ends of text. That breaks shell scripts and sealed files.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.sidon binary
+/vault/** binary
+*.pdf binary
+*.png binary
+*.jpg binary
+*.xlsx binary

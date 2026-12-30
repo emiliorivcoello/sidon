@@ -1,0 +1,48 @@
+name: Privacy
+
+# This check protects the person who uses this copy, so it runs in every copy, also a private one.
+# It uses only the Python that the machine already has, and takes a few seconds.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: privacy-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  privacy:
+    name: Privacy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: No statement, no readable dashboard, no passcode
+        run: python3 src/sidon/guard.py --all
+      - name: No personal data in the files
+        if: success() || failure()
+        run: python3 tools/scan_private.py
+      - name: No personal data in the new commits
+        # A file that a later commit removes stays in the history, so each commit counts.
+        if: success() || failure()
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then
+            python3 tools/scan_private.py --history --contents-only
+          elif git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            python3 tools/scan_private.py --history "$BASE..$HEAD" --contents-only
+          else
+            # The first push of a copy, or a push that replaced the history.
+            python3 tools/scan_private.py --history "$HEAD" --contents-only
+          fi

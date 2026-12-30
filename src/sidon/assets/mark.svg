@@ -1,0 +1,8 @@
+<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sidon">
+  <title>Sidon</title>
+  <g fill="#5D1A8B">
+    <polygon points="18,18 40,18 102,58 80,58"/>
+    <polygon points="18,102 40,102 102,62 80,62"/>
+    <rect x="18" y="54" width="90" height="12"/>
+  </g>
+</svg>

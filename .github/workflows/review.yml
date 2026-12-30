@@ -1,0 +1,70 @@
+name: Review summary
+
+# Says in plain words what a pull request changes, for a maintainer who does not read code. The text is on the
+# page of this check, under "Summary". This is help and not a rule: it never stops a pull request.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The code of the pull request runs only here, away from the job that writes the summary.
+  demo:
+    name: Numbers with the change
+    if: github.event.repository.is_template || github.event.repository.visibility == 'public'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      demo: ${{ steps.pack.outputs.demo }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -e .
+      - run: python -m sidon demo "$RUNNER_TEMP/after"
+      - name: Give the numbers to the next job
+        id: pack
+        run: |
+          cd "$RUNNER_TEMP/after"
+          echo "demo=$(tar -cz accounts.json settings.json workbook.xlsx data/tracker.json data/books.json data/comparison.json | base64 -w0)" >> "$GITHUB_OUTPUT"
+
+  summary:
+    name: What this changes
+    needs: demo
+    if: always() && (github.event.repository.is_template || github.event.repository.visibility == 'public')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The program that writes the summary comes from the main version, never from the pull request.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -e .
+      - name: Get the files of the pull request, without running them
+        env:
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: git fetch --quiet origin "refs/pull/$NUMBER/head"
+      - name: Write the summary
+        env:
+          DEMO: ${{ needs.demo.outputs.demo }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          mkdir "$RUNNER_TEMP/after"
+          printf '%s' "$DEMO" | base64 -d | tar -xz -C "$RUNNER_TEMP/after" || true
+          python -m sidon demo "$RUNNER_TEMP/before"
+          python tools/review_summary.py "$(git merge-base "$BASE" "$HEAD")" "$HEAD" \
+            --before "$RUNNER_TEMP/before" --after "$RUNNER_TEMP/after" --out "$GITHUB_STEP_SUMMARY"

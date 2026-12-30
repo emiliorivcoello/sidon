@@ -1,0 +1,256 @@
+# SPDX-FileCopyrightText: 2026 the owner of https://github.com/emiliorivcoello/sidon and the contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+"""The tracker method, from the statements and the user's answers to monthly totals."""
+
+from __future__ import annotations
+
+import re
+from collections import defaultdict
+from typing import Any
+
+from ..home import MARKET_KINDS, PORTFOLIO_KINDS, Home, is_liability, read_json, write_json
+from ..months import between, day_shift, days_apart, last_day, of
+
+TRANSFER_WORDS = re.compile(
+    r"\b(transfer|payment received|payment thank you|thank you|autopay|auto pay|card payment|"
+    r"credit card pmt|direct debit payment|loan payment|mortgage payment|standing order to savings)\b",
+    re.I,
+)
+PAIR_DAYS = 5
+#: Money only moves in and out of these when the user borrows or pays back.
+BORROWED = ("loan", "mortgage", "other-debt")
+
+
+def run(home: Home) -> dict[str, Any]:
+    accounts = {a["id"]: a for a in home.load("accounts") if a.get("opening")}
+    statements = [s for s in read_json(home.data / "statements.json", {}).values() if s["account"] in accounts]
+    rules = home.load("rules")
+    lines: list[dict[str, Any]] = []
+    for account_id, account in accounts.items():
+        mine = [s for s in statements if s["account"] == account_id]
+        for line in pick_lines(mine):
+            if line["counts_from"] <= account["opening"]["date"]:
+                continue
+            flow = -line["change"] if is_liability(account) else line["change"]
+            lines.append({**line, "account": account_id, "flow": flow, "category": None, "flags": []})
+    sort_lines(lines, accounts, rules, read_json(home.data / "guesses.json", {}))
+    balances = month_balances(home, accounts, statements)
+    result = {
+        "balances": balances,
+        "months": totals(lines),
+        "portfolio": portfolio(accounts, lines, balances, {s["account"] for s in statements}),
+        "lines": {x["id"]: {"account": x["account"], "date": x["date"], "booked": x["counts_from"], "month": of(x["date"]),
+                            "text": x["text"], "flow": x["flow"], "category": x["category"],
+                            "flags": x["flags"]} for x in lines},
+    }  # fmt: skip
+    write_json(home.data / "tracker.json", result)
+    return result
+
+
+def pick_lines(statements: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each real transaction once, also when statements overlap.
+
+    A statement with printed balances always counts in full, the newest first. Another file adds
+    only the days that no file before it covers.
+    """
+    proven: list[dict[str, Any]] = []
+    loose: list[dict[str, Any]] = []
+    for s in sorted(statements, key=lambda s: (s["end"], s["start"]), reverse=True):
+        balanced = s["opening"] is not None and s["closing"] is not None
+        clash = any(s["start"] <= p["end"] and p["start"] <= s["end"] for p in proven)
+        (loose if clash or not balanced else proven).append(s)
+    out = [{**x, "counts_from": within(x["posted"], s)} for s in proven for x in s["lines"]]
+    for n, s in enumerate(loose):
+        out += new_lines(s, proven + loose[:n], out)
+    return number(out, statements)
+
+
+def within(day: str, s: dict[str, Any]) -> str:
+    return min(max(day, s["start"]), s["end"])
+
+
+def new_lines(s: dict[str, Any], before: list[dict[str, Any]], have: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The lines of a file that the files before it do not have.
+
+    The first and the last day of a file can be half full: a user can download it at noon. So on
+    these 2 days a longer file still adds the lines that are missing.
+    """
+
+    def new_day(x: dict[str, Any]) -> bool:
+        return not any(
+            p["start"] <= x["counts_from"] <= p["end"]
+            and (p["start"] < x["counts_from"] or p["start"] <= s["start"])
+            and (x["counts_from"] < p["end"] or s["end"] <= p["end"]) for p in before
+        )  # fmt: skip
+
+    # The lines on days that are already covered come first, so they find their match first.
+    mine = sorted(({**x, "counts_from": within(x["posted"], s)} for x in s["lines"]), key=new_day)
+    deep, edge = [], []
+    for x in have:
+        low, high = sorted((x["date"], x["counts_from"]))
+        if s["start"] < low and high < s["end"]:
+            deep.append(x)  # A file is complete between its first and its last day, so it has this line.
+        elif high >= s["start"] and low <= s["end"]:
+            edge.append(x)
+    # The best match goes first. The text and the dates of a line can differ between a PDF and a CSV.
+    fields = [("text", "date", "counts_from"), ("date", "counts_from"), ("text", "date"), ("date",), ("counts_from",)]
+    for known, tries in ((deep, [*fields, ()]), (edge, fields)):
+        for names in tries:
+            waiting = defaultdict(list)
+            for x in known:
+                waiting[(x["change"], *(x[f] for f in names))].append(x)
+            mine = [x for x in mine if not (same := waiting[(x["change"], *(x[f] for f in names))]) or not same.pop()]
+            known = [x for rest in waiting.values() for x in rest]
+    return [x for x in mine if new_day(x)]
+
+
+def number(lines: list[dict[str, Any]], statements: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Two equal lines on two statements have the same id. Give the later one its own id."""
+    if len({x["id"] for x in lines}) < len(lines):
+        from ..readers.base import Line, line_ids  # Slow to load, and most runs do not need it.
+
+        lines = sorted(lines, key=lambda x: x["counts_from"])
+        ids = line_ids(statements[0]["account"], [Line(x["date"], x["text"], x["change"]) for x in lines])
+        lines = [{**x, "id": i} for x, i in zip(lines, ids, strict=True)]
+    return lines
+
+
+def rule_for(text: str, rules: dict[str, Any]) -> str | None:
+    """The category of the longest user rule that is in the text."""
+    text = text.upper()
+    found = [r for r in rules["text"] if r["match"].upper() in text]
+    return max(found, key=lambda r: len(r["match"]))["category"] if found else None
+
+
+def sort_lines(lines: list[dict[str, Any]], accounts: dict[str, Any], rules: dict[str, Any], guesses: dict[str, str]) -> None:
+    unsure = []
+    for line in lines:
+        kind = accounts[line["account"]]["kind"]
+        choice = rules["lines"].get(line["id"]) or rule_for(line["text"], rules)
+        if choice:
+            line["category"] = choice
+        elif kind in MARKET_KINDS:
+            line["category"] = "Transfer" if line["hint"] in ("transfer", "payment") else "Value change"
+        elif line["hint"] in ("transfer", "payment"):
+            line["category"] = "Transfer"
+        elif line["hint"] in ("interest", "fee"):
+            earned = line["hint"] == "interest" and line["flow"] > 0 and not is_liability(accounts[line["account"]])
+            line["category"] = "Income" if earned else "Fees and interest"
+        else:
+            unsure.append(line)
+    match_transfers(lines, accounts)
+    for line in unsure:
+        if line["category"]:
+            continue
+        debt, guess = is_liability(accounts[line["account"]]), guesses.get(line["text"], "")
+        if says_transfer(line) or (line["flow"] > 0 and accounts[line["account"]]["kind"] in BORROWED):
+            line["category"] = "Transfer"
+            line["flags"].append("other side not seen")
+        elif line["flow"] > 0 and not debt:
+            line["category"] = "Income"
+            if guess != "Income":
+                line["flags"].append("no rule")
+        elif guess and guess != "Income":
+            line["category"] = guess
+        else:
+            line["category"] = "Uncategorized"
+            line["flags"].append("no rule")
+
+
+def says_transfer(line: dict[str, Any]) -> bool:
+    return bool(TRANSFER_WORDS.search(re.sub(r"[\W_]+", " ", line["text"])))
+
+
+def match_transfers(lines: list[dict[str, Any]], accounts: dict[str, Any]) -> None:
+    """Find the two sides of a move between the user's own accounts."""
+    arrived = defaultdict(list)
+    for x in lines:
+        x["sure"] = x["category"] == "Transfer" or says_transfer(x) or accounts[x["account"]]["kind"] in BORROWED
+        if x["category"] in (None, "Transfer") and x["flow"] > 0:
+            arrived[x["flow"]].append(x)
+    options = []
+    for a in lines:
+        if a["category"] not in (None, "Transfer") or a["flow"] >= 0:
+            continue
+        for b in arrived[-a["flow"]]:
+            days = days_apart(a["date"], b["date"])
+            pays_card = is_liability(accounts[b["account"]]) and "PAYMENT" in f"{a['text']} {b['text']}".upper()
+            if a["account"] != b["account"] and days <= PAIR_DAYS and (a["sure"] or b["sure"] or pays_card):
+                options.append((2 - a["sure"] - b["sure"], days, min(a["date"], b["date"]), a["id"], b["id"]))
+    options.sort()
+    partner: dict[str, str] = {}
+    can = defaultdict(list)
+    for *_, a_id, b_id in options:
+        can[a_id].append(b_id)
+        if a_id not in partner and b_id not in partner:
+            partner[a_id], partner[b_id] = b_id, a_id
+    # With 2 equal moves in 1 week, the nearest pair can take the partner of the other one. Then change partners.
+    for a_id in [i for i in can if i not in partner]:
+        for b_id in can[a_id]:
+            other = partner[b_id]
+            free = next((i for i in can[other] if i not in partner), None)
+            if free:
+                partner |= {a_id: b_id, b_id: a_id, other: free, free: other}
+                break
+    for x in lines:
+        if x["id"] in partner:
+            x["category"] = "Transfer"
+
+
+def month_balances(home: Home, accounts: dict[str, Any], statements: list[dict[str, Any]]) -> dict[str, Any]:
+    """For each month and account: the last balance that somebody saw, and its date."""
+    seen: dict[str, dict[str, int]] = {}
+    for account_id, account in accounts.items():
+        first = account["opening"]
+        points = {first["date"]: first["amount"]}
+        # For the same day the newer file is right: the older one can end in the middle of it.
+        for s in sorted(statements, key=lambda s: (s["end"], s["start"])):
+            if s["account"] == account_id and s["closing"] is not None:
+                points |= {d: v for d, v in s["printed"].items() if d > first["date"]}
+        for typed in home.load("balances"):
+            if typed["account"] == account_id and typed["date"] > first["date"]:
+                points[typed["date"]] = typed["amount"]
+        seen[account_id] = points
+    if not seen:
+        return {}
+    first_month = min(of(min(p)) for p in seen.values())
+    last_month = max([of(max(p)) for p in seen.values()] + [of(day_shift(home.today(), -home.now().day))])
+    out: dict[str, Any] = {}
+    for month in between(first_month, last_month):
+        row = {}
+        for account_id, points in seen.items():
+            days = [d for d in points if d <= last_day(month)]
+            if days:
+                row[account_id] = {"amount": points[max(days)], "date": max(days)}
+        out[month] = row
+    return out
+
+
+def portfolio(accounts: dict[str, Any], lines: list[dict[str, Any]], balances: dict[str, Any], proven: set[str]) -> dict[str, Any]:
+    """For each month and investment: the value, the money that went in, and the rest, which is growth.
+
+    New money is not growth. The first value counts as money that went in, because nobody knows what
+    came before it. An account with typed values shows no moves, so its growth is not known (None)."""
+    out: dict[str, Any] = {}
+    for month, row in balances.items():
+        for i in row:
+            if accounts[i]["kind"] not in PORTFOLIO_KINDS:
+                continue
+            value, day = row[i]["amount"], row[i]["date"]
+            moved = sum(x["flow"] for x in lines if x["account"] == i and x["category"] == "Transfer" and x["counts_from"] <= day)
+            put_in = accounts[i]["opening"]["amount"] + moved if i in proven else None
+            out.setdefault(month, {})[i] = {"value": value, "put_in": put_in, "growth": None if put_in is None else value - put_in}
+    return out
+
+
+def totals(lines: list[dict[str, Any]]) -> dict[str, Any]:
+    out: dict[str, dict[str, Any]] = defaultdict(lambda: {"income": 0, "spending": defaultdict(int)})
+    for line in lines:
+        month, category = of(line["date"]), line["category"]
+        if category in ("Transfer", "Value change", "Duplicate"):
+            continue
+        if category == "Income":
+            out[month]["income"] += line["flow"]
+        else:
+            out[month]["spending"][category] -= line["flow"]
+    return {m: {"income": v["income"], "spending": dict(v["spending"])} for m, v in sorted(out.items())}

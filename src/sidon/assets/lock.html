@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<!-- {{NOTICE}} -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="generator" content="sidon-locked-page">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src {{SCRIPTS}};img-src 'self' data:;manifest-src 'self';worker-src 'self';base-uri 'none';form-action 'none'">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sidon">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0b" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-180.png">
+<title>Sidon</title>
+<style>
+/* The same values as the page behind it. The device chooses light or dark. */
+:root{color-scheme:light dark;--bg:#0a0a0b;--text:#f5f5f7;--text2:#c6c6ca;--text3:#b0b0b5;--coral:#ff7a70;--brand:#fff;
+--glass:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.07));--lens:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.2));
+--edge:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(255,255,255,.07),inset 0 0 0 .5px rgba(255,255,255,.14);--lift:0 14px 34px -10px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.22);
+--field:radial-gradient(62vmax 52vmax at 8% -6%,rgba(255,255,255,.15),transparent 70%),radial-gradient(56vmax 50vmax at 104% 26%,rgba(255,255,255,.1),transparent 70%),radial-gradient(64vmax 52vmax at 22% 108%,rgba(255,255,255,.11),transparent 70%);
+--gloss:linear-gradient(180deg,#8a43c2,#6a22a0);--glow:rgba(138,67,194,.4);--solid:#1e1e20;--fluid:cubic-bezier(.3,1.32,.5,1)}
+@media (prefers-color-scheme:light){:root{--bg:#f2f2f7;--text:#000;--text2:#3c3c43;--text3:#54545e;--coral:#cc0a1c;--brand:#5d1a8b;
+--glass:linear-gradient(180deg,rgba(255,255,255,.86),rgba(255,255,255,.62));--lens:linear-gradient(180deg,#fff,rgba(255,255,255,.9));
+--edge:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(255,255,255,.7),inset 0 0 0 .5px rgba(60,60,67,.16);--lift:0 12px 30px -10px rgba(40,48,96,.2),0 1px 3px rgba(40,48,96,.07);
+--field:radial-gradient(62vmax 52vmax at 8% -6%,rgba(120,176,255,.5),transparent 70%),radial-gradient(56vmax 50vmax at 104% 26%,rgba(196,170,255,.42),transparent 70%),radial-gradient(64vmax 52vmax at 22% 108%,rgba(140,220,240,.42),transparent 70%);
+--gloss:linear-gradient(180deg,#7b35b0,#5d1a8b);--glow:rgba(93,26,139,.32);--solid:#fff}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+html{height:100%;background:var(--bg);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;min-height:100%;min-height:100dvh;display:flex;align-items:center;justify-content:center;color:var(--text);-webkit-font-smoothing:antialiased;
+font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Segoe UI",system-ui,Roboto,"Helvetica Neue",Arial,sans-serif;
+padding:env(safe-area-inset-top) max(16px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(16px,env(safe-area-inset-left))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:100vh;height:100lvh;z-index:-1;pointer-events:none;background:var(--field)}
+main{text-align:center;width:min(100%,340px);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+h1{font-size:20px;font-weight:600;letter-spacing:-.01em;line-height:1.2;margin:0 0 20px}.mark{position:relative;z-index:1;pointer-events:none;height:40px;width:auto;margin:0 auto 26px;display:block;fill:var(--brand)}
+/* The opening: the mark alone, then the keys. After the passcode, only the mark stays, and it goes to the middle. */
+.wait .mark{opacity:0}.hello .mark{animation:arrive 1s}.hello>div{animation:come 1s}
+@keyframes arrive{0%{opacity:0;transform:translateY(var(--drop)) scale(1.4)}20%,50%{opacity:1;transform:translateY(var(--drop)) scale(1.6);animation-timing-function:cubic-bezier(.3,0,.1,1)}100%{transform:none}}
+@keyframes come{0%,62%{opacity:0;transform:translateY(12px)}100%{opacity:1;transform:none}}
+.leave>div{opacity:0;transition:opacity .16s}.leave .mark{opacity:.2;transition:transform .24s cubic-bezier(.4,0,.2,1) .06s,opacity .24s .06s}
+.dots{display:flex;justify-content:center;gap:12px;height:13px;margin-bottom:14px}
+.dots i{width:13px;height:13px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--text3);transition:transform .22s var(--fluid)}.dots i.on{background:var(--text);box-shadow:none;transform:scale(1.08)}
+#say{min-height:42px;font-size:14px;font-weight:500;margin:0 0 8px;color:var(--text2)}#codesay{min-height:42px;color:var(--coral);font-size:14px;font-weight:500}#code>p,#offer>p{margin:0 0 16px;color:var(--text2)}.face{display:block;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}#offer .face{width:64px;height:64px;margin:0 auto 18px;color:var(--brand)}#offer h1{margin:0 0 12px}#offer>#offersay{margin:10px 0 0;min-height:21px}#code>#codesay{margin:12px 0 0}
+.pad{display:grid;grid-template-columns:repeat(3,76px);gap:16px 24px;justify-content:center;transition:opacity .2s}
+button{border:0;padding:0;margin:0;background:none;color:inherit;font-family:inherit;cursor:pointer}
+.pad button{width:76px;height:76px;border-radius:50%;background:var(--glass);box-shadow:var(--edge),var(--lift);font-weight:400;font-size:30px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:transform .32s var(--fluid)}
+.pad button small{font-size:9.5px;font-weight:700;letter-spacing:.18em;text-indent:.18em;height:11px;margin-top:3px;color:var(--text2)}
+.pad button:active{transform:scale(1.1);background:var(--lens);transition-duration:.08s}.pad button.text{background:none;box-shadow:none;color:var(--text2);font-size:16px;font-weight:500;white-space:nowrap}.pad .text.off{visibility:hidden}.facekey .face{width:34px;height:34px;color:var(--brand)}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+.wrong .dots{animation:shake .4s}@keyframes shake{20%,60%{transform:translateX(-12px)}40%,80%{transform:translateX(12px)}}
+.busy .pad{opacity:.4;pointer-events:none}
+textarea{display:block;width:100%;height:88px;border:0;border-radius:16px;padding:14px 16px;font:17px/1.4 ui-monospace,Menlo,monospace;resize:none;color:var(--text);background:var(--glass);box-shadow:var(--edge),var(--lift)}
+.go{margin-top:16px;width:100%;min-height:50px;border-radius:99px;font-weight:600;font-size:17px;color:#fff;background:var(--gloss);box-shadow:inset 0 1px 0 rgba(255,255,255,.38),0 6px 18px var(--glow);transition:transform .32s var(--fluid)}.go:active{transform:scale(1.03)}
+#code>a{font-size:12px;color:var(--text3)}
+.go.back{margin-top:6px;background:none;box-shadow:none;color:var(--text2);font-weight:500}
+@media (max-height:640px){.mark{height:34px;margin-bottom:18px}h1{margin-bottom:16px}.pad button{width:66px;height:66px;font-size:27px}.pad{grid-template-columns:repeat(3,66px);gap:10px 24px}}
+@media (max-height:500px){.mark{height:26px;margin-bottom:12px}h1{margin-bottom:12px}#say{min-height:22px}}
+/* A phone on its side: the text is left of the keys, and the keys follow the height of the screen. */
+@media (max-height:480px) and (orientation:landscape){main{width:min(100%,600px)}
+.mark{position:fixed;top:16px;left:max(24px,env(safe-area-inset-left));margin:0}
+#keys:not([hidden]){display:grid;grid-template-columns:1fr auto;grid-template-rows:1fr auto auto 1fr;column-gap:32px;align-items:center}
+#keys h1{align-self:end;margin:0 0 16px}#say{align-self:start;margin:0;min-height:0}.pad{--k:min(66px,21vh);grid-area:1/2/5/3;grid-template-columns:repeat(3,var(--k));gap:2vh 22px}
+.pad button{width:var(--k);height:var(--k);font-size:min(27px,10vh)}.pad button small{font-size:min(9px,3vh);height:1.1em;margin-top:0}.pad button.text{font-size:14px}
+#code h1,#code>p{margin:0 0 10px}textarea{height:62px}}
+@media (prefers-color-scheme:light) and (display-mode:standalone){body::after{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0);pointer-events:none;background:linear-gradient(180deg,rgba(40,42,60,.62),rgba(40,42,60,.42))}}
+@media (prefers-reduced-transparency:reduce){body::before{display:none}.pad button:not(.text),textarea{background:var(--solid)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="lock" class="wait">
+<svg class="mark" viewBox="18 18 90 84" role="img" aria-label="Sidon">{{MARK}}</svg>
+<noscript>This page needs JavaScript to open.</noscript>
+<div id="code" hidden>
+<h1>New device</h1>
+<p>Paste your setup code. You do this once on each device.</p>
+<textarea id="codebox" aria-label="Setup code" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+<button type="button" class="go" id="codego">Continue</button>
+<button type="button" class="go back" id="codeback" hidden>Back</button>
+<p id="codesay" role="alert"></p>
+<a href="{{SOURCE}}" target="_blank" rel="noopener noreferrer">Source code and license of Sidon</a>
+</div>
+<div id="keys" hidden>
+<h1>Enter Passcode</h1>
+<div class="dots" id="dots" aria-hidden="true"></div>
+<p id="say" role="status"></p>
+<div class="pad" id="pad"></div>
+</div>
+<div id="offer" hidden>
+<svg class="face" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8V6A2.5 2.5 0 0 1 6 3.5h2M16 3.5h2A2.5 2.5 0 0 1 20.5 6v2M20.5 16v2a2.5 2.5 0 0 1-2.5 2.5h-2M8 20.5H6A2.5 2.5 0 0 1 3.5 18v-2M8.5 9v1.5M15.5 9v1.5M12.2 9v3.6h-1M8.8 15.3c1.9 1.6 4.5 1.6 6.4 0"/></svg>
+<h1 id="offername"></h1>
+<p>Next time, Sidon opens without the passcode. Only this device can do it, and the passcode still works.</p>
+<button type="button" class="go" id="offeryes"></button>
+<button type="button" class="go back" id="offerno">Not now</button>
+<p id="offersay" role="status"></p>
+</div>
+</main>
+<script id="sealed" type="application/octet-stream" data-salt="{{SALT}}" data-rounds="{{ROUNDS}}">{{DATA}}</script>
+<script>
+(function () {
+  "use strict";
+  var DIGITS = {{DIGITS}}, CODE = {{CODE_LENGTH}}, STORE = "sidon-setup-code:" + location.pathname.replace(/index\.html$/, "");
+  var $ = function (id) { return document.getElementById(id); };
+  var sealed = $("sealed"), typed = "", code = "", misses = 0, faults = 0, asking = false, gone = null;
+  var FACE = STORE.replace("sidon-setup-code", "sidon-face"), NO = STORE.replace("sidon-setup-code", "sidon-no-face"), agent = navigator.userAgent;
+  var NAME = /iPhone/.test(agent) ? "Face ID" : /iPad/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1) ? "Face ID or Touch ID"
+    : /Macintosh/.test(agent) ? "Touch ID" : /Windows/.test(agent) ? "Windows Hello" : "fingerprint or face";
+  var can = window.PublicKeyCredential && navigator.credentials && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable ?
+    PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(function () { return false; }) : Promise.resolve(false);
+  var encode = function (s) { return new TextEncoder().encode(s); }, random = function (n) { return crypto.getRandomValues(new Uint8Array(n)); };
+  var text = function (b) { return btoa(String.fromCharCode.apply(null, new Uint8Array(b))); };
+  var bytes = function (s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); };
+  var clean = function (s) { return (s || "").toLowerCase().replace(/[^a-z0-9]/g, ""); };
+  function keep(v) { try { localStorage.setItem(STORE, v); } catch (e) { /* private mode: ask again next time */ } }
+  function kept() { try { return localStorage.getItem(STORE) || ""; } catch (e) { return ""; } }
+  function screen() { $("code").hidden = !!code; $("keys").hidden = !code; $("codeback").hidden = !kept(); left(); }
+  // A private link carries the code after "#". A browser never sends that part to the server.
+  function fromLink() { var m = /^#code=([a-z0-9-]+)$/i.exec(location.hash); return m && clean(m[1]).length === CODE ? clean(m[1]) : ""; }
+  // A code replaces the one on this device only after it opened the page. So a wrong link cannot lock anybody out.
+  function use(c) { code = c; if (!kept()) keep(c); }
+  if (fromLink()) use(fromLink()); else code = kept();
+  if (location.hash) history.replaceState(null, "", location.pathname);
+  // The link can also arrive in a tab that has this page open already.
+  function newLink() { if (fromLink()) { use(fromLink()); history.replaceState(null, "", location.pathname); screen(); } }
+  addEventListener("hashchange", newLink);
+  if (!(window.crypto && crypto.subtle)) {
+    $("lock").textContent = "This browser cannot open the page here. Open it from its https address."; return;
+  }
+  $("codego").addEventListener("click", function () {
+    var raw = $("codebox").value, m = /#code=([a-z0-9-]+)/i.exec(raw), c = clean(m ? m[1] : raw);
+    if (c.length !== CODE || /[^{{CODE_LETTERS}}]/.test(c)) { $("codesay").textContent = "The setup code has " + CODE + " letters and digits."; return; }
+    use(c); $("codebox").value = $("codesay").textContent = $("say").textContent = ""; screen();
+  });
+  $("codeback").addEventListener("click", function () { code = kept(); $("codebox").value = $("codesay").textContent = ""; screen(); });
+  for (var i = 0; i < DIGITS; i++) $("dots").appendChild(document.createElement("i"));
+  function dots() {
+    Array.prototype.forEach.call($("dots").children, function (d, n) { d.className = n < typed.length ? "on" : ""; });
+    $("pad").lastChild.className = typed ? "text" : "text off";
+  }
+  var letters = ["", "", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ"];
+  function key(label, action, small, text) {
+    var b = document.createElement("button"); b.type = "button"; b.textContent = label;
+    if (text) b.className = "text"; else if (label !== "0") { var s = document.createElement("small"); s.textContent = small || ""; b.appendChild(s); }
+    b.addEventListener("click", action); $("pad").appendChild(b);
+  }
+  function busy() { return $("lock").classList.contains("busy"); }
+  function add(d) { if (typed.length < DIGITS && !busy()) { typed += d; dots(); if (typed.length === DIGITS) unlock(); } }
+  function del() { if (!busy()) typed = typed.slice(0, -1); dots(); }
+  [1, 2, 3, 4, 5, 6, 7, 8, 9].forEach(function (n) { key(String(n), function () { add(String(n)); }, letters[n]); });
+  key("New code", function () {
+    if (busy()) return;
+    if (byFace()) { faceUnlock(false); return; }
+    code = ""; typed = ""; dots(); screen();
+  }, "", true);
+  key("0", function () { add("0"); });
+  key("Delete", del, "", true); dots();
+  document.addEventListener("keydown", function (e) {
+    if ($("keys").hidden || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (/^[0-9]$/.test(e.key)) add(e.key); else if (e.key === "Backspace") del();
+  });
+  // The key comes from the passcode and the setup code together.
+  function open(digits, with_code) {
+    var data = bytes(sealed.textContent);
+    return crypto.subtle.importKey("raw", encode(digits + ":" + with_code), "PBKDF2", false, ["deriveKey"]).then(function (k) {
+      return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: bytes(sealed.dataset.salt), iterations: +sealed.dataset.rounds },
+        k, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    }).then(function (k) {
+      return crypto.subtle.decrypt({ name: "AES-GCM", iv: data.slice(0, 12), additionalData: encode("page") }, k, data.slice(12));
+    }).then(function (plain) { return new TextDecoder().decode(plain); });
+  }
+  function unlock() {
+    var used = code, digits = typed;
+    $("lock").classList.add("busy"); $("say").textContent = "Opening";
+    open(digits, used).then(function (html) {
+      keep(used);
+      can.then(function (yes) { if (yes && !saved() && !read(NO)) offer(html, digits, used); else show(html, digits, used); });
+    }, function () {
+      typed = ""; dots(); misses += 1; left();
+      $("lock").classList.remove("busy"); $("lock").classList.add("wrong");
+      setTimeout(function () { $("lock").classList.remove("wrong"); }, 450);
+      $("say").textContent = misses < 3 ? "Wrong passcode" : "Wrong passcode. If you are sure about it, check the setup code with \u201cNew code\u201d.";
+    });
+  }
+
+  // Face ID, Touch ID, or the finger or face on Android and Windows. A passkey of this device gives a secret key (WebAuthn PRF), and it gives
+  // it only for the right face or finger. This key locks the passcode that stays on the device. A device without such a key keeps the passcode only.
+  function read(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
+  function saved() { try { return JSON.parse(read(FACE) || "null"); } catch (e) { return null; } }
+  function forget() { try { localStorage.removeItem(FACE); localStorage.setItem(NO, "1"); } catch (e) { /* nothing is stored */ } }
+  function byFace() { return misses < 3 && saved(); }
+  function left() {
+    var b = $("pad").children[9], face = byFace();
+    if (!b) return;
+    b.textContent = ""; b.className = face ? "text facekey" : "text";
+    if (face) { b.appendChild(document.querySelector("#offer .face").cloneNode(true)); b.setAttribute("aria-label", NAME); }
+    else { b.textContent = "New code"; b.removeAttribute("aria-label"); }
+  }
+  function ask(options) {
+    asking = true;
+    var over = function () { asking = false; if (document.hidden && gone) gone(); };
+    return Promise.resolve().then(options).then(function (r) { over(); return r; }, function (e) { over(); throw e; });
+  }
+  function secret(salt, id) {
+    return ask(function () {
+      return navigator.credentials.get({ publicKey: { challenge: random(32), allowCredentials: [{ type: "public-key", id: id, transports: ["internal"] }],
+        userVerification: "required", timeout: 60000, extensions: { prf: { eval: { first: salt } } } } });
+    }).then(function (found) { return found.getClientExtensionResults().prf.results.first; });
+  }
+  function addFace(digits, used) {
+    var salt = random(32), iv = random(12), id;
+    return ask(function () {
+      return navigator.credentials.create({ publicKey: { challenge: random(32), rp: { name: "Sidon" }, user: { id: random(16), name: "Sidon", displayName: "Sidon" },
+        pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }], timeout: 60000, attestation: "none",
+        authenticatorSelection: { authenticatorAttachment: "platform", residentKey: "preferred", userVerification: "required" }, extensions: { prf: { eval: { first: salt } } } } });
+    }).then(function (made) {
+      var prf = made.getClientExtensionResults().prf || {};
+      id = new Uint8Array(made.rawId);
+      if (prf.results && prf.results.first) return prf.results.first;
+      if (!prf.enabled) throw new Error("no key");
+      return secret(salt, id);
+    }).then(function (k) { return crypto.subtle.importKey("raw", k, "AES-GCM", false, ["encrypt"]); }).then(function (k) {
+      return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, k, encode(digits + ":" + used));
+    }).then(function (data) {
+      localStorage.setItem(FACE, JSON.stringify({ id: text(id), salt: text(salt), iv: text(iv), data: text(data) })); localStorage.removeItem(NO);
+    });
+  }
+  /** The page, opened with the face. `known` in the error says that the face was right and the passcode is an old one. */
+  function openFace() {
+    var s = saved(), pair;
+    return secret(bytes(s.salt), bytes(s.id)).then(function (k) { return crypto.subtle.importKey("raw", k, "AES-GCM", false, ["decrypt"]); }).then(function (k) {
+      return crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(s.iv) }, k, bytes(s.data));
+    }).then(function (plain) {
+      pair = new TextDecoder().decode(plain).split(":");
+      return open(pair[0], pair[1]).then(function (html) { return { html: html, digits: pair[0], code: pair[1] }; }, function () { throw { known: true }; });
+    });
+  }
+  function faceUnlock(quiet) {
+    $("lock").classList.add("busy"); $("say").textContent = "";
+    openFace().then(function (r) { keep(r.code); show(r.html, r.digits, r.code); }, function (e) {
+      $("lock").classList.remove("busy");
+      if (e && e.known) { forget(); try { localStorage.removeItem(NO); } catch (x) { /* nothing is stored */ } left(); $("say").textContent = "Your passcode changed. Type the new one."; }
+      else if (!quiet) { faults += 1; if (faults > 2) { forget(); left(); } $("say").textContent = "This did not work. Type your passcode."; }
+    });
+  }
+  function offer(html, digits, used) {
+    var busy_now = false;
+    $("keys").hidden = true; $("offer").hidden = false; $("lock").classList.remove("busy");
+    $("offername").textContent = "Open Sidon with " + NAME + "?"; $("offeryes").textContent = "Use " + NAME;
+    $("offeryes").onclick = function () {
+      if (busy_now) return;
+      busy_now = true;
+      addFace(digits, used).then(function () { show(html, digits, used); }, function () {
+        busy_now = false; $("offersay").textContent = "This did not work. Try again, or press \u201cNot now\u201d.";
+      });
+    };
+    $("offerno").onclick = function () { if (busy_now) return; busy_now = true; try { localStorage.setItem(NO, "1"); } catch (e) { /* ask again next time */ } show(html, digits, used); };
+  }
+  var still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  /** How far the mark is from the middle of the screen, across and down. */
+  function middle() { var b = document.querySelector(".mark").getBoundingClientRect(); return [innerWidth / 2 - b.left - b.width / 2, innerHeight / 2 - b.top - b.height / 2, b.height]; }
+  function hello() {
+    var now = $("lock").classList;
+    now.remove("wait");
+    if (still || document.hidden) return;
+    document.querySelector(".mark").style.setProperty("--drop", middle()[1] + "px");
+    now.add("hello"); setTimeout(function () { now.remove("hello"); }, 1000);
+  }
+  // The dashboard draws its mark 51.1 pixels high in the middle, and fills it. So it takes over from here without a jump.
+  function show(html, digits, used) {
+    if (still) { write(html, digits, used); return; }
+    $("lock").classList.remove("hello");
+    var m = middle();
+    $("lock").classList.add("busy", "leave");
+    document.querySelector(".mark").style.transform = "translate(" + m[0] + "px," + m[1] + "px) scale(" + 51.1 / m[2] + ")";
+    setTimeout(function () { write(html, digits, used); }, 310);
+  }
+  function write(html, digits, used) {
+    // The button that hides the amounts uses this to show them again.
+    var yes = function () { return true; }, no = function () { return false; };
+    window.sidonLock = {
+      digits: DIGITS, name: NAME, can: can, ready: function () { return !!saved(); }, forget: forget,
+      check: function (d) { return open(d, used).then(yes, no); }, face: function () { return openFace().then(yes, no); },
+      add: function () { return addFace(digits, used).then(yes, no); }
+    };
+    // The open page keeps the security rules, the icon and the app settings of this page.
+    var head = Array.prototype.map.call(document.querySelectorAll("meta[http-equiv],meta[name*=web-app],link[rel=manifest],link[rel=apple-touch-icon]"), function (e) { return e.outerHTML; }).join("");
+    document.open(); document.write(html.replace("<head>", function (h) { return h + head; })); document.close();
+    // Lock again when the user leaves the page. The readable text goes away first, then the lock screen comes back.
+    gone = function () { if (document.body) document.body.remove(); };
+    addEventListener("pagehide", gone);
+    addEventListener("pageshow", function (e) { if (e.persisted) location.reload(); });
+    addEventListener("hashchange", function () { if (fromLink()) location.reload(); });
+    document.addEventListener("visibilitychange", function () { if (document.hidden) { if (!asking) gone(); } else if (!document.body) location.reload(); });
+    if (document.hidden) gone();
+  }
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
+  screen(); hello();
+  if (!$("keys").hidden && byFace() && !document.hidden) faceUnlock(true);
+})();
+</script>
+<script>{{TOUCH}}</script>
+</body>
+</html>

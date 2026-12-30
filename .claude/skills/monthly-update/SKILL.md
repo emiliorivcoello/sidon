@@ -1,0 +1,106 @@
+---
+name: monthly-update
+description: The monthly work with Sidon, from new statements to a closed month with an explained result. Use it when the user brings new statements or balances, says "monthly update", "new month" or "close the month", asks to sort spending into categories, wants notes in the Analysis tab, or when Sidon warns that a month is not closed.
+---
+
+# Monthly update
+
+Do the start of the session from `CLAUDE.md` first. The month is the last calendar month that is over, unless the user says another one.
+A good day is about 20 days after the end of the month, because then most statements are there.
+
+## 1. Ask for the files
+
+`./sidon status` shows the accounts and what is `missing`. Ask for everything in one short list:
+
+- The new statements of all accounts with the source `statements`, in 1 place. The order and the file names do not matter. A statement period of a card
+  often ends in the middle of a month. Then the month is complete only with the next statement.
+- The value of each `manual` account on the last day of the month.
+
+On a computer, the files go in `my/inbox`. Open this folder for the user. In a cloud session, the user attaches them in the chat and you copy them to
+`my/inbox`.
+
+## 2. Sort and read them
+
+1. Run `./sidon sort`. Most files have `"next": "read"`, because Sidon knows the layout from the setup. For `ask`, `new`, `build` and `problem`, follow
+   "Step 6: sort and read" in the skill `setup`.
+2. Read a CSV file alone and first, with the dates that the user chose for the download:
+   `./sidon read my/inbox/FILE --period 2031-06-01 2031-06-30`. The dates must start on the day after the last file and must not overlap with it.
+   If the file has no column with the balance, ask for the balance on the last day too, and add `--balance 1234.56 2031-06-30`.
+3. Run `./sidon read`. The status of each file is `added`, `known` (Sidon has it already) or `problem`. For a problem, use the skill
+   `statement-reader`. Read `missing` too: a gap in the dates means that a file is not there.
+
+A file went to the wrong account? `./sidon statements` shows the ids. `./sidon statements --take-back ID` puts the file in the inbox again.
+
+## 3. Save the balances of the manual accounts
+
+`./sidon balance home 265000.00 2031-06-30`. Use the id of the account. For a debt, give the amount that the user owes, without a minus sign.
+
+## 4. Categories
+
+Sidon gives each line a category: first with the rules of the user, then with general words such as "pharmacy" or "supermarket".
+
+1. Run `./sidon refresh`, then `./sidon review`. `not_clear` has the texts without a category, with the largest sums first. `guessed` has the
+   categories that Sidon chose with a general word.
+2. Save every text that is clear to you, all at once, without a question:
+   `./sidon rule '{"Example Foods": "Groceries", "Demo Noodle Bar": "Eating out"}'`. Correct a wrong guess in the same way.
+3. Ask the user only about the rest, in 1 short list: "What is Sample Studio, 84.00 on 12 June?" The user answers all of them in one message.
+4. Run `./sidon refresh` and `./sidon review` again until `not_clear` is empty or the user says that it is enough.
+5. Say in 1 sentence what you chose: "I sorted 41 new lines. The page shows the categories. Tell me if one is wrong."
+
+- A rule fits every line with this text, in the past and in the future. Use the part of the text that stays the same each month. The longest rule wins.
+- For one line only, and not for every line with this text: `./sidon review --lines` shows the ids. Then run `./sidon rule --line 0123456789abcdef Travel`.
+- `./sidon category` lists the categories. If the user wants a new one: `./sidon category add Pets`.
+- `Income` is money that the user receives. `Transfer` is a move between own accounts or a payment of an own debt. It is not spending.
+  `Value change` is for investments. Money that the user puts in an investment is a `Transfer`.
+- "other side not seen" means that Sidon saw only one half of a transfer. Often the other statement is missing. If the other account is not in
+  Sidon, ask the user what the payment was for.
+
+## 5. Close the month
+
+Run `./sidon close 2031-06`. Then read the answer:
+
+- `systems`: `tracker`, `books` and `comparison` must say `done`. If one says `failed`, use the skill `reconcile`. The month is not closed.
+- `not_complete`: the statements of these accounts stop before the month ends. Say which lines are still missing. The user can wait, or accept the
+  month for now. When the next statement is there, run the same `close` again. It is always possible to close a month again.
+- `differences`: `TIMING` is normal and needs one sentence. `MISSING DATA` needs a file. `ERROR` needs the skill `reconcile`.
+- `open` must be empty. Do not call a month finished while a difference is open.
+
+## 6. Notes for the month
+
+The tab **Analysis** has 2 parts: what Sidon finds by itself, and your notes. Write the notes after the month is closed.
+
+1. Run `./sidon analysis 2031-06`. It prints the numbers of the month, what Sidon finds by itself (`facts`), and the notes of the month before.
+2. Write 2 to 4 notes, at most 6. Do not repeat a fact that Sidon shows already. Explain it, connect 2 facts, or give the user 1 clear next step.
+3. Save them. This also puts them on the dashboard:
+   ```
+   ./sidon analysis 2031-06 --notes '[{"kind": "good", "title": "Your card is almost paid", "text": "The next payment can end it."}]'
+   ```
+
+| `kind` | For |
+|---|---|
+| `watch` | A cost or a risk that the user must look at |
+| `good` | Something that went well |
+| `idea` | 1 thing that the user can do next month, small and clear |
+| `report` | What became of an `idea` of the month before. It needs `state`: `done`, `better`, `mixed` or `worse` |
+
+- Write a `report` for each `idea` of the month before. In this way, the notes follow 1 plan from month to month.
+- Use only amounts and percentages that `./sidon analysis` prints, in the same form. Sidon refuses a number that it did not calculate.
+- A title has at most 80 characters, a text at most 400. Write as you speak with the user: short and plain.
+- Never write which investment to buy or sell, and give no tax or legal advice. An idea about spending, fees, interest or a reserve is fine.
+- Sidon hides a note when its numbers change, for example after a late statement. Then write it again.
+
+## 7. Explain the result
+
+`./sidon analysis 2031-06` has every number that you need. Use at most 6 short sentences:
+
+1. What came in, what went out, and what was kept.
+2. The 2 or 3 categories that changed most.
+3. The net worth and its change. If there are investments: what the user put in, and the growth.
+4. What is missing or not certain.
+
+Open `my/dashboard.html` for the user on a computer. The spreadsheet is `my/workbook.xlsx`.
+
+## 8. Finish
+
+Do the steps in "End of every work step" in `CLAUDE.md`: refresh, publish if the user has a page, save, and commit and push if there is a repository. In a
+cloud session, tell the user about the merge.

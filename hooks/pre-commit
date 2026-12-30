@@ -1,0 +1,13 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 the owner of https://github.com/emiliorivcoello/sidon and the contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+# Stops statements, readable financial data and passcodes before a commit.
+root=$(git rev-parse --show-toplevel) || exit 1
+for py in "$root/.venv/bin/python" "$root/.venv/Scripts/python.exe" python3 python py; do
+  # Windows and a new Mac can have a "python3" that only opens an installer. Take one that runs.
+  if "$py" -I -c 'import sys; sys.exit(sys.version_info < (3, 9))' >/dev/null 2>&1; then
+    exec "$py" -I "$root/src/sidon/guard.py" --staged
+  fi
+done
+echo "Sidon cannot check this commit because Python is missing. Nothing was saved to git." >&2
+exit 1

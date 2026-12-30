@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Set up Sidon with Claude in 10 steps. No code.">
+<link rel="icon" href="data:image/svg+xml;base64,{{icon}}">
+<title>Set up Sidon: step by step</title>
+<style>
+{{css}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<g id="mark" fill="#fff"><polygon points="18,18 40,18 102,58 80,58"/><polygon points="18,102 40,102 102,62 80,62"/><rect x="18" y="54" width="90" height="12"/></g>
+{{shared}}
+</defs></svg>
+<main>
+
+<div class="hero">
+{{logo}}
+<h1>Set up Sidon: step by step</h1>
+<p>Sidon shows your money on 1 private page. You paste 1 sentence, answer questions and drop your statements in 1 place. Claude does the rest. You write no code.</p>
+<p class="links screen"><a href="https://github.com/emiliorivcoello/sidon/blob/main/guide/setup-guide.pdf">This guide as a PDF</a> &nbsp; <a href="https://github.com/emiliorivcoello/sidon/blob/main/guide/how-sidon-works.pdf">How Sidon works (PDF)</a></p>
+</div>
+
+<nav class="card" aria-labelledby="steps">
+<h2 id="steps">The 10 steps</h2>
+<ul class="toc">
+<li><a href="#step-1" class="c">Get your own private copy</a></li>
+<li><a href="#step-2" class="c">Check that the copy is private</a></li>
+<li><a href="#step-3" class="c">Choose where Sidon lives</a></li>
+<li><a href="#step-4" class="c">Answer the questions about your money</a></li>
+<li><a href="#step-5" class="c">Drop your statements in 1 place</a></li>
+<li><a href="#step-6" class="c">Set the passcode</a></li>
+<li><a href="#step-7" class="c">Publish the dashboard page</a></li>
+<li><a href="#step-8" class="c">Put the page on your phone and your computer</a></li>
+<li><a href="#step-9" class="c">Run the monthly update</a></li>
+<li><a href="#step-10" class="c">Get new versions of Sidon</a></li>
+<li><a href="#problems" class="x">Common problems</a></li>
+<li><a href="#data" class="x">Where your data lives</a></li>
+</ul>
+</nav>
+
+<section class="card" id="before">
+<h2>Before you start</h2>
+<div class="part">
+<div>
+<h3>What you need</h3>
+<ul>
+<li>A computer. Do you have only a phone or a browser? That works too. Step 1 has a box for it.</li>
+<li>A paid Claude plan. Claude Pro is enough to start.</li>
+<li>Recommended: a free GitHub account. GitHub is a website that keeps your private copy of Sidon.</li>
+<li>Your bank statements as PDF or CSV files. Step 5 shows how to get them.</li>
+<li>A password manager. The one in your phone or browser is good.</li>
+</ul>
+</div>
+<figure class="shot">{{picture dashboard|The Sidon dashboard with fake data: money kept, net worth, income and spending by month}}<figcaption>This is the result. A real picture of the demo. All names and numbers are fake. Your device chooses the light design (left) or the dark design (right).</figcaption></figure>
+</div>
+<h3>What it costs</h3>
+<div class="scroll"><table>
+<thead><tr><th>What</th><th>Price</th><th>Do you need it?</th></tr></thead>
+<tbody>
+<tr><td>Sidon</td><td>$0</td><td>Yes</td></tr>
+<tr><td>GitHub account</td><td>$0</td><td>Recommended. You need it for your phone. Without it, Sidon works on 1 computer only</td></tr>
+<tr><td>Claude Pro</td><td>$20 for each month, or $200 for each year</td><td>Yes, or a larger paid plan</td></tr>
+<tr><td>GitHub Pro</td><td>$4 for each month</td><td>No. Only for option 2 in step 7</td></tr>
+</tbody></table></div>
+<p class="small">We checked these prices in December 2026. Prices can change, and taxes can be extra. See <a href="https://claude.com/pricing">claude.com/pricing</a>, <a href="https://github.com/pricing">github.com/pricing</a> and <a href="https://docs.github.com/en/get-started/learning-about-github/faq-about-changes-to-githubs-plans">the price of GitHub Pro</a>.</p>
+
+<h3>Words in this guide</h3>
+<div class="scroll"><table>
+<tbody>
+<tr><td><b>Your copy</b></td><td>Your own private Sidon folder on GitHub. GitHub calls it a repository.</td></tr>
+<tr><td><span class="way">On your computer</span></td><td>These actions are for you if Claude works on your computer. This is the main way.</td></tr>
+<tr><td><span class="way b">In the browser</span></td><td>These actions are for you if you use Claude in the browser or on your phone, without a computer.</td></tr>
+<tr><td><b>Statement</b></td><td>The file that a bank gives you for each month.</td></tr>
+<tr><td><b>Dashboard</b></td><td>The page that shows your numbers.</td></tr>
+<tr><td><b>Pull request</b></td><td>A page on GitHub with new work from Claude. You press a button to add the work to your copy. GitHub calls this <b>merge</b>.</td></tr>
+</tbody></table></div>
+</section>
+
+<section class="card" id="data">
+<h2>Where your data lives</h2>
+<p>Sidon on your computer is 1 folder with the name <b>Sidon</b>. Everything readable is in it, in the folder <code>my</code>.</p>
+<figure role="img" aria-label="Drawing of 3 places. Your computer has the folder Sidon with the readable folder my. Your private copy on GitHub has only the sealed copy and the locked page. Your phone shows the locked page after your 2 codes.">
+<div class="three places">
+<div class="panel"><h4>Your computer</h4><p>The folder <b>Sidon</b> with your statements, your answers, the page and a spreadsheet. <span class="chip w">Readable</span></p></div>
+<div class="panel"><h4>Your private copy on GitHub</h4><p>If you want one. It has a sealed copy of your data, and the locked page if you publish it. <span class="chip">Sealed</span></p></div>
+<div class="panel"><h4>Your phone</h4><p>It loads the locked page and opens it with your 2 codes or with Face ID. <span class="chip">Sealed</span></p></div>
+</div></figure>
+<ul style="margin-top:14px">
+<li><b>1 file is outside the folder.</b> Your passcode and your setup code are in <code>~/.config/sidon</code> on your computer, so they never get into the copy on GitHub.</li>
+<li><b>Programs.</b> Sidon installs its parts in its own folder. If your computer has no new Python, Claude also installs the free program uv in your home folder.</li>
+<li><b>The internet.</b> Sidon uses it only to install its parts, to get a new version and to save to your private copy.</li>
+<li><b>In the browser way,</b> Claude works on a temporary computer. It holds your readable files only for that time. Only the sealed copy stays.</li>
+<li><b>A backup.</b> With a private copy, you have one. Without it, copy the folder <b>Sidon</b> to a USB drive from time to time.</li>
+</ul>
+</section>
+
+<section class="card" id="privacy">
+<h2>Who sees what</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Who</th><th>What they see</th></tr></thead>
+<tbody>
+<tr><td data-l="Who"><b>You</b></td><td data-l="What they see">Everything.</td></tr>
+<tr><td data-l="Who"><b>Claude</b></td><td data-l="What they see">Your statements, your answers and your numbers. Claude reads the statements to build the readers. Your chats go to Anthropic, the company that makes Claude. You decide there if your chats can train new models: <a href="https://claude.ai/settings/data-privacy-controls">Claude privacy settings</a>.</td></tr>
+<tr><td data-l="Who"><b>GitHub</b></td><td data-l="What they see">Sealed files and the locked page. Without a GitHub account: nothing. GitHub cannot read a name, an amount or a date in them. GitHub sees when you save.</td></tr>
+<tr><td data-l="Who"><b>The Sidon project</b></td><td data-l="What they see">Nothing. Sidon sends no data to the people who make it.</td></tr>
+<tr><td data-l="Who"><b>A person with the address of your page</b></td><td data-l="What they see">A lock screen. That person cannot read your numbers without your passcode and your setup code.</td></tr>
+</tbody></table></div>
+<div class="box stop"><b>Never type these in the chat</b><p>Your passcode, your bank password and your full card number. Sidon never needs a bank password.</p></div>
+</section>
+
+<section class="card step" id="step-1">
+<header><b>1</b><div><h2>Get your own private copy</h2><p>You paste 1 sentence. Claude does the rest and tells you what it does.</p></div></header>
+<div class="part">
+<div>
+<ol class="do">
+<li>Install the Claude desktop app: <a href="https://claude.ai/download">claude.ai/download</a></li>
+<li>Open the app and sign in to Claude.</li>
+<li>Press <b>Code</b> at the top of the app.</li>
+<li>Choose <b>Local</b>. This means: on this computer.</li>
+<li>Choose a folder, for example <b>Documents</b>. Claude makes a new folder <b>Sidon</b> in it.</li>
+<li>Paste this sentence in the message box:</li>
+</ol>
+</div>
+<figure role="img" aria-label="Drawing of the Claude desktop app. The part Code is open. The sentence is in the message box. Local and the folder Documents are chosen under it.">
+<div class="win"><div class="bar"><i></i><i></i><i></i><span>Claude desktop app</span></div><div class="in">
+<div class="line"><span class="pillx">Chat</span><span class="n">3</span><span class="btn main hot">Code</span></div>
+<div class="line" style="flex-wrap:nowrap"><span class="n">6</span><div class="field area hot" style="flex:1;color:inherit">Install Sidon from github.com/emiliorivcoello/sidon and start the guided setup.</div></div>
+<div class="line"><span class="n">4</span><span class="btn hot">Local</span><span class="n">5</span><span class="btn hot">Documents</span></div>
+</div></div><figcaption>Simplified drawing. In some versions, <b>Local</b> and the folder are above the message box.</figcaption></figure>
+</div>
+<p class="paste"><code>Install Sidon from https://github.com/emiliorivcoello/sidon and start the guided setup.</code></p>
+<ol class="do" style="--from:6">
+<li>Press <b>Enter</b> to send it. Claude can ask if it may run a command. Read the text, then allow it.</li>
+<li>Claude asks if you have a GitHub account. Answer the question.</li>
+</ol>
+<div class="part">
+<div>
+<h3 style="margin-top:0">Which answer is good for you?</h3>
+<ul>
+<li><b>Yes:</b> Claude makes a private copy in your GitHub account. The copy keeps your data sealed. You need it to see the page on your phone.</li>
+<li><b>I want one:</b> create a free account at <a href="https://github.com/signup">github.com/signup</a>. Then say <b>Yes</b>.</li>
+<li><b>No:</b> Sidon works on this computer only. Nothing goes to GitHub.</li>
+</ul>
+</div>
+<div class="chat" role="group" aria-label="Example chat">
+<p class="you"><span>You</span>Install Sidon from https://github.com/emiliorivcoello/sidon and start the guided setup.</p>
+<p class="bot"><span>Claude</span>Do you have a GitHub account? A free one is enough. It keeps a sealed copy of your data and lets you use Sidon on your phone. Without it, Sidon works on this computer only.</p>
+<p class="you"><span>You</span>Yes.</p>
+</div>
+</div>
+<div class="part">
+<div>
+<h3 style="margin-top:0">Sign in to GitHub, 1 time</h3>
+<p>Claude can ask you to do this. It shows you a link and a code with 8 characters.</p>
+<ol class="do" style="--from:8">
+<li>Open the link: <a href="https://github.com/login/device">github.com/login/device</a></li>
+<li>Sign in to GitHub.</li>
+<li>Type the code that Claude shows.</li>
+<li>Press <b>Continue</b>.</li>
+<li>Press the green button that starts with <b>Authorize</b>.</li>
+<li>Go back to Claude.</li>
+</ol>
+</div>
+<figure role="img" aria-label="Drawing of the GitHub page that asks for the code. The button is Continue.">
+<div class="win"><div class="bar"><i></i><i></i><i></i><span>github.com/login/device</span></div><div class="in" style="text-align:center;justify-items:center">
+<b>Device activation</b><div class="small">Enter the code displayed on your device</div>
+<div class="line" style="justify-content:center"><span class="n">11</span><div class="field hot" style="letter-spacing:.35em;font-weight:700">ABCD-1234</div></div>
+<div class="line"><span class="n">12</span><span class="btn main hot">Continue</span></div>
+</div></div><figcaption>Simplified drawing. Type only a code that your own Claude shows you now. Never type a code from another person.</figcaption></figure>
+</div>
+<div class="box ok"><b>&#10003; It worked when</b><p>Claude says that your copy is private, and asks which accounts you want to track. Without GitHub, Claude says that Sidon is on this computer only.</p></div>
+<div class="box stop"><b>Do not press Fork on GitHub</b><p>A fork of a public page is always public. You cannot make it private later. Claude never makes a fork for this.</p></div>
+<div class="part other">
+<div>
+<h3><span class="way b">In the browser</span> Make the copy without a computer</h3>
+<ol class="do">
+<li>Create a free account at <a href="https://github.com/signup">github.com/signup</a>, or sign in.</li>
+<li>Open this link. It fills in everything: <a class="go" href="https://github.com/new?template_owner=emiliorivcoello&amp;template_name=sidon&amp;owner=@me&amp;name=my-sidon&amp;visibility=private">Make my private copy</a></li>
+<li>Check that <b>Private</b> is on.</li>
+<li>Press <b>Create repository</b>.</li>
+</ol>
+<p>GitHub opens your new copy. Its name starts with your GitHub name, for example <code>your-name/my-sidon</code>. Go on with step 2 and step 3.</p>
+</div>
+<figure role="img" aria-label="Drawing of the form for a new repository. Everything is filled in. The name is my-sidon and the choice is Private.">
+<div class="win"><div class="bar"><i></i><i></i><i></i><span>github.com/new</span></div><div class="in">
+<div><div class="lab">Repository name</div><div class="field">my-sidon</div></div>
+<div><div class="radio"><i></i>Public <span class="small">Everybody can see it</span></div><div class="line"><span class="n">3</span><div class="radio on hot" style="border-radius:6px;padding:3px 8px"><i></i><b>Private</b> <span class="small">Only you can see it</span></div></div></div>
+<div class="line"><span class="push n">4</span><span class="btn main hot">Create repository</span></div>
+</div></div><figcaption>Simplified drawing.</figcaption></figure>
+</div>
+</section>
+
+<section class="card step" id="step-2">
+<header><b>2</b><div><h2>Check that the copy is private</h2><p>Do this before you add any data. No GitHub account? Then there is no copy to check. Go to step 4.</p></div></header>
+<div class="part">
+<div>
+<h3 style="margin-top:0"><span class="way">On your computer</span> Claude checks it</h3>
+<p>Claude asks GitHub if your copy is private. If it is not private, Claude stops and takes no data.</p>
+</div>
+<div class="chat" role="group" aria-label="Example chat">
+<p class="bot"><span>Claude</span>Your copy is private. Only you can see it.</p>
+</div>
+</div>
+<div class="part">
+<div>
+<h3>You can see it yourself</h3>
+<ol class="do">
+<li>Open the page of your copy on GitHub. The word <b>Private</b> must be next to the name.</li>
+<li>Copy the address of the page.</li>
+<li>Open a private browser window. Chrome calls it <b>New Incognito window</b>. Safari calls it <b>New Private Window</b>.</li>
+<li>Paste the address in the private window. Do not sign in there.</li>
+<li>Read the page. It must say <b>404</b>.</li>
+</ol>
+</div>
+<div>
+<figure role="img" aria-label="Drawing of 2 windows. Your window shows your copy with the word Private. The private window shows 404.">
+<div class="win"><div class="bar"><i></i><i></i><i></i><span>github.com/your-name/my-sidon</span></div><div class="in"><div class="line"><b>your-name/my-sidon</b><span class="pillx hot">Private</span><span class="n">1</span></div></div></div>
+<div class="win dark" style="margin-top:10px"><div class="bar"><i></i><i></i><i></i><span>github.com/your-name/my-sidon</span><b style="font-size:11px">Private window</b></div><div class="in" style="text-align:center;padding:16px"><div class="big">404</div><div>This page does not exist, or you cannot see it. <span class="n">5</span></div></div></div>
+<figcaption>Simplified drawing. Above: your window. Below: what other people see.</figcaption></figure>
+</div>
+</div>
+<div class="box ok"><b>&#10003; It worked when</b><p>You see <b>Private</b> in your window and <b>404</b> in the private window. The number 404 means that other people cannot find the page.</p></div>
+<div class="box stop"><b>Do you see your copy in the private window?</b><p>Then your copy is public. Stop here and go to <a href="#p-public">You made the copy public by mistake</a>.</p></div>
+</section>
+
+<section class="card step" id="step-3">
+<header><b>3</b><div><h2>Choose where Sidon lives</h2><p>Did you paste the sentence in step 1? Then this is done: Sidon lives on your computer.</p></div></header>
+<div class="two">
+<div><span class="way">On your computer</span><h3>Done already</h3><ul><li>Your statement files stay in the folder <b>Sidon</b>.</li><li>Claude reads them, so their text goes to Claude.</li><li>You start Claude on this computer for each update.</li></ul></div>
+<div><span class="way b">In the browser</span><h3>A Claude project</h3><ul><li>You install nothing. You can use your phone.</li><li>Claude works on a computer of Anthropic.</li><li>You send your statements in the chat.</li></ul></div>
+</div>
+<div class="box tip"><b>Do you only want to see the dashboard on your phone?</b><p>You do not need the browser way for this. Steps 7 and 8 put the page on your phone in both ways.</p></div>
+<div class="part">
+<div>
+<h3><span class="way">On your computer</span> How to open Sidon the next time</h3>
+<ol class="do">
+<li>Open the Claude desktop app.</li>
+<li>Press <b>Code</b>.</li>
+<li>Choose <b>Local</b>.</li>
+<li>Choose the folder <b>Sidon</b>. Claude told you where it is.</li>
+<li>Type what you want, for example <b>Run the monthly update.</b></li>
+</ol>
+<p class="small">Do you see a switch <b>Worktree</b>? Leave it off. With it, Claude works in another folder that does not have your data.</p>
+<div class="box ok"><b>&#10003; It worked when</b><p>You see <b>Local</b> and the folder <b>Sidon</b> near the message box.</p></div>
+</div>
+<figure role="img" aria-label="Drawing of the Claude desktop app. The part Code is open. Local and the folder Sidon are chosen under the message box.">
+<div class="win"><div class="bar"><i></i><i></i><i></i><span>Claude desktop app</span></div><div class="in">
+<div class="line"><span class="pillx">Chat</span><span class="n">2</span><span class="btn main hot">Code</span></div>
+<div class="line" style="flex-wrap:nowrap"><span class="n">5</span><div class="field area" style="flex:1;color:inherit">Run the monthly update.</div></div>
+<div class="line"><span class="n">3</span><span class="btn hot">Local</span><span class="n">4</span><span class="btn hot">Sidon</span></div>
+</div></div><figcaption>Simplified drawing.</figcaption></figure>
+</div>
+<div class="part other">
+<div>
+<h3><span class="way b">In the browser</span> First, let Claude see your copy</h3>
+<ol class="do">
+<li>Go to <a href="https://claude.ai/code">claude.ai/code</a>.</li>
+<li>Sign in to Claude.</li>
+<li>Press the button that connects GitHub.</li>
+<li>Press the button on the GitHub page that allows it.</li>
+<li>Open <a href="https://github.com/apps/claude/installations/new">the page of the Claude app on GitHub</a>.</li>
+<li>Choose <b>Only select repositories</b>.</li>
+<li>Choose your copy, for example <code>my-sidon</code>. Choose nothing else.</li>
+<li>Press <b>Install</b>.</li>
+</ol>
+</div>
+<figure role="img" aria-label="Drawing of the GitHub page that installs the Claude app. Only select repositories is chosen, with my-sidon.">
+<div class="win"><div class="bar"><i></i><i></i><i></i><span>github.com/apps/claude</span></div><div class="in">
+<b>Install Claude</b>
+<div><div class="radio"><i></i>All repositories</div><div class="line"><span class="n">6</span><div class="radio on hot" style="border-radius:6px;padding:3px 8px"><i></i><b>Only select repositories</b></div></div></div>
+<div class="line"><span class="n">7</span><div class="field hot" style="flex:1">your-name/my-sidon</div></div>
+<div class="line"><span class="n push">8</span><span class="btn main hot">Install</span></div>
+</div></div><figcaption>Simplified drawing.</figcaption></figure>
+</div>
+<div class="part">
+<div>
+<h3><span class="way b">In the browser</span> Then, make a project</h3>
+<ol class="do" style="--from:8">
+<li>Go to <a href="https://claude.ai/code/projects/browse">claude.ai/code/projects</a>.</li>
+<li>Press <b>New project</b>.</li>
+<li>Type a name, for example <code>My money</code>.</li>
+<li>Press <b>+</b> at <b>Context</b>.</li>
+<li>Choose your copy.</li>
+<li>Press <b>Create project</b>.</li>
+</ol>
+<div class="box ok"><b>&#10003; It worked when</b><p>The project opens with a message box. Claude can take a first look at your copy by itself. That is normal.</p></div>
+<p class="small" style="margin-top:12px">Projects are in public beta. Do you not see <b>New project</b>? Then stay on claude.ai/code and choose your copy under the message box. Go to step 4.</p>
+</div>
+<figure role="img" aria-label="Drawing of the New project window with a name, the copy my-sidon under Context, and the button Create project.">
+<div class="win"><div class="bar"><i></i><i></i><i></i><span>claude.ai/code/projects</span></div><div class="in">
+<b>New project</b>
+<div><div class="lab">Name</div><div class="line"><span class="n">11</span><div class="field hot" style="flex:1">My money</div></div></div>
+<div><div class="lab">What do you want to work on?</div><div class="field area">You can leave this empty</div></div>
+<div><div class="lab">Context</div><div class="line"><span class="n">12</span><span class="btn hot">+</span><span class="n">13</span><span class="pillx hot">your-name/my-sidon</span></div></div>
+<div class="line"><span class="n push">14</span><span class="btn main hot">Create project</span></div>
+</div></div><figcaption>Simplified drawing.</figcaption></figure>
+</div>
+</section>
+
+<section class="card step" id="step-4">
+<header><b>4</b><div><h2>Answer the questions about your money</h2><p>Claude asks 1 question at a time. You answer in your own words.</p></div></header>
+<div class="part">
+<div>
+<ol class="do">
+<li><b>On your computer:</b> do nothing. Claude starts the setup in the same chat.</li>
+<li><b>In the browser:</b> open your project, type <b>Start the Sidon setup.</b> and press <b>Enter</b>.</li>
+<li>Answer the question of Claude. Then answer the next one.</li>
+</ol>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Claude asks about</th><th>For example</th></tr></thead>
+<tbody>
+<tr><td data-l="Claude asks about"><b>What you own</b></td><td data-l="For example">Bank accounts, cash, investments, retirement accounts, property, crypto</td></tr>
+<tr><td data-l="Claude asks about"><b>What you owe</b></td><td data-l="For example">Cards, loans, a mortgage, money that you owe to a person</td></tr>
+<tr><td data-l="Claude asks about"><b>Details of each account</b></td><td data-l="For example">The bank and the balance today. For a debt also the limit, the interest rate, the payment, the payment day and the end</td></tr>
+<tr><td data-l="Claude asks about"><b>Your month</b></td><td data-l="For example">Regular income, regular bills, currency, time zone</td></tr>
+</tbody></table></div>
+</div>
+<div class="chat" role="group" aria-label="Example chat">
+<p class="bot"><span>Claude</span>Which accounts do you want to track? Tell me in your own words. We go through the details next.</p>
+<p class="you"><span>You</span>My bank, a savings account, 1 credit card, my home and the loan for it.</p>
+<p class="bot"><span>Claude</span>At which bank or company is Everyday account?</p>
+<p class="you"><span>You</span>Example Harbor Bank. There is $3,184.55 on it today.</p>
+<p class="bot"><span>Claude</span>What is the yearly interest rate of Juniper card, in percent?</p>
+<p class="you"><span>You</span>I do not know.</p>
+<p class="bot"><span>Claude</span>No problem. You can add it later. Do you own property that you want to count, such as a home or a car?</p>
+</div>
+</div>
+<div class="three">
+<div class="panel"><h4>You do not know something?</h4><p>Say <b>I do not know</b> or <b>Skip</b>. Sidon keeps a list. You can add it at any time.</p></div>
+<div class="panel"><h4>Good names</h4><p>Use simple names, such as <b>Savings</b>. Never type an account number. Sidon refuses it.</p></div>
+<div class="panel"><h4>You want to stop?</h4><p>Sidon keeps each answer. Later, say <b>Continue the Sidon setup.</b> In the browser, first say <b>Save my data.</b></p></div>
+</div>
+<div class="box warn"><b>In the browser, the passcode comes first</b><p>There, Claude works on a temporary computer. Sidon can save your data only when a passcode exists. So Claude asks you to do <a href="#step-6">step 6</a> before the first question. Then come back to this step. On your computer, step 6 comes later.</p></div>
+<div class="box ok"><b>&#10003; It worked when</b><p>Claude shows the list of your accounts and asks for your statements.</p></div>
+</section>
+
+<section class="card step" id="step-5">
+<header><b>5</b><div><h2>Drop your statements in 1 place</h2><p>All banks, all cards and all months together. Sidon finds out which account each file belongs to.</p></div></header>
+<div class="part">
+<div>
+<h3>Get the files from your bank</h3>
+<ol class="do">
+<li>Sign in on the website of your bank, as you always do.</li>
+<li>Find the page <b>Statements</b> or <b>Documents</b>.</li>
+<li>Download the statement of the oldest month that you want to see.</li>
+<li>Download each month after it, up to now.</li>
+<li>Do the same for each account, card and loan.</li>
+</ol>
+<div class="box tip"><b>Which months?</b><p>Decide on the oldest month now, because Sidon starts there. 3 to 6 months are a good start. Do not leave out a month in the middle.</p></div>
+</div>
+<figure role="img" aria-label="Drawing of a bank website with a list of statements for April, May and June. Each one has a button PDF.">
+<div class="win"><div class="bar"><i></i><i></i><i></i><span>Example Harbor Bank</span></div><div class="in"><div class="side">
+<ul><li>Accounts</li><li>Payments</li><li class="on">Statements</li></ul>
+<div style="display:grid;gap:8px"><div class="line">April 2031 <span class="btn push">PDF</span></div><div class="line">May 2031 <span class="btn push">PDF</span></div><div class="line">June 2031 <span class="btn push hot">PDF</span></div></div>
+</div></div></div><figcaption>Simplified drawing of an invented bank. Choose <b>PDF</b> if you can. A PDF statement shows the balance at the start and at the end. A CSV file is good too.</figcaption></figure>
+</div>
+
+<h3>Give all files to Claude at once</h3>
+<p>The order and the names of the files do not matter. A folder or a ZIP file is good too.</p>
+<div class="two">
+<div><span class="way">On your computer</span>
+<ol class="do" style="margin-top:10px"><li>Say <b>Open the folder for my statements.</b> Claude opens it: <code>inbox</code>, in the folder <code>my</code> of Sidon.</li><li>Put all your statement files in this folder.</li><li>Say <b>I added my statements.</b></li></ol></div>
+<div><span class="way b">In the browser</span>
+<ol class="do" style="margin-top:10px"><li>Press <b>+</b> next to the message box.</li><li>Choose all your statement files.</li><li>Type <b>Read my statements.</b></li><li>Send the message.</li></ol></div>
+</div>
+
+<div class="part wide">
+<h3>What Claude does with them</h3>
+<div class="flow">
+<div class="first"><b>Your files</b><small>PDF or CSV, all together</small></div><i aria-hidden="true">&#8594;</i>
+<div><b>Sort</b><small>Which account? Which month?</small></div><i aria-hidden="true">&#8594;</i>
+<div><b>Reader</b><small>Sidon builds it 1 time for each layout</small></div><i aria-hidden="true">&#8594;</i>
+<div><b>Check</b><small>start balance + all lines = end balance?</small></div><i aria-hidden="true">&#8594;</i>
+<div class="ends"><div class="y"><b>Yes: Sidon uses it</b><small>It is correct to the last cent</small></div><div class="z"><b>No: Sidon refuses it</b><small>Claude tells you why</small></div></div>
+</div>
+</div>
+<div class="part">
+<div>
+<ol class="do">
+<li>Look at the list: which files belong to which account. Say if something is wrong.</li>
+<li>Read the list of what is missing.</li>
+<li>Add the missing files, or say <b>Continue without them</b>.</li>
+<li>Compare each starting balance with your first statement.</li>
+<li>Say <b>Yes, they are correct</b>, or give Claude the correct number.</li>
+</ol>
+<p>The starting balance is the first balance on your oldest statement. All later numbers use it. Claude can ask for the passcode (step 6) before it shows this list.</p>
+<div class="box ok"><b>&#10003; It worked when</b><p>You approved the starting balances, and Claude makes your first dashboard.</p></div>
+</div>
+<div class="chat" role="group" aria-label="Example chat">
+<p class="bot"><span>Claude</span>I sorted your 25 files: 6 for Everyday account, 6 for Savings, 7 for Juniper card and 6 for Home loan. Is this right?</p>
+<p class="you"><span>You</span>Yes.</p>
+<p class="bot"><span>Claude</span>I can read all of them. Every line agrees with the printed balances, to the cent.</p>
+<p class="bot"><span>Claude</span>These are your starting balances. Are they correct?<br>Everyday account: $3,184.55<br>Savings: $12,400.00<br>Juniper card, you owe: $612.40</p>
+<p class="you"><span>You</span>Yes, they are correct.</p>
+</div>
+</div>
+<div class="box warn"><b>In the browser: save before you stop</b><p>Say <b>Save my data.</b> Claude seals your data and makes a pull request. Open its link. Press <b>Merge pull request</b>, then <b>Confirm merge</b>. Or tell Claude to merge it. The next chat can open your data only after this.</p></div>
+</section>
+
+<section class="card step" id="step-6">
+<header><b>6</b><div><h2>Set the passcode</h2><p>2 codes lock your dashboard. A person needs both to read it.</p></div></header>
+<div class="two">
+<div><h3>The passcode</h3><p>10 digits. You choose them. You type them each time you open the page. Sidon refuses an easy one, such as 1234567890.</p></div>
+<div><h3>The setup code</h3><p>24 letters and digits. Sidon makes it. Each phone or computer asks for it 1 time.</p></div>
+</div>
+<div class="box stop"><b>Keep the passcode out of the chat and out of your copy</b><p>Do not type it in a message. Do not write it in a file in your copy. Keep both codes in your password manager. Nobody can recover them: not Claude, not GitHub, not the Sidon project.</p></div>
+<div class="part">
+<div>
+<h3><span class="way">On your computer</span> A window opens</h3>
+<ol class="do">
+<li>Say <b>Set my passcode.</b></li>
+<li>Type your 10 digits in the window that opens. Claude does not see them.</li>
+<li>Press <b>OK</b>.</li>
+<li>Type the same digits in the second window.</li>
+<li>A window shows your setup code. The code is also in the clipboard. Paste it in your password manager.</li>
+<li>Save the passcode there too.</li>
+</ol>
+</div>
+<figure role="img" aria-label="Drawing of a small window with the title Sidon. It asks: Create a 10-digit passcode for Sidon.">
+<div class="dialog"><div class="app"><svg viewBox="14 14 98 92"><use href="#mark"/></svg></div><b>Sidon</b><div>Create a 10-digit passcode for Sidon</div><div class="line"><span class="n">2</span><div class="field hot" style="flex:1;letter-spacing:.2em">&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;</div></div><div class="line"><span class="btn push">Cancel</span><span class="n">3</span><span class="btn main hot">OK</span></div></div>
+<figcaption style="text-align:center">Simplified drawing. On Windows, the window also shows the user name Sidon.</figcaption></figure>
+</div>
+<div class="part other">
+<div>
+<h3><span class="way b">In the browser</span> Add 2 lines to the settings</h3>
+<ol class="do">
+<li>Say <b>Set my passcode for the cloud.</b></li>
+<li>Copy the 2 lines that Claude gives you.</li>
+<li>Press the menu <b>&#8943;</b> next to the title of the chat.</li>
+<li>Press <b>Edit environment</b>.</li>
+<li>Press <b>Environment variables</b>.</li>
+<li>Paste the 2 lines.</li>
+<li>Replace the words <code>your-10-digits</code> with your passcode.</li>
+<li>Press <b>Save changes</b>.</li>
+<li>Copy both codes to your password manager.</li>
+<li>Start a new chat in your project.</li>
+<li>Say <b>Continue the Sidon setup.</b></li>
+</ol>
+</div>
+<div>
+<figure role="img" aria-label="Drawing of the settings of a Claude environment. The field Environment variables holds 2 lines.">
+<div class="win"><div class="bar"><i></i><i></i><i></i><span>claude.ai/code</span></div><div class="in">
+<div class="line"><span class="n">4</span><b>Edit environment</b><span class="small">Default</span></div>
+<div><div class="line" style="margin-bottom:6px"><span class="n">5</span><span class="lab">Environment variables</span></div><div class="line" style="flex-wrap:nowrap"><span class="n">6</span><div class="field hot" style="flex:1;font:11.5px/1.6 ui-monospace,Menlo,Consolas,monospace">SIDON_PASSCODE=<b>your-10-digits</b><br>SIDON_SETUP_CODE=abcdef-ghjkmn-pqrstu-vwxyz2</div></div></div>
+<div class="line"><span class="n push">8</span><span class="btn main hot">Save changes</span></div>
+</div></div><figcaption>Simplified drawing. The setup code here is only an example.</figcaption></figure>
+<p class="small" style="margin-top:12px">Do you not see <b>Edit environment</b>? Go to claude.ai/code and press the first control under the message box. Then press the settings icon next to your environment. <b>Project settings</b>, <b>Environment</b> shows which one your project uses.</p>
+<p class="small">Claude shows a note there: people who use this environment can read these lines. An environment that you made is only yours. The programs that Claude starts can read the lines too. Sidon needs that to lock your page.</p>
+</div>
+</div>
+<div class="box ok"><b>&#10003; It worked when</b><p>Ask <b>Is my passcode ready?</b> Claude says yes. Both codes are in your password manager.</p></div>
+</section>
+
+<section class="card step" id="step-7">
+<header><b>7</b><div><h2>Publish the dashboard page</h2><p>Choose 1 of 3 options. You can change to another option later. Options 2 and 3 need a GitHub account.</p></div></header>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Option</th><th>Price</th><th>Who can open it</th><th>An icon on your phone and computer</th></tr></thead>
+<tbody>
+<tr><td data-l="Option"><b>1. Do not publish.</b> Open the file on a computer. In the browser way, Claude gives you the locked page as a file.</td><td data-l="Price">$0</td><td data-l="Who can open it">Each person who uses your computer. The file there has no lock.</td><td data-l="An icon on your phone and computer">No</td></tr>
+<tr><td data-l="Option"><b>2. GitHub Pages from your private copy.</b> The least work.</td><td data-l="Price">$4 for each month, for GitHub Pro</td><td data-l="Who can open it">Everybody with the address can load the locked page. Nobody can read it without your 2 codes.</td><td data-l="An icon on your phone and computer">Yes</td></tr>
+<tr><td data-l="Option"><b>3. GitHub Pages from a second repository.</b> It is public and holds only the locked page. People can also see its old versions, and these are locked too.</td><td data-l="Price">$0</td><td data-l="Who can open it">The same as option 2.</td><td data-l="An icon on your phone and computer">Yes</td></tr>
+</tbody></table></div>
+<p class="small">Why is there a price for option 2? GitHub gives Pages for a private repository only with a paid plan. See <a href="https://docs.github.com/en/get-started/learning-about-github/githubs-products">the GitHub plans</a>.</p>
+<div class="box warn"><b>A GitHub Pages site is on the public internet</b><p>This is true also when your copy is private. The address shows your GitHub name. People can load the lock screen and see when the page changed. They cannot read your numbers. See <a href="https://docs.github.com/en/pages">GitHub Pages</a>.</p></div>
+
+<div class="part">
+<div>
+<h3>Option 1: do not publish</h3>
+<ol class="do">
+<li>Say <b>Give me my dashboard file.</b></li>
+<li><b>On your computer:</b> Claude opens the page <code>dashboard.html</code> from the folder <code>my</code>.</li>
+<li><b>In the browser:</b> download the file from the chat to a computer. Open it. This file has the lock, so it asks for your 2 codes.</li>
+</ol>
+<p>Do not send the file <code>dashboard.html</code> to other people. It has no lock.</p>
+</div>
+<div class="chat" role="group" aria-label="Example chat">
+<p class="you"><span>You</span>Publish my dashboard from a second public repository.</p>
+<p class="bot"><span>Claude</span>The locked page is ready in <b>my-page</b>. I tested that your 2 codes open it. Now turn on Pages in the settings of my-page.</p>
+</div>
+</div>
+
+<div class="part">
+<div>
+<h3>Get GitHub Pro (only for option 2)</h3>
+<p>GitHub publishes a page from a private repository only with a paid plan. GitHub Pro is the smallest one. Do you not want to pay? Use option 3.</p>
+<ol class="do">
+<li>Press your picture on GitHub. Press <b>Settings</b>.</li>
+<li>Press <b>Billing &amp; Licensing</b>, then <b>Licensing</b>.</li>
+<li>Next to <b>Current plan</b>, press <b>Upgrade</b>.</li>
+<li>At <b>Pro</b>, press <b>Upgrade to Pro</b>.</li>
+<li>Choose to pay each month or each year. Type your address and your card.</li>
+<li>Look at the price. Then press <b>Upgrade my account</b>.</li>
+</ol>
+<p class="small">If you stop GitHub Pro later, the page goes offline. Your data stays. You can then use option 3.</p>
+</div>
+<div>
+<figure role="img" aria-label="Drawing of the plan page on GitHub: Billing and Licensing is open in the list, the current plan is Free, and the buttons Upgrade and Upgrade to Pro are marked.">
+<div class="win"><div class="bar"><i></i><i></i><i></i><span>github.com/settings</span></div><div class="in">
+<div class="side" style="grid-template-columns:118px 1fr"><ul><li>Account</li><li class="on">Billing &amp; Licensing</li><li class="on hot">Licensing <span class="n">2</span></li></ul>
+<div style="display:grid;gap:12px"><div><div class="lab">Current plan</div><div class="line"><b>GitHub Free</b><span class="g push"><span class="n">3</span><span class="btn hot">Upgrade</span></span></div></div>
+<div class="field"><div class="line"><b>Pro</b><span class="push">$4 for each month</span></div><div class="line" style="margin-top:8px"><span class="n">4</span><span class="btn main hot">Upgrade to Pro</span></div></div></div></div>
+<div class="line"><span class="n">6</span><span class="btn main hot">Upgrade my account</span></div>
+</div></div><figcaption>Simplified drawing.</figcaption></figure>
+</div>
+</div>
+
+<div class="part">
+<div>
+<h3>Option 2: from your private copy</h3>
+<ol class="do">
+<li>Get GitHub Pro, as you see above.</li>
+<li>Tell Claude: <b>Publish my dashboard in this copy.</b></li>
+<li>Merge the pull request of Claude, if there is one.</li>
+<li>Turn on Pages, as you see below.</li>
+</ol>
+</div>
+<div>
+<h3>Option 3: from a second repository</h3>
+<ol class="do">
+<li>Press <b>+</b> at the top of GitHub.</li>
+<li>Press <b>New repository</b>.</li>
+<li>Type a name that says nothing about money, for example <code>my-page</code>.</li>
+<li>Choose <b>Public</b>.</li>
+<li>Add a README file.</li>
+<li>Press <b>Create repository</b>.</li>
+<li><b>In the browser:</b> give Claude access to it, as in <a href="#step-3">step 3</a>. Then add it in <b>Project settings</b>, <b>Environment</b>.</li>
+<li>Tell Claude: <b>Publish the locked page to my-page.</b></li>
+<li>Merge the pull request of Claude, if there is one.</li>
+<li>Turn on Pages, as you see below.</li>
+</ol>
+</div>
+</div>
+<div class="part">
+<div>
+<h3>Turn on Pages (options 2 and 3)</h3>
+<ol class="do">
+<li>Open the repository on GitHub. Option 2: your copy. Option 3: <code>my-page</code>.</li>
+<li>Press <b>Settings</b>.</li>
+<li>Press <b>Pages</b> in the list on the left.</li>
+<li>At <b>Source</b>, choose <b>Deploy from a branch</b>.</li>
+<li>At <b>Branch</b>, choose <b>main</b>.</li>
+<li>Choose the folder. Option 2: <b>/docs</b>. Option 3: <b class="nb">/ (root)</b>.</li>
+<li>Press <b>Save</b>.</li>
+<li>Wait up to 10 minutes.</li>
+<li>Load the page again. GitHub shows the address of your page at the top.</li>
+</ol>
+</div>
+<div>
+<figure role="img" aria-label="Drawing of the Pages settings on GitHub: Source is Deploy from a branch, Branch is main, the folder is /docs or / (root), and the button is Save.">
+<div class="win"><div class="bar"><i></i><i></i><i></i><span>github.com/your-name/my-page/settings/pages</span></div><div class="in">
+<div class="line"><span class="small">Code</span><span class="small">Pull requests</span><span class="n">2</span><b class="hot" style="border-radius:5px;padding:1px 6px">Settings</b></div>
+<div class="side" style="grid-template-columns:78px 1fr"><ul><li>General</li><li>Branches</li><li class="on hot">Pages <span class="n">3</span></li></ul>
+<div style="display:grid;gap:10px"><div><div class="lab">Source</div><div class="line"><span class="g"><span class="n">4</span><span class="btn hot">Deploy from a branch &#9662;</span></span></div></div>
+<div><div class="lab">Branch</div><div class="line"><span class="g"><span class="n">5</span><span class="btn hot">main &#9662;</span></span><span class="g"><span class="n">6</span><span class="btn hot">/docs &#9662;</span></span></div></div><div class="line"><span class="n">7</span><span class="btn main hot">Save</span></div></div></div>
+</div></div><figcaption>Simplified drawing.</figcaption></figure>
+</div>
+</div>
+<div class="part">
+<div>
+<div class="box ok" style="margin-top:0"><b>&#10003; It worked when</b><p>You open the address of your page and see the lock screen. Then your setup code and your passcode open your dashboard.</p></div>
+<p style="margin-top:14px">Do you want to try this first with fake data? Open the <a href="https://github.com/emiliorivcoello/sidon/tree/main/demo">Sidon demo</a>. The passcode of the demo is on that page.</p>
+</div>
+<div class="phones">
+<figure class="phone">{{phone phone-lock|The lock screen of Sidon with a keypad and 10 dots}}<figcaption>The lock screen</figcaption></figure>
+<figure class="phone">{{phone phone-overview|The open dashboard on a phone with fake data}}<figcaption>After the passcode. Fake data.</figcaption></figure>
+</div>
+</div>
+</section>
+
+<section class="card step" id="step-8">
+<header><b>8</b><div><h2>Put the page on your phone and your computer</h2><p>Sidon then opens like an app: with its own icon and without the bars of the browser. You need option 2 or 3 from step 7. For a computer, go to <a href="#computer">the part for computers</a>.</p></div></header>
+<h3>iPhone: put the icon on your home screen</h3>
+<div class="taps">
+<figure class="tap" role="group" aria-label="Drawing: Safari shows the page of Sidon. The address is marked."><div class="scr" aria-hidden="true"><div class="view">{{screen phone-new}}</div><div class="tool"><span class="cap"><svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="9" rx="2"/><path d="M4 17h16M4 21h10"/></svg></span><span class="cap wide hot"><span class="url">your-name.github.io</span></span><span class="cap"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="8" width="13" height="13" rx="3"/><path d="M8 4h10a3 3 0 0 1 3 3v10"/></svg></span></div></div><figcaption><span class="n">1</span><span>Open the address of your page in <b>Safari</b>. Type nothing on the page yet.</span></figcaption></figure>
+<figure class="tap" role="group" aria-label="Drawing: the button at the left of the address is marked. A small menu shows Share."><div class="scr" aria-hidden="true"><div class="view">{{screen phone-new}}</div><div class="pop left"><div class="hot"><svg class="icon" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg><b>Share</b></div><div>Add Bookmark</div><div>Page Zoom</div></div><div class="tool"><span class="cap hot"><svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="9" rx="2"/><path d="M4 17h16M4 21h10"/></svg></span><span class="cap wide"><span class="url">your-name.github.io</span></span><span class="cap"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="8" width="13" height="13" rx="3"/><path d="M8 4h10a3 3 0 0 1 3 3v10"/></svg></span></div></div><figcaption><span class="n">2</span><span>Tap the button at the left of the address. Then tap <b>Share</b>.</span></figcaption></figure>
+<figure class="tap" role="group" aria-label="Drawing: the Share list is open. Add to Home Screen is marked."><div class="scr" aria-hidden="true"><div class="view">{{screen phone-new}}</div><div class="low"><div>Copy</div><div>Add Bookmark</div><div>Add to Favorites</div><div class="hot"><b>Add to Home Screen</b></div><div>Edit Actions</div></div></div><figcaption><span class="n">3</span><span>Go down in the list. Tap <b>Add to Home Screen</b>.</span></figcaption></figure>
+<figure class="tap" role="group" aria-label="Drawing: the window Add to Home Screen. The switch Open as Web App is on. The button Add is marked."><div class="scr" aria-hidden="true"><div class="view">{{screen phone-new}}</div><div class="low full"><div class="top"><span>Cancel</span><b class="hot">Add</b></div><div class="mid"><b>Add to Home Screen</b></div><div class="row">{{app}}<span>Sidon<br><small>your-name.github.io</small></span></div><div class="row sw hot"><span>Open as Web App</span><em></em></div></div></div><figcaption><span class="n">4</span><span>Turn on <b>Open as Web App</b>. Tap <b>Add</b>.</span></figcaption></figure>
+</div>
+<div class="keep">
+<h4>Where is Share on your iPhone?</h4>
+<p>The place is different in each version. Look at the bar with the address:</p>
+<div class="three">
+<div class="panel"><div class="tool flat" role="img" aria-label="Drawing of the bar in iOS 27. The button at the left end is marked."><span class="cap hot"><svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="9" rx="2"/><path d="M4 17h16M4 21h10"/></svg></span><span class="cap wide"><span class="url">your-name.github.io</span></span><span class="cap"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="8" width="13" height="13" rx="3"/><path d="M8 4h10a3 3 0 0 1 3 3v10"/></svg></span></div><p><b>iOS 27:</b> tap the button at the left end of the address. Then tap <b>Share</b>.</p></div>
+<div class="panel"><div class="tool flat" role="img" aria-label="Drawing of the bar in iOS 26. The button with 3 dots at the right is marked."><span class="cap">&#8249;</span><span class="cap wide"><span class="url">your-name.github.io</span></span><span class="cap hot">&#8943;</span></div><p><b>iOS 26:</b> tap the 3 dots at the right of the address. Then tap <b>Share</b>.</p></div>
+<div class="panel"><div class="tool flat" role="img" aria-label="Drawing of the bar in older versions. The Share button is in the middle."><span class="cap">&#8249;</span><span class="cap">&#8250;</span><span class="cap hot"><svg class="icon" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg></span><span class="cap"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="8" width="13" height="13" rx="3"/><path d="M8 4h10a3 3 0 0 1 3 3v10"/></svg></span></div><p><b>Older versions,</b> or the tab layout <b>Bottom</b> or <b>Top</b>: the <b>Share</b> button is in the bar. It is a square with an arrow.</p></div>
+</div>
+</div>
+<ul class="small" style="margin-top:12px">
+<li>Is <b>Add to Home Screen</b> not in the list? Look for <b>View More</b>, or go to the end of the list and tap <b>Edit Actions</b>. You can add it there.</li>
+<li>Is there no switch <b>Open as Web App</b>? Your version is older than iOS 26. Tap <b>Add</b>. The page opens like an app without the switch.</li>
+</ul>
+
+<h3 class="gap">Android: put the icon on your home screen</h3>
+<div class="taps">
+<figure class="tap" role="group" aria-label="Drawing: Chrome shows the page of Sidon. The menu with 3 dots is marked."><div class="scr droid" aria-hidden="true"><div class="tool up"><span class="cap wide"><span class="url">your-name.github.io</span></span><span class="cap hot">&#8942;</span></div><div class="view">{{screen phone-new}}</div></div><figcaption><span class="n">1</span><span>Open the address of your page in <b>Chrome</b>. Tap the menu with the 3 dots.</span></figcaption></figure>
+<figure class="tap" role="group" aria-label="Drawing: the menu of Chrome is open. Add to Home screen is marked."><div class="scr droid" aria-hidden="true"><div class="tool up"><span class="cap wide"><span class="url">your-name.github.io</span></span><span class="cap">&#8942;</span></div><div class="view">{{screen phone-new}}</div><div class="pop right"><div>New tab</div><div>History</div><div>Share</div><div class="hot"><b>Add to Home screen</b></div><div>Settings</div></div></div><figcaption><span class="n">2</span><span>Tap <b>Add to Home screen</b>. In newer versions the name is <b>Install and create shortcut</b>.</span></figcaption></figure>
+<figure class="tap" role="group" aria-label="Drawing: Chrome asks: Install or Create shortcut. Install is marked."><div class="scr droid" aria-hidden="true"><div class="tool up"><span class="cap wide"><span class="url">your-name.github.io</span></span><span class="cap">&#8942;</span></div><div class="view">{{screen phone-new}}</div><div class="low"><div class="mid"><b>Add to Home screen</b></div><div class="hot"><b>Install</b></div><div>Create shortcut</div></div></div><figcaption><span class="n">3</span><span>Tap <b>Install</b>, not <b>Create shortcut</b>. Some versions do not ask this.</span></figcaption></figure>
+<figure class="tap" role="group" aria-label="Drawing: a window asks: Install app? The button Install is marked."><div class="scr droid" aria-hidden="true"><div class="tool up"><span class="cap wide"><span class="url">your-name.github.io</span></span><span class="cap">&#8942;</span></div><div class="view">{{screen phone-new}}</div><div class="ask"><b>Install app</b><div class="row">{{app}}<span>Sidon<br><small>your-name.github.io</small></span></div><div class="top"><span>Cancel</span><b class="hot">Install</b></div></div></div><figcaption><span class="n">4</span><span>Tap <b>Install</b> again. Or tap <b>Add</b>, if your phone shows this word.</span></figcaption></figure>
+</div>
+<p class="small" style="margin-top:12px">Do you use Samsung Internet? Open its menu, tap <b>Add page to</b>, then <b>Home screen</b>.</p>
+
+<div class="keep fresh">
+<h3 class="gap">iPhone and Android: open it the first time</h3>
+<div class="taps">
+<figure class="tap" role="group" aria-label="Drawing: a home screen with the Sidon icon."><div class="scr" aria-hidden="true"><div class="home"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><span class="new hot">{{app}}<b>Sidon</b></span></div></div><figcaption><span class="n">1</span><span>The icon is on your home screen. Tap <b>Sidon</b>.</span></figcaption></figure>
+<figure class="tap">{{phone phone-code|The full screen of a phone. Sidon says New device and asks for the setup code. There is no browser bar.}}<figcaption><span class="n">2</span><span>Paste your setup code from your password manager. Tap <b>Continue</b>.</span></figcaption></figure>
+<figure class="tap">{{phone phone-lock|The lock screen of Sidon with a keypad and 10 dots}}<figcaption><span class="n">3</span><span>Type your 10-digit passcode.</span></figcaption></figure>
+<figure class="tap">{{phone phone-overview|The open dashboard on a phone with fake data}}<figcaption><span class="n">4</span><span>You see your dashboard on the full screen.</span></figcaption></figure>
+</div>
+<p class="small" style="margin-top:10px">Pictures 2 to 4 are real pictures of the demo. The others are simplified drawings.</p>
+</div>
+
+<h3 class="gap">Open it with Face ID, and hide the amounts</h3>
+<div class="part">
+<div>
+<ol class="do">
+<li>After the first passcode, Sidon asks: <b>Open Sidon with Face ID?</b> Tap <b>Use Face ID</b>. Your phone can also say Touch ID or fingerprint.</li>
+<li>Look at the phone. From now on, Sidon opens without the passcode.</li>
+<li>Tap the eye at the top of the page. It hides every amount, for example in a train or a shop.</li>
+<li>Tap the eye again to see the amounts. Sidon asks for your face or your passcode first.</li>
+</ol>
+<ul class="small">
+<li>The passcode always works too. Your face never leaves your phone.</li>
+<li>You turn Face ID on or off at the end of the page.</li>
+<li>A small vibration answers each tap.</li>
+<li>Does Sidon not ask? Then this phone or browser cannot do it. Use the passcode.</li>
+</ul>
+</div>
+<div class="phones">
+<figure class="phone">{{phone phone-face|Sidon asks: Open Sidon with Face ID? The buttons are Use Face ID and Not now}}<figcaption>After the first passcode</figcaption></figure>
+<figure class="phone">{{phone phone-hidden|The dashboard on a phone. Dots replace every amount}}<figcaption>The eye hides every amount</figcaption></figure>
+</div>
+</div>
+<div class="keep fresh">
+<h3 class="gap" id="computer">Computer: save a bookmark</h3>
+<p>This works in each browser. The page then opens with 1 click.</p>
+<div class="taps desks">
+<figure class="tap" role="group" aria-label="Drawing: a browser shows the page of Sidon. The star at the end of the address is marked."><div class="win desk" aria-hidden="true"><div class="bar"><i></i><i></i><i></i><span>your-name.github.io/my-page</span><b class="mini hot">&#9734;</b></div><div class="view">{{screen desk-lock}}</div></div><figcaption><span class="n">1</span><span>Open the address of your page. Press <b>Command</b> and <b>D</b> on a Mac, or <b>Ctrl</b> and <b>D</b> on Windows. In Chrome and Edge, you can also press the star.</span></figcaption></figure>
+<figure class="tap" role="group" aria-label="Drawing: a small window asks for the name of the bookmark. The button Done is marked."><div class="win desk" aria-hidden="true"><div class="bar"><i></i><i></i><i></i><span>your-name.github.io/my-page</span><b class="mini">&#9733;</b></div><div class="view">{{screen desk-lock}}</div><div class="pop right"><div><b>Add bookmark</b></div><div class="field">Sidon</div><div class="top"><span></span><b class="hot">Done</b></div></div></div><figcaption><span class="n">2</span><span>Type the name <b>Sidon</b>. Press <b>Done</b> or <b>Add</b>.</span></figcaption></figure>
+<figure class="tap" role="group" aria-label="Drawing: the browser has a bar with bookmarks. Sidon is marked."><div class="win desk" aria-hidden="true"><div class="bar"><i></i><i></i><i></i><span>New tab</span></div><div class="marks"><span>Mail</span><span>News</span><span class="hot"><b>Sidon</b></span></div><div class="view blank"></div></div><figcaption><span class="n">3</span><span>Press <b>Sidon</b> in your bookmarks.</span></figcaption></figure>
+</div>
+<ul class="small" style="margin-top:12px">
+<li><b>iPhone:</b> open <b>Share</b>, as above. Tap <b>Add Bookmark</b>, then <b>Save</b>. <b>Android:</b> open the menu of Chrome and tap the star.</li>
+<li>Safari forgets the setup code when you do not open the page for 7 days of use. Then paste the code again. An icon does not have this problem, so an icon is better on an iPhone and in Safari on a Mac.</li>
+</ul>
+</div>
+
+<div class="keep">
+<h3 class="gap">Mac with Safari: put the icon in the Dock</h3>
+<div class="taps desks">
+<figure class="tap" role="group" aria-label="Drawing: Safari shows the page of Sidon. The Share button is open and Add to Dock is marked."><div class="win desk" aria-hidden="true"><div class="bar"><i></i><i></i><i></i><span>your-name.github.io/my-page</span><b class="mini hot"><svg class="icon" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg></b></div><div class="view">{{screen desk-lock}}</div><div class="pop right"><div>Copy Link</div><div>Add Bookmark</div><div class="hot"><b>Add to Dock</b></div></div></div><figcaption><span class="n">1</span><span>Open the address of your page in <b>Safari</b>. Press <b>Share</b>, then <b>Add to Dock</b>. Or open the menu <b>File</b> and press <b>Add to Dock</b>.</span></figcaption></figure>
+<figure class="tap" role="group" aria-label="Drawing: a window shows the icon and the name Sidon. The button Add is marked."><div class="win desk" aria-hidden="true"><div class="bar"><i></i><i></i><i></i><span>your-name.github.io/my-page</span></div><div class="view">{{screen desk-lock}}</div><div class="ask"><b>Add to Dock</b><div class="row">{{app}}<span>Sidon<br><small>your-name.github.io</small></span></div><div class="top"><span>Cancel</span><b class="hot">Add</b></div></div></div><figcaption><span class="n">2</span><span>Keep the name <b>Sidon</b>. Press <b>Add</b>.</span></figcaption></figure>
+<figure class="tap" role="group" aria-label="Drawing: the Dock of a Mac with the Sidon icon."><div class="win desk" aria-hidden="true"><div class="home"><div class="dock"><i></i><i></i><i></i><span class="hot">{{app}}</span><i></i></div></div></div><figcaption><span class="n">3</span><span>The icon is in the Dock. Press it. Sidon opens in its own window.</span></figcaption></figure>
+</div>
+<p class="small" style="margin-top:12px">You need macOS Sonoma 14 or newer. To take the icon away, open the folder <b>Applications</b> in your home folder and put <b>Sidon</b> in the Trash.</p>
+</div>
+
+<div class="keep">
+<h3 class="gap">Mac or Windows with Chrome or Edge: install Sidon</h3>
+<div class="taps desks">
+<figure class="tap" role="group" aria-label="Drawing: the menu of Chrome is open. Cast, save, and share is open, and Install page as app is marked."><div class="win desk" aria-hidden="true"><div class="bar"><i></i><i></i><i></i><span>your-name.github.io/my-page</span><b class="mini hot">&#8942;</b></div><div class="view">{{screen desk-lock}}</div><div class="pop right"><div>History</div><div><b>Cast, save, and share</b></div><div class="hot in2"><b>Install page as app</b></div><div>Settings</div></div></div><figcaption><span class="n">1</span><span><b>Chrome:</b> open the address of your page. Press the 3 dots, <b>Cast, save, and share</b>, then <b>Install page as app</b>.</span></figcaption></figure>
+<figure class="tap" role="group" aria-label="Drawing: the menu of Edge is open. More tools and Apps are open, and Install this site as an app is marked."><div class="win desk" aria-hidden="true"><div class="bar"><i></i><i></i><i></i><span>your-name.github.io/my-page</span><b class="mini hot">&#8943;</b></div><div class="view">{{screen desk-lock}}</div><div class="pop right"><div><b>More tools</b></div><div class="in2"><b>Apps</b></div><div class="hot in2"><b>Install this site as an app</b></div></div></div><figcaption><span class="n">1</span><span><b>Or Edge:</b> open the address, press the 3 dots, <b>More tools</b>, <b>Apps</b>, then <b>Install this site as an app</b>.</span></figcaption></figure>
+<figure class="tap" role="group" aria-label="Drawing: a window asks: Install app? The button Install is marked."><div class="win desk" aria-hidden="true"><div class="bar"><i></i><i></i><i></i><span>your-name.github.io/my-page</span></div><div class="view">{{screen desk-lock}}</div><div class="ask"><b>Install app?</b><div class="row">{{app}}<span>Sidon<br><small>your-name.github.io</small></span></div><div class="top"><span>Cancel</span><b class="hot">Install</b></div></div></div><figcaption><span class="n">2</span><span>Press <b>Install</b>. Sidon opens in its own window.</span></figcaption></figure>
+</div>
+<ul class="small" style="margin-top:12px">
+<li>Chrome and Edge can also show an <b>Install</b> icon at the end of the address. It does the same.</li>
+<li><b>Windows:</b> press the icon in the taskbar with the right mouse button, then <b>Pin to taskbar</b>.</li>
+<li><b>Mac:</b> press the icon in the Dock with the right mouse button. Then choose <b>Options</b> and <b>Keep in Dock</b>.</li>
+</ul>
+</div>
+<p style="margin-top:16px">The first time, paste your setup code on the computer too. Then type your passcode.</p>
+<div class="box ok"><b>&#10003; It worked when</b><p>Sidon opens from its icon and there is no address bar. The next time, it asks only for your face or your passcode.</p></div>
+<div class="box tip"><b>Does the app ask for the setup code again?</b><p>This is normal 1 time. The app has its own memory, so it does not know the code that you typed in the browser.</p></div>
+<p class="small" style="margin-top:12px">The app also opens without internet. Then it shows the last page that it loaded.</p>
+</section>
+
+<section class="card step" id="step-9">
+<header><b>9</b><div><h2>Run the monthly update</h2><p>Do this 1 time each month, when your bank has the new statements.</p></div></header>
+<div class="part">
+<div>
+<ol class="do">
+<li>Download the new statement of each account. Put all files in 1 place.</li>
+<li>Open the folder <b>Sidon</b> in Claude, as in <a href="#step-3">step 3</a>. In the browser, open your project.</li>
+<li>Give the files to Claude, as in <a href="#step-5">step 5</a>.</li>
+<li>Say <b>Run the monthly update.</b></li>
+<li>Answer the questions of Claude. Sidon puts most lines in a category by itself. It keeps each answer as a rule and does not ask again.</li>
+<li>Read the result: what came in, what went out, and the notes for the next month.</li>
+<li><b>In the browser:</b> merge the pull request of Claude.</li>
+<li>Open your page.</li>
+<li>Choose the new month.</li>
+</ol>
+</div>
+<div class="chat" role="group" aria-label="Example chat">
+<p class="you"><span>You</span>Run the monthly update.</p>
+<p class="bot"><span>Claude</span>I read 5 new files. All totals agree. I sorted 41 lines. I do not know 1 of them: Sample Studio, $21.75. What was it?</p>
+<p class="you"><span>You</span>A gift.</p>
+<p class="bot"><span>Claude</span>Done. June 2031 is closed. You kept 67% of your income. Both systems agree, except for timing. My notes are in the tab Analysis.</p>
+</div>
+</div>
+<div class="part">
+<div>
+<h3>The check of the 2 systems</h3>
+<p>Sidon calculates your numbers 2 times, with 2 different methods. Then it compares them. You see 1 of these results:</p>
+<div class="stack3">
+<div class="panel"><span class="chip">The systems agree</span> <span class="chip">Timing only</span><p style="margin:7px 0 0">All is good. You do nothing. Timing means that a line is newer than the last printed balance.</p></div>
+<div class="panel"><span class="chip w">A statement is missing</span><p style="margin:7px 0 0">Add the statement that the page names. Then say <b>Read my statements.</b></p></div>
+<div class="panel"><span class="chip e">Open difference</span><p style="margin:7px 0 0">Claude shows the line and asks you what is correct. Sidon never makes the numbers equal by itself.</p></div>
+</div>
+</div>
+<div class="phones">
+<figure class="phone">{{phone phone-analysis|The tab Analysis with 3 notes from Claude about the month}}<figcaption>The notes in <b>Analysis</b>. Fake data.</figcaption></figure>
+<figure class="phone">{{phone phone-systems|The end of the tab Analysis: income and spending are the same in both systems, and the net worth differs only by timing}}<figcaption>The 2 systems, at the end of <b>Analysis</b>.</figcaption></figure>
+</div>
+</div>
+<div class="box ok"><b>&#10003; It worked when</b><p>Your page shows the new month, and there is no red box at the top.</p></div>
+</section>
+
+<section class="card step" id="step-10">
+<header><b>10</b><div><h2>Get new versions of Sidon</h2><p>New versions repair problems and add functions. Your data stays the same.</p></div></header>
+<div class="part">
+<div>
+<ol class="do">
+<li>Say <b>Update Sidon.</b></li>
+<li>Read the release notes that Claude shows you.</li>
+<li>Read the list of months with changed numbers. The best list is empty.</li>
+<li><b>In the browser:</b> merge the pull request of Claude.</li>
+</ol>
+<p>Sometimes a new version calculates a number in a new way. Then the release notes say so.</p>
+<div class="box ok"><b>&#10003; It worked when</b><p>Claude tells you the new version number and says that both systems ran.</p></div>
+</div>
+<figure role="img" aria-label="Drawing of your copy. The update changes the program files. It never changes the folders my, vault and docs.">
+<svg class="d" viewBox="0 0 400 250" aria-hidden="true">
+<rect class="bb" x="2" y="2" width="396" height="246" rx="18"/><text class="t" x="20" y="28">Your copy</text>
+<rect class="bt" x="18" y="42" width="172" height="190" rx="14"/><text class="t" x="34" y="68">The program</text><text class="s" x="34" y="90">Sidon&#8217;s own files</text><text class="s" x="34" y="108">that are on a list</text><text class="t" x="34" y="208" style="fill:var(--brand)">The update changes</text><text class="t" x="34" y="223" style="fill:var(--brand)">only these files</text>
+<circle cx="104" cy="152" r="21" class="bp"/><path d="M95 152a9 9 0 1 1 3 6.700M95 163v-6h6" fill="none" stroke="#fff" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/>
+<rect class="bg" x="208" y="42" width="174" height="190" rx="14"/><text class="t" x="224" y="68">Your data</text>
+<text class="t" x="224" y="94">my</text><text class="s" x="268" y="94">your folder</text><text class="t" x="224" y="118">vault</text><text class="s" x="268" y="118">the sealed copy</text><text class="t" x="224" y="142">docs</text><text class="s" x="268" y="142">the locked page</text>
+<text class="t good" x="224" y="208">The update never</text><text class="t good" x="224" y="223">changes these</text>
+</svg><figcaption>Why your data is safe. If a new version wants to change these 3 folders, Sidon stops the update.</figcaption></figure>
+</div>
+</section>
+
+<section class="card" id="problems">
+<h2>Common problems</h2>
+<p>Find the text that fits. Tell Claude what you see. Claude can do most of the work.</p>
+<div class="trouble">
+<div class="panel" id="p-install"><h3>The installation stops</h3><ul><li><b>GitHub does not accept the code:</b> it is valid for 15 minutes only. Say <b>Give me a new code.</b></li><li><b>Claude wants to install a program:</b> this can be GitHub CLI, git or uv. They are free. Read the name and allow it.</li><li><b>Your Mac opens a window about developer tools:</b> press <b>Install</b> and wait until it is done.</li><li><b>Something else:</b> say <b>Continue the installation of Sidon.</b> Claude finds what is there and goes on.</li></ul></div>
+<div class="panel" id="p-improve"><h3>I want to improve Sidon</h3><p><b>Do this:</b> say <b>I want to improve Sidon</b>, and then your idea.</p><p>Claude builds and tests it in a clean copy of the public project, so your data is not in it. Claude shows you what becomes public and asks for your yes. Then the maintainer of Sidon reads it and decides. You need a GitHub account.</p></div>
+<div class="panel" id="p-refused"><h3>A statement is refused because the totals do not agree</h3><p>Sidon says: <b>The lines do not add up to the printed balances.</b> The reader probably missed a line or a sign. Sidon does not use the file until this is correct.</p><p><b>Do this:</b> say <b>Repair the reader for this file.</b> Do not change your statement.</p></div>
+<div class="panel" id="p-scan"><h3>The PDF is a scan, or it has a password</h3><p>A scan is a picture, so it has no text to read.</p><p><b>Scan:</b> download the original PDF or a CSV file from your bank. If there is none, Claude can type the lines from the picture. The totals must still agree.</p><p><b>Password:</b> open the PDF, print it to a new PDF and use the new file.</p></div>
+<div class="panel" id="p-wrong"><h3>A file went to the wrong account</h3><p>This can happen with 2 similar cards.</p><p><b>Do this:</b> say <b>This statement belongs to my other card.</b> Claude takes it back and reads it again.</p></div>
+<div class="panel" id="p-face"><h3>Face ID does not work</h3><ul><li>Type the passcode. It always works.</li><li>Did you change the passcode? Then type the new one 1 time.</li><li>Turn it off and on again with the button at the end of the page.</li></ul></div>
+<div class="panel" id="p-touch"><h3>I feel no vibration</h3><ul><li><b>iPhone:</b> you need iOS 17.4 or newer. Turn on <b>Settings</b>, <b>Sounds &amp; Haptics</b>, <b>System Haptics</b>. An iPad has no motor for this.</li><li><b>Android:</b> use Chrome. Turn on the touch vibration in the settings of the phone. Firefox does not support it.</li><li><b>Everything else works without it.</b></li></ul></div>
+<div class="panel" id="p-404"><h3>The page shows 404</h3><ul><li>Wait 10 minutes after you turn on Pages.</li><li>Compare the address with the one in <b>Settings</b>, <b>Pages</b>.</li><li>Check the folder there: <b>/docs</b> for option 2, <b class="nb">/ (root)</b> for option 3.</li><li>Option 2 needs GitHub Pro. Without it, GitHub removes the page.</li></ul></div>
+<div class="panel" id="p-old"><h3>The page shows the old month</h3><ul><li>Is there a pull request that you did not merge? Merge it.</li><li>Wait 10 minutes.</li><li>Close the page or the app fully. Then open it again with internet.</li><li>Still old? Say <b>Publish my dashboard again.</b></li></ul></div>
+<div class="panel" id="p-code"><h3>The phone asks for a setup code</h3><p>This is normal for a new phone, a new browser, a private window and the first start of the app. It also happens after you clear the browser data.</p><p><b>Do this:</b> paste the setup code from your password manager.</p></div>
+<div class="panel" id="p-merge"><h3>Claude puts its work on a branch</h3><p>A branch is a separate version of your copy. The work is not in your copy until you merge it.</p><p><b>Do this:</b> press <b>Create PR</b> or <b>Create pull request</b>, then <b>Merge pull request</b>, then <b>Confirm merge</b>. Or say <b>Merge your work into main.</b></p></div>
+<div class="panel" id="p-notopen"><h3>Claude says that the copy has saved data, but it is not open</h3><p>This is normal in a new chat in the browser and on a new computer. Your data is there, but sealed.</p><p><b>Do this:</b> say <b>Open my saved data.</b> In the browser, Sidon uses the 2 lines from step 6. On a new computer, it asks for your 2 codes in a window.</p></div>
+<div class="panel" id="p-limit"><h3>Claude reached its usage limit</h3><p>Each Claude plan has a limit for some hours and for a week. Claude shows the time when you can go on.</p><p><b>Do this:</b> wait until that time. Then say <b>Continue the Sidon setup</b> or <b>Continue the monthly update.</b></p></div>
+<div class="panel" id="p-forgot"><h3>You forgot the passcode</h3><p><b>In the browser:</b> look at the 2 lines in the settings from step 6. Both codes are there.</p><p><b>On your computer:</b> the computer still has your data. Say <b>I forgot my passcode. Make a new one.</b></p><p><b>Is a code gone everywhere?</b> Then the locked page and the sealed copy are lost. Your bank still has your statements, so you can do the setup again.</p></div>
+<div class="panel" id="p-public"><h3>You made the copy public by mistake</h3><ol class="do"><li>Open your copy on GitHub.</li><li>Press <b>Settings</b>.</li><li>Go down to <b>Danger Zone</b>.</li><li>Press <b>Change visibility</b>.</li><li>Choose <b>Private</b>.</li><li>Follow the questions of GitHub.</li><li>Do step 2 again.</li></ol><p>What could other people see? Sealed files and the locked page, but no readable statement. Is it a fork? Then delete it and start with step 1.</p></div>
+<div class="panel" id="p-differ"><h3>The 2 systems do not agree</h3><p><b>Timing</b> is normal. <b>Missing data</b> means that you add a statement. For <b>an error</b>, say <b>Explain this difference.</b></p><p>Claude shows the line and proposes a repair. You decide. Do not ask Claude to make the numbers equal.</p></div>
+<div class="panel" id="p-commit"><h3>The commit was stopped</h3><p>A commit is a save to GitHub. Sidon says: <b>Sidon stopped this because these files can hold private data.</b> This check protects you. Nothing went to GitHub.</p><p><b>Do this:</b> say <b>Take these files out of the commit.</b> Never ask Claude to turn off the check.</p></div>
+</div>
+</section>
+
+<footer class="card">
+<h3 style="margin-top:0">Official pages that we used</h3>
+<ul>
+<li>GitHub: <a href="https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-repository-from-a-template">a repository from a template</a>, <a href="https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-new-repository">a link that fills in the form</a>, <a href="https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/about-permissions-and-visibility-of-forks">who can see a fork</a>, <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site">how to turn on Pages</a>, <a href="https://docs.github.com/en/billing/how-tos/manage-plan-and-licenses/upgrade-plan">how to get GitHub Pro</a></li>
+<li>Claude: <a href="https://code.claude.com/docs/en/claude-projects">projects</a>, <a href="https://code.claude.com/docs/en/cloud-environments">environments</a>, <a href="https://code.claude.com/docs/en/desktop-quickstart">the desktop app</a></li>
+<li>Phones and computers: <a href="https://support.apple.com/guide/iphone/iphea86e5236/ios">web apps on iPhone</a>, <a href="https://support.apple.com/en-us/104996">web apps on a Mac</a>, <a href="https://support.google.com/chrome/answer/9658361">web apps in Chrome</a>, <a href="https://support.microsoft.com/en-us/edge/install-manage-or-uninstall-apps-in-microsoft-edge">web apps in Edge</a>, <a href="https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/">what Safari forgets</a></li>
+</ul>
+<p>We checked these pages in December 2026. The buttons and the prices can change. Sidon is free software under the <a href="https://github.com/emiliorivcoello/sidon/blob/main/NOTICE.md">AGPL 3.0 license</a>. The name and the logo of Sidon are not part of it. GitHub and Claude belong to their owners, who did not make this guide.</p>
+</footer>
+</main>
+</body>
+</html>

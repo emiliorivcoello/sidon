@@ -1,0 +1,51 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 the owner of https://github.com/emiliorivcoello/sidon and the contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+# Start Sidon. The first start installs what it needs into .venv, inside this folder.
+set -e
+failed=
+self=$0
+while [ -L "$self" ]; do
+  link=$(readlink "$self")
+  case $link in /*) self=$link ;; *) self=$(dirname "$self")/$link ;; esac
+done
+here=$(CDPATH= cd -- "$(dirname "$self")" && pwd)
+venv="$here/.venv"
+py="$venv/bin/python"
+stamp="$venv/.sidon-$(cksum < "$here/pyproject.toml" | cut -d' ' -f1)"
+if [ ! -f "$stamp" ] || ! "$py" -c '' 2>/dev/null; then
+  echo "Sidon installs what it needs. This happens once." >&2
+  if ! "$py" -c '' 2>/dev/null; then
+    # There is no Python here yet, or a stop in the middle or a system update broke it.
+    rm -rf "$venv"
+    if command -v uv >/dev/null 2>&1; then
+      uv venv --quiet --python ">=3.11" "$venv" >&2 || rm -rf "$venv"
+    fi
+  fi
+  if [ ! -d "$venv" ]; then
+    found=
+    for try in python3.14 python3.13 python3.12 python3.11 python3 python; do
+      if "$try" -c 'import sys; sys.exit(sys.version_info < (3, 11))' >/dev/null 2>&1; then found=$try; break; fi
+    done
+    if [ -z "$found" ]; then
+      echo "Sidon needs Python 3.11 or newer. Get it from https://www.python.org/downloads/ and start again." >&2
+      exit 1
+    fi
+    "$found" -m venv "$venv" >&2
+  fi
+  if command -v uv >/dev/null 2>&1; then
+    uv pip install --quiet --python "$py" -e "$here" >&2 || failed=1
+  else
+    "$py" -m pip --version >/dev/null 2>&1 || "$py" -m ensurepip >/dev/null
+    "$py" -m pip install --quiet --disable-pip-version-check -e "$here" >&2 || failed=1
+  fi
+  if [ -n "$failed" ]; then
+    echo "Sidon could not install what it needs. Check the internet connection and start again." >&2
+    exit 1
+  fi
+  rm -f "$venv"/.sidon-*
+  : > "$stamp"
+fi
+# Always use the code in this folder, also after somebody copies or moves the folder.
+export PYTHONPATH="$here/src"
+exec "$py" -m sidon "$@"

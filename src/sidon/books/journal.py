@@ -1,0 +1,316 @@
+# SPDX-FileCopyrightText: 2026 the owner of https://github.com/emiliorivcoello/sidon and the contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Build the full journal from the statements, from the first day, on every run."""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from datetime import date
+from itertools import accumulate
+from typing import Any
+
+from ..home import Home, read_json, write_json
+from ..months import between, last_day, of
+from . import chart
+from .entry import Entry, Posting
+
+WINDOW = 5
+MOVE_WORDS = ("TRANSFER", "PAYMENT RECEIVED", "PAYMENT THANK YOU", "THANK YOU", "AUTOPAY", "AUTO PAY",
+              "CARD PAYMENT", "CREDIT CARD PMT", "DIRECT DEBIT PAYMENT", "LOAN PAYMENT",
+              "MORTGAGE PAYMENT", "STANDING ORDER TO SAVINGS")  # fmt: skip
+
+
+def run(home: Home) -> dict[str, Any]:
+    accounts = chart.build(home.load("accounts"))
+    rulings = home.load("rules")
+    by_account: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for s in read_json(home.data / "statements.json", {}).values():
+        if s["account"] in accounts:
+            by_account[s["account"]].append(s)
+    entries: list[Entry] = []
+    balances = home.load("balances")
+    for real in accounts.values():
+        own = open_account(real) + post_account(real, by_account[real.id], rulings)
+        typed = [b for b in balances if b["account"] == real.id]
+        entries += own + revalue(real, own, typed, by_account[real.id])
+    pair_moves(entries, accounts)
+    settle(entries, accounts, read_json(home.data / "guesses.json", {}))
+    entries.sort(key=lambda e: (e.day, e.booked, e.line, e.text))
+    result = report(entries, accounts)
+    write_json(home.data / "books.json", result)
+    return result
+
+
+def open_account(real: chart.Real) -> list[Entry]:
+    units = real.opening * real.side
+    if not units:
+        return []
+    return [Entry(real.opening_day, real.opening_day, "Opening balance", "opening",
+                  (Posting(real.ledger, units), Posting(chart.OPENING, -units)))]  # fmt: skip
+
+
+def post_account(real: chart.Real, statements: list[dict[str, Any]], rulings: dict[str, Any]) -> list[Entry]:
+    """Post each complete statement in full, and then the days that only another file covers."""
+    spine = best_spine([s for s in statements if s["opening"] is not None and s["closing"] is not None])
+    taken = [(_booked(line, s), line, s) for s in spine for line in s["lines"]]
+    done = list(spine)
+    rest = [s for s in statements if not any(s is t for t in spine)]
+    for s in sorted(rest, key=lambda s: (s["start"], s["end"])):
+        taken += _missing(s, done, taken)
+        done.append(s)
+    taken.sort(key=lambda t: t[0])
+    entries = [post_line(real, line, booked, s, rulings) for booked, line, s in _own_ids(real, taken) if booked > real.opening_day]
+    return [e for e in entries if e.kind != "duplicate"]
+
+
+def _booked(line: dict[str, Any], sheet: dict[str, Any]) -> str:
+    return min(max(line["posted"], sheet["start"]), sheet["end"])
+
+
+def _missing(s: dict[str, Any], done: list[dict[str, Any]], taken: list[tuple[str, dict[str, Any], dict[str, Any]]]) -> list[tuple[str, dict[str, Any], dict[str, Any]]]:
+    """What one more file knows and the files in `done` do not.
+
+    A day in the middle of a file is complete. Its first and its last day may not be, because the
+    user can download a file at any hour. On such a day only a line that is really new counts.
+    """
+    # Lines on complete days first: they take their match before a line that can be new.
+    fresh = sorted(((_booked(x, s), x) for x in s["lines"]), key=lambda row: not _complete(row[0], s, done))
+    near = [(b, x) for b, x, _ in taken if s["start"] <= b <= s["end"] or s["start"] <= x["date"] <= s["end"]]
+    # Between its first and its last day, the file holds each known line, also with other dates.
+    inside = [s["start"] < min(b, x["date"]) and max(b, x["date"]) < s["end"] for b, x in near]
+    likeness = [
+        lambda b, x: (x["change"], b, x["date"], x["text"]), lambda b, x: (x["change"], b, x["date"]),
+        lambda b, x: (x["change"], x["date"], x["text"]), lambda b, x: (x["change"], x["date"]), lambda b, x: (x["change"], b),
+    ]  # fmt: skip
+    known = [row for row, yes in zip(near, inside, strict=True) if yes]
+    for like in (*likeness, lambda b, x: x["change"]):
+        fresh, known = _cancel(fresh, known, like)
+    known = [row for row, yes in zip(near, inside, strict=True) if not yes]
+    for like in likeness:
+        fresh, known = _cancel(fresh, known, like)
+    return [(b, x, s) for b, x in fresh if not _complete(b, s, done)]
+
+
+def _cancel(left: list[Any], right: list[Any], likeness: Any) -> tuple[list[Any], list[Any]]:
+    """Strike out pairs, one from each list, that are the same under `likeness`."""
+    groups: dict[Any, tuple[list[Any], list[Any]]] = defaultdict(lambda: ([], []))
+    for side, rows in enumerate((left, right)):
+        for row in rows:
+            groups[likeness(*row)][side].append(row)
+    both = [(a[len(b):], b[len(a):]) for a, b in groups.values()]
+    return [x for a, _ in both for x in a], [x for _, b in both for x in b]
+
+
+def _complete(day: str, s: dict[str, Any], done: list[dict[str, Any]]) -> bool:
+    for t in done:
+        after_start = t["start"] < day or (t["start"] == day and s["start"] >= t["start"])
+        before_end = day < t["end"] or (t["end"] == day and s["end"] <= t["end"])
+        if after_start and before_end:
+            return True
+    return False
+
+
+def _own_ids(real: chart.Real, taken: list[tuple[str, dict[str, Any], dict[str, Any]]]) -> list[tuple[str, dict[str, Any], dict[str, Any]]]:
+    """Equal lines on two statements share an id. A ledger line needs its own."""
+    if len({line["id"] for _, line, _ in taken}) == len(taken):
+        return taken
+    from ..readers.base import Line, line_ids  # Slow to load, and most runs do not need it.
+
+    fresh = line_ids(real.id, [Line(x["date"], x["text"], x["change"]) for _, x, _ in taken])
+    return [(booked, {**x, "id": i}, s) for i, (booked, x, s) in zip(fresh, taken, strict=True)]
+
+
+def best_spine(statements: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Statements that do not overlap and together cover the most days."""
+    rows = sorted(statements, key=lambda s: (s["end"], s["start"]))
+    best: list[tuple[int, int, list[dict[str, Any]]]] = [(0, 0, [])]
+    for i, s in enumerate(rows):
+        before = next((j + 1 for j in range(i - 1, -1, -1) if rows[j]["end"] < s["start"]), 0)
+        days = (date.fromisoformat(s["end"]) - date.fromisoformat(s["start"])).days + 1
+        held = best[before]
+        # On equal days, more statements win: 12 monthly ones instead of the yearly summary.
+        best.append(max(best[i], (held[0] + days, held[1] + 1, [*held[2], s]), key=lambda b: b[:2]))
+    return best[-1][2]
+
+
+def post_line(real: chart.Real, line: dict[str, Any], booked: str, sheet: dict[str, Any], rulings: dict[str, Any]) -> Entry:
+    units = line["change"] * real.side
+    account, kind, flags = other_side(real, line, units, rulings)
+    return Entry(line["date"], booked, line["text"], kind,
+                 (Posting(real.ledger, units), Posting(account, -units)),
+                 line["id"], f"{sheet['start']}/{sheet['end']}", flags)  # fmt: skip
+
+
+def other_side(real: chart.Real, line: dict[str, Any], units: int, rulings: dict[str, Any]) -> tuple[str, str, list[str]]:
+    category = rulings["lines"].get(line["id"])
+    if not category:
+        text = line["text"].casefold()
+        length = 0
+        for rule in rulings["text"]:
+            needle = rule["match"].casefold()
+            if needle in text and len(needle) > length:
+                category, length = rule["category"], len(needle)
+    if category == "Duplicate":
+        return chart.CLEARING, "duplicate", []
+    if category == "Transfer":
+        return chart.CLEARING, "move", []
+    if category == "Value change":
+        return chart.VALUE, "value", []
+    if category == "Income":
+        return chart.INCOME, "income", []
+    if category:
+        return chart.SPENDING + category, "expense", []
+    if line["hint"] in ("transfer", "payment"):
+        return chart.CLEARING, "move", []
+    if real.market:
+        return chart.VALUE, "value", []
+    if line["hint"] in ("interest", "fee"):
+        if line["hint"] == "interest" and units > 0 and not real.debt:
+            return chart.INCOME, "income", []
+        return chart.SPENDING + "Fees and interest", "expense", []  # A fee that comes back lowers the fees.
+    return chart.SPENDING + chart.UNKNOWN, "open", []
+
+
+def pair_moves(entries: list[Entry], accounts: dict[str, chart.Real]) -> None:
+    """Send both halves of a move between own accounts through the clearing account."""
+    owner = {r.ledger: r for r in accounts.values()}
+    halves: dict[int, tuple[list[Entry], list[Entry]]] = defaultdict(lambda: ([], []))
+    known = {}
+    for e in entries:
+        units = e.postings[0].units
+        if e.kind in ("open", "move") and units:
+            halves[abs(units)][units > 0].append(e)
+            known[id(e)] = e.kind == "move" or _says_move(e.text) or owner[e.postings[0].account].loan
+    for outs, ins in halves.values():
+        ranked = []
+        for a in outs:
+            for b in ins:
+                gap = abs((date.fromisoformat(a.day) - date.fromisoformat(b.day)).days)
+                if gap > WINDOW or a.postings[0].account == b.postings[0].account:
+                    continue
+                signs = known[id(a)] + known[id(b)]  # How many of the 2 sides look like a move.
+                if signs or (owner[b.postings[0].account].debt and "payment" in f"{a.text} {b.text}".casefold()):
+                    ranked.append((-signs, gap, min(a.day, b.day), a.line, b.line, a, b))
+        ranked.sort(key=lambda r: r[:5])
+        for e in _couple([r[5:] for r in ranked]):
+            if e.kind == "open":
+                e.move(e.postings[1].account, chart.CLEARING)
+                e.kind = "move"
+
+
+def _couple(ranked: list[tuple[Entry, Entry]]) -> list[Entry]:
+    """Each half gets 1 partner at most, the best pair first. A half that stays alone can take the
+    partner of another half, if that one has a second choice."""
+    source: dict[str, Entry] = {}  # the id of the line that came in, and the entry that went out
+    busy: set[str] = set()
+    for a, b in ranked:
+        if a.line not in busy and b.line not in source:
+            source[b.line] = a
+            busy.add(a.line)
+    for a, b in ranked:
+        if a.line in busy:
+            continue
+        rival = source[b.line]
+        spare = next((y for x, y in ranked if x is rival and y.line not in source), None)
+        if spare:
+            source[spare.line], source[b.line] = rival, a
+            busy.add(a.line)
+    return [e for a, b in ranked for e in (a, b) if e.line in busy or e.line in source]
+
+
+def _says_move(text: str) -> bool:
+    padded = f" {' '.join(''.join(c if c.isalnum() else ' ' for c in text.upper()).split())} "
+    return any(f" {words} " in padded for words in MOVE_WORDS)
+
+
+def settle(entries: list[Entry], accounts: dict[str, chart.Real], first_ideas: dict[str, str]) -> None:
+    """Give each entry that is still open its final account, with a flag if nothing says what it is."""
+    owner = {r.ledger: r for r in accounts.values()}
+    for e in entries:
+        if e.kind != "open":
+            continue
+        real, units = owner[e.postings[0].account], e.postings[0].units
+        waiting = e.postings[1].account
+        if _says_move(e.text) or (real.loan and units > 0):
+            e.move(waiting, chart.CLEARING)
+            e.kind = "move"
+            e.flags.append("other side not seen")
+        elif units > 0 and not real.debt:
+            e.move(waiting, chart.INCOME)
+            e.kind = "income"
+            e.flags += [] if first_ideas.get(e.text) == "Income" else ["no rule"]
+        else:
+            e.kind, idea = "expense", first_ideas.get(e.text)
+            if idea in (None, "Income"):
+                e.flags.append("no rule")
+            else:
+                e.move(waiting, chart.SPENDING + idea)
+
+
+def revalue(real: chart.Real, posted: list[Entry], typed: list[dict[str, Any]],
+            statements: list[dict[str, Any]]) -> list[Entry]:  # fmt: skip
+    """The value of an investment or a house moves without a line. Post the difference as a
+    change in value. A bank account, a card or a loan never gets this: its lines must explain it."""
+    targets = {b["date"]: b["amount"] for b in typed}
+    if real.market:
+        for s in sorted(statements, key=lambda s: (s["end"], s["start"])):
+            if s["closing"] is not None:
+                targets.update(s["printed"])
+    moves = sorted((e.booked, e.postings[0].units) for e in posted)
+    out: list[Entry] = []
+    have, n = 0, 0
+    for day, amount in sorted(targets.items()):
+        while n < len(moves) and moves[n][0] <= day:
+            have += moves[n][1]
+            n += 1
+        change = amount * real.side - have
+        if change and day > real.opening_day:
+            out.append(Entry(day, day, "Change in value", "value",
+                             (Posting(real.ledger, change), Posting(chart.VALUE, -change))))  # fmt: skip
+            have += change
+    return out
+
+
+def report(entries: list[Entry], accounts: dict[str, chart.Real]) -> dict[str, Any]:
+    if not entries and not accounts:
+        return {"balances": {}, "months": {}, "lines": {}, "growth": {}, "entries": [], "trial_balance": 0}
+    days = [e.booked for e in entries] + [r.opening_day for r in accounts.values()]
+    months = between(of(min(days)), of(max(days)))
+    # The statement day decides the balance. The day of the transaction decides income and spending.
+    moved: dict[str, dict[str, int]] = defaultdict(lambda: dict.fromkeys(months, 0))
+    flows: dict[str, dict[str, Any]] = {}
+    for e in entries:
+        for p in e.postings:
+            moved[p.account][of(e.booked)] += p.units
+            if p.account == chart.INCOME or p.account.startswith(chart.SPENDING):
+                flow = flows.setdefault(of(e.day), {"income": 0, "spending": defaultdict(int)})
+                if p.account == chart.INCOME:
+                    flow["income"] -= p.units
+                else:
+                    flow["spending"][p.account.removeprefix(chart.SPENDING)] += p.units
+    running = {account: dict(zip(months, accumulate(by_month.values()), strict=True)) for account, by_month in moved.items()}
+    still = dict.fromkeys(months, 0)
+    balances = {m: {r.id: running.get(r.ledger, still)[m] * r.side for r in accounts.values() if r.opening_day <= last_day(m)}
+                for m in months}  # fmt: skip
+    # Growth is everything in an investment that is not the first value and not a move of money.
+    grown = {r.id: dict.fromkeys(months, 0) for r in accounts.values() if r.invested}
+    owner = {r.ledger: r.id for r in accounts.values() if r.invested}
+    for e in entries:
+        if e.postings[0].account in owner and e.postings[1].account not in (chart.CLEARING, chart.OPENING):
+            grown[owner[e.postings[0].account]][of(e.booked)] += e.postings[0].units
+    growth = {i: dict(zip(months, accumulate(by_month.values()), strict=True)) for i, by_month in grown.items()}
+    names = {chart.CLEARING: "Transfer", chart.VALUE: "Value change", chart.INCOME: "Income"}
+    lines = {}
+    for e in entries:
+        if e.line:
+            other = e.postings[1].account
+            lines[e.line] = {
+                "account": e.postings[0].account.partition(":")[2], "date": e.day, "booked": e.booked,
+                "month": of(e.day), "text": e.text, "flow": e.postings[0].units, "flags": e.flags,
+                "category": names.get(other, other.removeprefix(chart.SPENDING)),
+            }  # fmt: skip
+    return {
+        "balances": balances, "months": dict(sorted(flows.items())), "lines": lines, "growth": growth,
+        "in_transit": running.get(chart.CLEARING, still), "entries": [e.to_json() for e in entries],
+        "trial_balance": sum(p.units for e in entries for p in e.postings),
+    }  # fmt: skip

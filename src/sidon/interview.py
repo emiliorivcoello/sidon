@@ -1,0 +1,216 @@
+# SPDX-FileCopyrightText: 2026 the owner of https://github.com/emiliorivcoello/sidon and the contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+"""The questions about each account: where it is, how much it holds, and the rules of each debt.
+
+The answers fill the spreadsheet, the account list of both systems and the dashboard. The user can
+skip each question. Sidon keeps a list of what is not known, so the user can add it later."""
+
+from __future__ import annotations
+
+import re
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+from . import money
+from .home import LIABILITY_KINDS, MARKET_KINDS, Home, SidonError, is_liability, read_json
+from .months import check as month_check
+from .months import name as month_name
+
+#: What Sidon asks about each kind of account, in this order.
+ASKS = {
+    "bank": ("type", "institution", "balance", "rate"), "investment": ("institution", "balance"),
+    "retirement": ("institution", "balance"), "property": ("type", "balance"), "crypto": ("institution", "balance"),
+    "other-asset": ("balance",), "card": ("institution", "balance", "limit", "rate", "payment", "due_day"),
+    "loan": ("type", "institution", "balance", "rate", "payment", "due_day", "ends"),
+    "mortgage": ("institution", "balance", "rate", "payment", "due_day", "ends"),
+    "other-debt": ("balance", "rate", "payment", "due_day", "ends"),
+}  # fmt: skip
+FORMS = {
+    "type": "Text", "institution": "Text", "balance": '{"amount": "1000.00", "date": "YYYY-MM-DD"}. An amount alone means today',
+    "limit": 'An amount, such as "2000.00"', "rate": 'A number in percent, such as "19.9"', "payment": 'An amount, such as "35.00"',
+    "due_day": "A number from 1 to 31", "ends": "A month, such as 2039-06",
+}  # fmt: skip
+WORDS = {
+    "type": "type", "institution": "bank or company", "balance": "balance", "limit": "credit limit", "rate": "interest rate",
+    "payment": "monthly payment", "due_day": "payment day", "ends": "end date",
+}  # fmt: skip
+SKIP = {"skip", "unknown", "i don't know", "i don\u2019t know", "i do not know", "don't know", "not sure"}
+ALL = {"skip all", "skip the rest"}
+
+
+def text_for(account: dict[str, Any], field: str) -> str:
+    """The question, in plain words."""
+    name, kind = account["name"], account["kind"]
+    if field == "type":
+        return {"bank": f"What is {name}: a checking account, a savings account or cash?",
+                "property": f"What is {name}: a home, land, a car or something else?"}.get(  # fmt: skip
+                    kind, f"What is {name} for: a car, studies, a personal loan or something else?")
+    if field == "institution":
+        return f"Where do you keep {name}?" if kind == "crypto" else f"At which bank or company is {name}?"
+    if field == "balance":
+        what = "do you owe on" if kind in LIABILITY_KINDS else "is the value of" if kind in MARKET_KINDS else "is in"
+        return f"How much {what} {name} now? If the number is from another day, tell me the date."
+    if field == "payment":
+        what = "is the minimum payment of" if kind == "card" else "do you pay each month for"
+        return f"How much {what} {name}?"
+    return {
+        "limit": f"What is the credit limit of {name}?", "rate": f"What is the yearly interest rate of {name}, in percent?",
+        "due_day": f"On which day of the month is the payment for {name} due?", "ends": f"In which month do you finish paying {name}?",
+    }[field]  # fmt: skip
+
+
+def fields(account: dict[str, Any]) -> list[str]:
+    """What Sidon wants to know about this account. Cash has no bank, and only savings have a rate."""
+    kind_of = str(account.get("details", {}).get("type", "")).casefold()
+    out = list(ASKS[account["kind"]])
+    if account["kind"] == "bank":
+        if "cash" in kind_of:
+            out.remove("institution")
+        if "saving" not in kind_of:
+            out.remove("rate")
+    return out
+
+
+def left(home: Home, account: dict[str, Any]) -> list[str]:
+    """The questions that the user did not answer and did not skip."""
+    done = {*account.get("details", {}), *account.get("unknown", [])}
+    if account["source"] == "manual" and any(b["account"] == account["id"] for b in home.load("balances")):
+        done.add("balance")
+    return [f for f in fields(account) if f not in done]
+
+
+def unknown(account: dict[str, Any], balance: bool = True) -> list[str]:
+    """What the user skipped. The balance is not in it if Sidon has 1 from a statement or a typed value."""
+    return [f for f in fields(account) if f in account.get("unknown", []) and not (balance and f == "balance")]
+
+
+def gaps(home: Home) -> list[str]:
+    """What the user skipped, 1 text for each account. A missing balance is in the list of missing data."""
+    out = []
+    for a in home.load("accounts"):
+        skipped = [WORDS[f] for f in unknown(a)]
+        if skipped and not a.get("closed"):
+            names = ", ".join(skipped[:-1]) + " and " + skipped[-1] if len(skipped) > 1 else skipped[0]
+            out.append(f"{a['name']}: not known yet: {names}.")
+    return out
+
+
+def no_number(text: str) -> str:
+    """Sidon never needs a full account number, so it never saves one."""
+    if re.search(r"\d(?:[ -]?\d){7,}", text):
+        raise SidonError("This looks like a full account number. Sidon does not need it and does not save it. Use a short name.")
+    return text
+
+
+def _rate(value: Any) -> str:
+    text = str(value).replace("%", "").replace(",", ".").strip()
+    try:
+        rate = Decimal(text)
+    except InvalidOperation as exc:
+        raise SidonError(f"{value!r} is not a rate. Write a number in percent, such as 19.9.") from exc
+    if not rate.is_finite() or not 0 <= rate <= 1000:
+        raise SidonError(f"The rate {value} is not possible. Write a number in percent, such as 19.9.")
+    return f"{rate:f}"
+
+
+def clean(home: Home, field: str, value: Any) -> Any:
+    """The value in the form that Sidon saves, or an error that says what is wrong."""
+    from .setup_flow import amount, day  # It imports this module.
+
+    if field in ("type", "institution"):
+        text = " ".join(str(value).split()) if isinstance(value, (str, int)) else ""
+        if not text:
+            raise SidonError(f"Write the {WORDS[field]} as text.")
+        return no_number(text)
+    if field == "balance":
+        value = value if isinstance(value, dict) else {"amount": value}
+        return {"amount": amount(home, value.get("amount")), "date": day(home, value.get("date") or home.today())}
+    if field in ("limit", "payment"):
+        return abs(amount(home, value))
+    if field == "rate":
+        return _rate(value)
+    if field == "due_day":
+        found = re.fullmatch(r"0?([1-9]|[12][0-9]|3[01])(?:st|nd|rd|th)?", str(value).strip().lower())
+        if not found:
+            raise SidonError("The payment day must be a number from 1 to 31.")
+        return int(found[1])
+    if field == "ends":
+        return month_check(str(value).strip()[:7])
+    raise SidonError(f"{field!r} is not a detail of an account. Details: {', '.join(WORDS)}.")
+
+
+def checked(home: Home, given: dict[str, Any]) -> dict[str, Any]:
+    """The details in the form that Sidon saves. `None` means that the user does not know it."""
+    ready = {}
+    for field, value in given.items():
+        if field not in WORDS:
+            raise SidonError(f"{field!r} is not a detail of an account. Details: {', '.join(WORDS)}.")
+        ready[field] = None if _skipped(value) else clean(home, field, value)
+    return ready
+
+
+def keep(home: Home, account_id: str, ready: dict[str, Any]) -> None:
+    account = home.account(account_id)
+    details, unknown, source = dict(account.get("details", {})), set(account.get("unknown", [])), account["source"]
+    if account["kind"] == "bank" and "cash" in str(ready.get("type") or "").casefold():
+        source = "manual"  # No bank sends a statement for cash.
+    for field, value in ready.items():
+        details.pop(field, None)
+        unknown.discard(field)
+        if value is None:
+            unknown.add(field)
+        elif field == "balance" and source == "manual":
+            save_balance(home, account_id, **value)
+        else:
+            details[field] = value
+    home.update_account(account_id, details=details, unknown=sorted(unknown), source=source)
+
+
+def save_balance(home: Home, account_id: str, amount: int, date: str) -> None:
+    """A balance that the user types. On the day of the starting balance, it corrects that one too."""
+    rows = [b for b in home.load("balances") if (b["account"], b["date"]) != (account_id, date)]
+    home.save("balances", sorted([*rows, {"account": account_id, "date": date, "amount": amount}], key=lambda b: (b["date"], b["account"])))
+    if (home.account(account_id).get("opening") or {}).get("date") == date:
+        home.update_account(account_id, opening={"date": date, "amount": amount})
+
+
+def _skipped(value: Any, words: set[str] = SKIP) -> bool:
+    return value is None or (isinstance(value, str) and value.strip().casefold().rstrip(".") in words)
+
+
+def answer(home: Home, account_id: str, field: str, value: Any) -> None:
+    """The answer to 1 question. The user can also answer several at once, or skip the rest."""
+    if value is not None and _skipped(value, ALL):
+        given = dict.fromkeys(left(home, home.account(account_id)))
+    elif isinstance(value, dict) and "amount" not in value:
+        given = value
+    else:
+        given = {field: value}
+    if not given:
+        raise SidonError('Give the answer, or "skip".')
+    keep(home, account_id, checked(home, given))
+
+
+def facts(home: Home, account: dict[str, Any], owed: int | None = None) -> list[str]:
+    """Short texts for the dashboard, such as the interest rate and the part of the limit that is in use."""
+    d, out = account.get("details", {}), []
+    if "rate" in d:
+        out.append(f"{d['rate']}% interest")
+    if d.get("limit") and owed is not None:
+        out.append(f"{round(100 * max(owed, 0) / d['limit'])}% of the {money.show(d['limit'], home.currency)} limit in use")
+    if "due_day" in d:
+        out.append(f"due on day {d['due_day']}")
+    if "ends" in d:
+        out.append(f"until {month_name(d['ends'])}")
+    return out
+
+
+def table(home: Home) -> list[dict[str, Any]]:
+    """Each account with its details, for the spreadsheet and for Claude."""
+    out, read = [], {r["account"] for r in read_json(home.data / "statements.json", {}).values()}
+    for a in home.load("accounts"):
+        row = {"id": a["id"], "name": a["name"], "kind": a["kind"], "side": "owe" if is_liability(a) else "own", "source": a["source"]}
+        if a["source"] == "manual" and (typed := [b for b in home.load("balances") if b["account"] == a["id"]]):
+            row["balance"] = {k: typed[-1][k] for k in ("amount", "date")}  # The list is in the order of the dates.
+        out.append(row | a.get("details", {}) | {"unknown": unknown(a, "balance" in row or a["id"] in read), "closed": a.get("closed")})
+    return out

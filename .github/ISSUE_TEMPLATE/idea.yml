@@ -1,0 +1,40 @@
+name: I have an idea
+description: Something new, or something that can be better.
+title: "Idea: "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        # Warning: this page is public. Never post real financial data.
+
+        Do not post a real statement, a picture of your own dashboard, account numbers or amounts.
+        Everybody can read this page, and a deleted post can stay in copies. Use invented examples.
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Private data
+      options:
+        - label: I removed all personal and financial data
+          required: true
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to do?
+      description: Describe the task, not only the solution. For example, "I want to see the cost of each trip".
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could Sidon help?
+  - type: dropdown
+    id: numbers
+    attributes:
+      label: Would this change a number that Sidon calculates?
+      options:
+        - "No"
+        - "Yes"
+        - I do not know
+    validations:
+      required: true

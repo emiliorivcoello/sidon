@@ -1,0 +1,39 @@
+# Your own data. It never goes into git as readable files.
+/my
+/my/
+/my-*
+.sidon/
+*.passcode
+.env
+.env.*
+*.env
+
+# Files that banks give you
+*.pdf
+*.csv
+*.tsv
+*.xls
+*.xlsx
+*.ods
+*.numbers
+*.ofx
+*.qfx
+*.qif
+*.qbo
+*.eml
+*.zip
+# These folders hold only fake examples that belong to Sidon.
+!/guide/**
+!/demo/**
+!/tests/**
+
+# Tools
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+dist/
+.tmp-*
+.DS_Store
+Thumbs.db
