@@ -481,7 +481,7 @@ def sort(home: Home, build: bool = True, account_id: str = "", names: list[str] 
                 continue
             row |= {"account": account, "next": "read" if name else "build"}
             row["say"] = f"{title[account]}{when}: " + (f"Sidon built the reader {name}. It reads every file of this group to the cent." if name else "build a reader for this layout.")
-            if name and "line" not in load_readers(home)[name] and group[0].pdf:
+            if name and not {"line", "columns"} & set(load_readers(home)[name]) and group[0].pdf:
                 row["say"] += " It found no transactions, only the value at the start and at the end. Look at 1 file to see if that is right."
         elif possible:
             row |= {"shows": shows} if (shows := _shows(home, group[0], kind)) else {}

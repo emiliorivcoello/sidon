@@ -207,7 +207,8 @@ def test_both_systems_with_the_table_of_a_broker(fund):
     keep(fund, "everyday", "2031-04-01", "2031-06-30", 100_000, [("2031-05-02", "Example Harbor Broker deposit", -15_000), ("2031-05-31", "Example Harbor Broker deposit", -2_000)])
     for n, text in enumerate((BACK, USUAL, EARLY)):
         make(fund.inbox / f"{n}.pdf", text)
-    sorting.sort(fund)
+    [said] = [r["say"] for r in sorting.sort(fund)]
+    assert "Sidon built the reader" in said and "no transactions" not in said
     assert {r["status"] for r in intake.read_inbox(fund)} == {"added"}
     approve(fund)
     result = systems(fund)
