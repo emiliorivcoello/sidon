@@ -146,9 +146,9 @@ def test_the_page_of_the_demo(demo_once):
 
 
 
-@pytest.mark.parametrize(("end", "percent", "color"), [(1_097, "\u22120.3%", "--bad"), (1_400, "+27%", "--good"), (1_100, "0%", "--good")])
+@pytest.mark.parametrize(("end", "percent", "color"), [(997, "\u22120.3%", "--bad"), (1_270, "+27%", "--good"), (1_000, ">0%", "--good")])
 def test_a_small_loss_is_not_0_percent(fund, end, percent, color):
-    may_and_june(fund, ends=(1_100, end))
+    may_and_june(fund, ends=(1_000, end))
     page = dashboard.Page(fund)
     html = dashboard._portfolio(page, "2031-06")
     assert percent in html and f"var({color})" in html.split("Put in")[1].split("In percent")[0]
