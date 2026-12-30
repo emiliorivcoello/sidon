@@ -9,7 +9,7 @@ import shutil
 from pathlib import Path
 
 import pytest
-from conftest import add_reader
+from conftest import add_reader, approve, keep
 
 from sidon import intake, setup_flow
 from sidon.demo import pdf
@@ -313,6 +313,30 @@ def test_coverage_of_each_account(bank):
     bank.update_account("everyday", closed=True)
     bank.update_account("card", source="manual")
     assert [(m["account"], m["type"]) for m in intake.coverage(bank)] == [("card", "no-balance")]
+
+
+@pytest.mark.parametrize("start, says", [
+    ("2030-12-31", ""),  # The day before the statement: the normal start.
+    ("2031-01-15", "for 1 Jan 2031 to 15 Jan 2031, but it counts this account only after 15 Jan 2031"),
+    ("2031-07-20", "for 1 Jan 2031 to 31 Jan 2031, but it counts this account only after 20 Jul 2031"),
+])  # fmt: skip
+def test_statements_from_before_the_starting_balance(bank, start, says):
+    """The file is there, but its lines do not count. The user must know that, and the way back must work."""
+    keep(bank, "everyday", "2031-01-01", "2031-01-31", 100_000, [("2031-01-04", "Shop", -1_000)])
+    bank.update_account("everyday", opening={"date": start, "amount": 99_000 if says else 100_000})
+    early = [m for m in intake.coverage(bank) if m["type"] == "early"]
+    assert [says in m["text"] and "`sidon account everyday start again`" in m["text"] for m in early] == ([True] if says else [])
+    setup_flow.change_account(bank, "everyday", "start", ["again"])
+    approve(bank)
+    assert bank.account("everyday")["opening"] == {"date": "2030-12-31", "amount": 100_000}
+    assert "early" not in {m["type"] for m in intake.coverage(bank)}
+
+
+def test_a_start_that_the_user_chose_needs_no_warning(bank):
+    keep(bank, "everyday", "2031-01-01", "2031-01-31", 100_000, [("2031-01-04", "Shop", -1_000)])
+    setup_flow.change_account(bank, "everyday", "start", ["990.00", "2031-01-31"])
+    approve(bank)
+    assert bank.account("everyday")["opening"]["date"] == "2031-01-31" and "early" not in {m["type"] for m in intake.coverage(bank)}
 
 
 def test_a_damaged_list_of_statements_is_an_error(bank):
