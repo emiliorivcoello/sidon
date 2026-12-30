@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 from . import money
 from .home import Home, SidonError, is_liability
-from .months import name, shift
+from .months import day_shift, name, shift
 from .setup_flow import EVERY
 
 if TYPE_CHECKING:
@@ -26,6 +26,8 @@ KINDS = {"watch": "\u26a0\ufe0f", "good": "\u2705", "idea": "\U0001f4a1", "repor
 #: For a report on an idea of an earlier month.
 STATES = {"done": "Done", "better": "Better", "mixed": "Mixed", "worse": "Worse"}
 MOST = 6
+#: The 2 halves of a transfer can be this many days apart.
+WAIT = 5
 NOT_SPENT = ("Income", "Transfer", "Value change", "Duplicate")
 
 
@@ -67,6 +69,9 @@ def numbers(page: Page, month: str) -> dict[str, Any]:
             out["usual_kept_percent"] = percent(out["usual_income"] - usual, out["usual_income"])
         if None not in (out["net_worth"], out["last_month"]["net_worth"]):
             out["net_worth_change"] = out["net_worth"] - out["last_month"]["net_worth"]
+    if why := page.why(month):
+        out["why_net_worth_changed"] = {"kept": why["kept"], "change_in_value": why["value"], "transfers_with_1_side": why["one_side"],
+                                        "different_dates": why["dates"], "no_line_explains_it": why["no_reason"]}  # fmt: skip
     for category in sorted({*spending, *(c for _, s in flows for c in s)}):
         row = {"name": category, "amount": spending.get(category, 0), "percent": percent(spending.get(category, 0), spent)}
         if past:
@@ -150,6 +155,7 @@ def facts(page: Page, month: str) -> list[dict[str, str]]:
                 f"That is {show(n['kept'])} of {show(n['income'])}.{usual}")  # fmt: skip
         else:
             add("watch", "\U0001f4b0", "You spent more than your income", f"The difference is {show(n['kept'])}.{usual}")
+    out += _gone(page, month, show)
     out += _bills(page, month, past, show)
     out += _cash(page, month, past, show)
     for d in sorted(n["debts"], key=lambda d: -d.get("limit_used_percent", 0)):
@@ -200,6 +206,21 @@ def _bills(page: Page, month: str, past: list[str], show: Any) -> list[dict[str,
             out.append({"kind": "info", "icon": "\U0001f501", "title": f"{shown} looks like a regular bill",
                         "text": f"It takes about {show(amount)} each month. It is not in your list of bills. Tell Claude to add it."})  # fmt: skip
     return out
+
+
+def _gone(page: Page, month: str, show: Any) -> list[dict[str, str]]:
+    """Money that left, and no other account received it. It is not spending, so only the net worth shows that it is gone.
+
+    The other half can come some days later. So Sidon waits until the statements of all accounts reach these days."""
+    reach = min((day for i, day in page.reach.items() if not page.accounts[i].get("closed")), default="")
+    found = sorted((x for x in page.lines[month] if x.get("alone") and x["flow"] < 0 and day_shift(x["date"], WAIT) <= reach), key=lambda x: x["flow"])
+    if not found:
+        return []
+    typed = [a["name"] for a in page.accounts.values() if a.get("source") == "manual" and a["kind"] != "property" and not a.get("closed")]
+    what = found[0]["text"] + (f" and {len(found) - 1} more" if len(found) > 1 else "")
+    return [{"kind": "info" if typed else "watch", "icon": "\U0001f500", "title": f"{show(sum(x['flow'] for x in found))} left, and no other account shows it",
+             "text": f"{what}. If it paid for something, tell Claude the category. "
+             + (f"If it went to {' or '.join(typed)}, all is fine: you type that balance." if typed else "If it went to an account of yours, add that account.")}]  # fmt: skip
 
 
 def _cash(page: Page, month: str, past: list[str], show: Any) -> list[dict[str, str]]:

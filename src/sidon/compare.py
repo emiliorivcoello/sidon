@@ -12,8 +12,8 @@ from collections import Counter, defaultdict
 from typing import Any
 
 from . import money
-from .home import MARKET_KINDS, Home, SidonError, read_json, write_json
-from .months import between, day_name, day_shift, days_apart, last_day, name, of
+from .home import MARKET_KINDS, Home, SidonError, is_liability, read_json, write_json
+from .months import between, day_name, day_shift, days_apart, last_day, name, of, shift
 
 SAME, TIMING, MISSING, ERROR = "same", "timing", "missing data", "error"
 #: 2 files can show the same line with different dates: the purchase and the posting.
@@ -33,7 +33,7 @@ def run(home: Home) -> dict[str, Any]:
                   for s in read_json(home.data / "statements.json", {}).values() if s["account"] in accounts]  # fmt: skip
     items = [*breaks(home, accounts, statements), *balance_items(home, accounts, statements, tracker, books),
              *line_items(home, tracker, books), *total_items(home, tracker, books),
-             *growth_items(home, accounts, tracker, books)]  # fmt: skip
+             *growth_items(home, accounts, tracker, books), *change_items(home, accounts, tracker, books)]  # fmt: skip
     if books["trial_balance"]:
         items.append(_item("ledger", "", ERROR, books["trial_balance"], "The postings of the ledger do not add up to zero."))
     items.sort(key=lambda i: (i["month"], i["id"]))
@@ -134,7 +134,6 @@ def _rest_of_day(lines: list[dict[str, Any]], s: dict[str, Any], day: str) -> in
 def balance_items(home: Home, accounts: dict[str, Any], statements: list[dict[str, Any]],
                   tracker: dict[str, Any], books: dict[str, Any]) -> list[dict[str, Any]]:  # fmt: skip
     out = []
-    carried = max(books["balances"], default="")
     show = lambda v: money.show(v, home.currency, True)  # noqa: E731
     for account_id, account in accounts.items():
         lines = _lines(statements, account_id)
@@ -144,10 +143,8 @@ def balance_items(home: Home, accounts: dict[str, Any], statements: list[dict[st
             seen = tracker["balances"][month].get(account_id)
             if seen is None:
                 continue
-            # The ledger keeps its last balance when a month has no entries.
-            ledger = books["balances"].get(month) or (books["balances"].get(carried, {}) if month > carried else {})
             key = f"balance-{account_id}-{month}"
-            have = ledger.get(account_id)
+            have = _ledger(books, month).get(account_id)
             if have is None:
                 out.append(_item(key, month, ERROR, seen["amount"], f"{account['name']}: the ledger has no balance for {name(month)}.", account=account_id))
                 continue
@@ -179,6 +176,12 @@ def balance_items(home: Home, accounts: dict[str, Any], statements: list[dict[st
                 out.append(_item(key, month, TIMING, diff, f"{account['name']}: the last printed balance is from {day_name(seen['date'])}. "
                                  f"Lines after it add {show(diff)} by the end of {name(month)}.", account=account_id))  # fmt: skip
     return out
+
+
+def _ledger(books: dict[str, Any], month: str) -> dict[str, int]:
+    """The ledger keeps its last balance when a month has no entries."""
+    last = max(books["balances"], default="")
+    return books["balances"].get(month) or (books["balances"].get(last, {}) if month > last else {})
 
 
 def _booked(x: dict[str, Any], s: dict[str, Any]) -> str:
@@ -315,6 +318,34 @@ def growth_items(home: Home, accounts: dict[str, Any], tracker: dict[str, Any], 
                                  account=i, fix="Look at the lines of this account that move money in or out.", **more))  # fmt: skip
                 since = since if more else key
             last = diff
+    return out
+
+
+def change_items(home: Home, accounts: dict[str, Any], tracker: dict[str, Any], books: dict[str, Any]) -> list[dict[str, Any]]:
+    """Why the net worth changed. The tracker stops at the last printed balance and the ledger at the end of
+    the month. So the lines between these 2 days, and nothing else, can make a difference."""
+    out = []
+    for i, x in sorted(tracker["lines"].items()):
+        y = books["lines"].get(i)
+        if y and x["category"] == y["category"] and x["alone"] != y["alone"]:
+            out.append(_item(f"half-{i}", x["month"], ERROR, x["flow"], f"{day_name(x['date'])}, {x['text']}, {money.show(x['flow'], home.currency)}: only the {'ledger' if x['alone'] else 'tracker'} finds the other half of this transfer.",
+                             fix="Look first at the other differences with this amount. If there is none, report this as a problem in Sidon, without real data."))  # fmt: skip
+    market = {i: -1 if is_liability(a) else 1 for i, a in accounts.items() if a["kind"] in MARKET_KINDS}
+    for month, seen in sorted(tracker["changes"].items()):
+        first, last = tracker["balances"][shift(month, -1)], tracker["balances"][month]
+        ours = [x for x in tracker["lines"].values() if x["category"] != "Duplicate" and first[x["account"]]["date"] < x["booked"] <= last[x["account"]]["date"]]
+        theirs = [x for x in books["lines"].values() if of(x["booked"]) == month]
+        start, end = _ledger(books, shift(month, -1)), _ledger(books, month)
+        told = Counter(one_side=0, value=sum(side * (end[i] - start[i] - last[i]["amount"] + first[i]["amount"]) for i, side in market.items()))
+        for way, lines in ((1, theirs), (-1, ours)):
+            told["one_side"] += way * sum(x["flow"] for x in lines if x["alone"])
+            told["value"] -= way * sum(x["flow"] for x in lines if x["account"] in market and x["category"] != "Value change")
+            told["value"] += way * sum(x["flow"] for x in lines if x["account"] not in market and x["category"] == "Value change")
+        for part, what in (("one_side", "The transfers with only 1 side"), ("value", "The change in value")):
+            diff = books["changes"].get(month, {}).get(part, 0) - seen[part]
+            if diff != told[part]:
+                out.append(_item(f"change-{month}-{part}", month, ERROR, diff - told[part], f"{what} in {name(month)}: the systems differ by {money.show(diff - told[part], home.currency, True)}, and no line and no balance shows why.",
+                                 fix="Report this as a problem in Sidon. Describe it without real data."))  # fmt: skip
     return out
 
 

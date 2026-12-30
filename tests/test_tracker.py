@@ -186,4 +186,4 @@ def test_lines_before_the_starting_balance_do_not_count(two):
 
 
 def test_nothing_to_do(home):
-    assert engine.run(home) == {"balances": {}, "months": {}, "portfolio": {}, "lines": {}}
+    assert engine.run(home) == {"balances": {}, "months": {}, "changes": {}, "portfolio": {}, "lines": {}}

@@ -27,9 +27,15 @@ class Entry:
     line: str = ""
     statement: str = ""
     flags: list[str] = field(default_factory=list)
+    paired: bool = False  # the other half of this move is in the ledger too
 
     def __post_init__(self) -> None:
         self.check()
+
+    @property
+    def alone(self) -> bool:
+        """A move of money that has no other half: it left or came in, and no other account shows it."""
+        return self.kind == "move" and not self.paired and self.postings[0].units != 0
 
     def check(self) -> None:
         if len(self.postings) < 2:

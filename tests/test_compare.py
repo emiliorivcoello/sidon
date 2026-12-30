@@ -332,6 +332,9 @@ class World:
             for i, balance in result.books["balances"][month].items():
                 if self.kind[i] not in MARKET_KINDS:
                     assert balance == self.value[i][last_day(month)]
+        # A line explains each balance, and each payment has 2 sides, except at the start and the end.
+        assert not any(row["no_reason"] for system in (result.tracker, result.books) for row in system["changes"].values())
+        assert not any(result.books["changes"][m]["one_side"] for m in between("2031-03", "2031-05"))
 
 
 @pytest.mark.parametrize("seed", range(40))

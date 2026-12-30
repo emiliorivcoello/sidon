@@ -155,8 +155,9 @@
   });
   all("[data-go]").forEach(function (b) {
     b.addEventListener("click", function () {
-      toTab(tabs.findIndex(function (t) { return t.dataset.pickTab === "analysis"; }));
-      doc.querySelector("[data-tab=analysis] [data-month]:not([hidden]) ." + b.dataset.go).scrollIntoView();
+      var to = doc.querySelector("[data-month]:not([hidden]) ." + b.dataset.go), home = to.closest("[data-tab]").dataset.tab;
+      toTab(tabs.findIndex(function (t) { return t.dataset.pickTab === home; }));
+      to.scrollIntoView();
     });
   });
 
