@@ -38,6 +38,7 @@ class Real:
     typed: bool = False  # the user types its value
     closed: bool = False  # nobody uses it any more
     new: bool = False  # the user said that it did not exist before its starting balance
+    ending: str = ""  # the last digits of its number
 
     @property
     def called(self) -> tuple[str, ...]:
@@ -64,6 +65,6 @@ def build(accounts: list[dict[str, Any]]) -> dict[str, Real]:
             a["id"], f"{'Liabilities' if debt else 'Assets'}:{a['id']}", debt,
             a["kind"] in MARKET_KINDS, debt and a["kind"] != "card",
             a["opening"]["date"], a["opening"]["amount"], a["kind"] in PORTFOLIO_KINDS,
-            a["name"], a.get("details", {}).get("institution") or "", a.get("details", {}).get("payment") or 0, a["kind"] == "property", a["source"] == "manual", bool(a.get("closed")), bool(a.get("new")),
+            a["name"], a.get("details", {}).get("institution") or "", a.get("details", {}).get("payment") or 0, a["kind"] == "property", a["source"] == "manual", bool(a.get("closed")), bool(a.get("new")), a.get("details", {}).get("number") or "",
         )  # fmt: skip
     return out

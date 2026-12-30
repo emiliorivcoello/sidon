@@ -15,7 +15,7 @@ from .change import changes
 from .halves import HALF, add_halves, close_at_zero
 from .lenders import firsts, is_lent, loan_money, take_loans
 from .loans import BORROWED, NO_COST, split_payments
-from .own import named, points_to, stays_mine
+from .own import cannot_be, named, points_to, shown_number, stays_mine
 from .parts import divide
 
 #: "Card payment to Example Foods" is a purchase with a debit card.
@@ -234,7 +234,10 @@ def match_transfers(lines: list[dict[str, Any]], accounts: dict[str, Any], guess
             if a["account"] == b["account"] or days > SLOW_DAYS or a["with"] not in (None, b["account"]) or b["with"] not in (None, a["account"]):
                 continue
             here, there = accounts[a["account"]], accounts[b["account"]]
-            said = bool(a["with"] or b["with"]) or named(a["text"], there) or named(b["text"], here)
+            told_by_user = bool(a["with"] or b["with"])
+            if not told_by_user and (cannot_be(a, b["account"], everyone) or cannot_be(b, a["account"], everyone)):
+                continue
+            said = told_by_user or bool(shown_number(a, everyone) or shown_number(b, everyone)) or named(a["text"], there) or named(b["text"], here)
             pays_card = is_liability(there) and "PAYMENT" in f"{a['text']} {b['text']}".upper()
             loan = here["kind"] in BORROWED or there["kind"] in BORROWED
             if not said and not (a["sure"] and b["sure"]) and (b["flow"] < SMALL or points_to(a["text"], a["account"], everyone) or points_to(b["text"], b["account"], everyone)):

@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from ..home import MARKET_KINDS
+from ..home import MARKET_KINDS, is_liability
 from .lenders import words
 from .loans import in_text
 
@@ -20,9 +20,28 @@ PAID = re.compile(r"\b(payments?|pmt|pymt|e ?pay|epayment|autopay|auto pay|bill 
 #: A company that keeps the money of the user also sells other things.
 SOLD = re.compile(r"\b(fees?|premiums?|insurance|policy|policies|bill|tax|taxes|membership|subscription|interest|dividends?|tuition)\b", re.I)
 
+#: "Transfer to Sav ...4321": a bank often prints only the last digits of the other account, after dots, stars or its kind.
+LAST_DIGITS = re.compile(r"(?:([.x*\u2022\u00b7])\1|\u2026|(?<![^\W_])(?:ending(?: in| with)?|acct|account|card|chk|checking|sav|savings|loan))[\s.:#*x\u2022\u00b7\u2026-]*(?P<digits>\d{3,4})(?!\d)", re.I)
+#: Money to savings, or from checking, does not go to a card or a loan.
+TO_BANK, FROM_BANK = (re.compile(rf"\b{way} (?:my )?(?:sav|savings|chk|checking)\b(?! (?:card|loan))", re.I) for way in ("to", "from"))
+
 
 def pays(text: str) -> bool:
     return bool(PAID.search(words(text)))
+
+
+def shown_number(x: dict[str, Any], accounts: dict[str, Any]) -> str:
+    """The other account of the user whose last digits the text of this line prints, or an empty text."""
+    ends = {m["digits"] for m in LAST_DIGITS.finditer(x["text"])}
+    found = [i for i, a in accounts.items() if ends and i != x["account"] and a.get("details", {}).get("number") in ends]
+    return found[0] if len(found) == 1 else ""
+
+
+def cannot_be(x: dict[str, Any], other: str, accounts: dict[str, Any]) -> bool:
+    """Does the text of this line say that the other side is not in the account `other`?"""
+    if number := shown_number(x, accounts):
+        return number != other
+    return is_liability(accounts[other]) and bool((TO_BANK if x["flow"] < 0 else FROM_BANK).search(words(x["text"])))
 
 
 def bank_of(account: dict[str, Any]) -> str:

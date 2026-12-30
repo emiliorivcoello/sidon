@@ -18,7 +18,7 @@ from .entry import Entry, Posting
 from .halves import land
 from .lenders import borrow, from_a_loan, opening_lines, raises_debt
 from .loans import COST_LINE, COST_WORDS, NOT_A_COST, pay_lenders, plain
-from .own import empty, keeps, meant
+from .own import empty, ends_in, keeps, meant, rules_out
 from .parts import pieces
 
 BORROWS = ("TRANSFER", "CASH ADVANCE")  # the only words that make a purchase on a card a move
@@ -232,8 +232,11 @@ def pair_moves(entries: list[Entry], accounts: dict[str, chart.Real], first_idea
                 giver, taker = owner[a.postings[0].account], owner[b.postings[0].account]
                 if gap > LONG_WINDOW or giver is taker or {a.toward, taker.id} - {"", taker.id} or {b.toward, giver.id} - {"", giver.id}:
                     continue
+                by_user = bool(a.toward or b.toward)
+                if not by_user and (rules_out(a, giver, taker, everyone) or rules_out(b, taker, giver, everyone)):
+                    continue
                 signs = known[id(a)] + known[id(b)]  # How many of the 2 sides look like a move.
-                told = bool(a.toward or b.toward) or _mentions(a.text, taker) or _mentions(b.text, giver)
+                told = by_user or bool(ends_in(a, giver, everyone) or ends_in(b, taker, everyone)) or _mentions(a.text, taker) or _mentions(b.text, giver)
                 if signs < 2 and not told and (b.postings[0].units < TINY or meant(a.text, giver, everyone) or meant(b.text, taker, everyone)):
                     continue  # Only the amount speaks for this pair, or a text means another account.
                 # A name beats every other sign, also a nearer day.

@@ -10,7 +10,9 @@ import pytest
 from conftest import approve, keep, systems
 
 from sidon import cli, guess, intake, monthly, runs, setup_flow
+from sidon.books import own as books_own
 from sidon.home import SidonError
+from sidon.tracker import own as tracker_own
 
 
 @pytest.fixture
@@ -97,6 +99,63 @@ def test_a_text_that_names_another_account_is_no_pair(user):
     bank(user, ("2031-06-10", "Harbor Coins", -4_000))
     keep(user, "card", "2031-06-01", "2031-06-30", 50_000, [("2031-06-11", "Payment received", -4_000, None, "payment")])
     assert all(x["alone"] for x in run(user).tracker["lines"].values())
+
+
+@pytest.fixture
+def twin(user):
+    """2 accounts at 1 bank, so the name of the bank says nothing. The savings account ends in 4321, and the card in 8765."""
+    setup_flow.add_accounts(user, "bank", [{"name": "Rainy Days", "institution": "Example Harbor"}])
+    user.update_account("rainy-days", details=user.account("rainy-days")["details"] | {"number": "4321"})
+    user.update_account("harbor-visa", details=user.account("harbor-visa")["details"] | {"number": "8765"})
+    return user
+
+
+@pytest.mark.parametrize("text", ["Online Transfer To Sav ...4321", "Transfer to xxxx4321", "Online Transfer To Savings", "Transfer to my SAV", "Transfer ending in 4321", "Transfer to Example Harbor Sav \u20264321"])
+@pytest.mark.parametrize("payment", ["Example Harbor Retry Pymt A8765", "A payment without a word 77"])
+def test_a_text_with_the_last_digits_names_the_account(twin, text, payment):
+    """On 1 day, 400.00 goes to savings and 400.00 pays the card. The first text looks more like a transfer than the second one."""
+    bank(twin, ("2031-06-10", text, -40_000), ("2031-06-10", payment, -40_000))
+    keep(twin, "harbor-visa", "2031-06-01", "2031-06-30", 50_000, [("2031-06-10", "Payment Thank You", -40_000, None, "payment")])
+    keep(twin, "rainy-days", "2031-06-01", "2031-06-30", 50_000, [("2031-06-10", "Online Transfer From Chk ...1111", 40_000)])
+    result = run(twin)
+    lines = {x["text"]: x for x in result.tracker["lines"].values()}
+    assert (lines[text]["other"], lines[payment]["other"]) == ("rainy-days", "harbor-visa") and result.tracker["months"] == {}
+
+
+def test_money_for_savings_never_pays_a_card(twin):
+    """The statement of the savings account is not there. So the transfer waits for it, and the payment gets the card."""
+    bank(twin, ("2031-06-10", "Online Transfer To Sav ...4321", -40_000), ("2031-06-11", "Example Harbor Retry Pymt A8765", -40_000))
+    keep(twin, "harbor-visa", "2031-06-01", "2031-06-30", 50_000, [("2031-06-10", "Payment Thank You", -40_000, None, "payment")])
+    lines = {x["text"]: x for x in run(twin).tracker["lines"].values()}
+    assert lines["Online Transfer To Sav ...4321"]["alone"] and not lines["Example Harbor Retry Pymt A8765"]["alone"]
+
+
+@pytest.mark.parametrize("text", ["Transfer 4321", "Transfer to xxxx1111", "Transfer to loan 9999", "Payment from checking 0042"])
+def test_other_digits_say_nothing(twin, text):
+    """A number that is not of an account of the user can be the old number of a card, or the number of the payment."""
+    bank(twin, ("2031-06-10", text, -40_000))
+    keep(twin, "harbor-visa", "2031-06-01", "2031-06-30", 50_000, [("2031-06-10", "Payment Thank You", -40_000, None, "payment")])
+    assert not any(x["alone"] for x in run(twin).tracker["lines"].values())
+
+
+def test_a_rule_of_the_user_wins_over_the_digits(twin):
+    bank(twin, ("2031-06-10", "Transfer To Sav ...4321", -40_000))
+    keep(twin, "harbor-visa", "2031-06-01", "2031-06-30", 50_000, [("2031-06-10", "Payment Thank You", -40_000, None, "payment")])
+    assert cli.main(["rule", "Transfer To Sav", "--account", "harbor-visa"]) == 0
+    assert not any(x["alone"] for x in run(twin).tracker["lines"].values())
+
+
+def test_both_systems_find_the_same_digits():
+    """Each system has its own code for this. Here, 20,000 random texts go through both."""
+    dice = random.Random(7)
+    parts = ["Sav", "SAVINGS", "card", "...", "..", "x", "xx", "XXXX", "*", "**", "\u2022", "\u2026", "#", ":", " ", " ", " ", "4321", "987", "20310612", "12", "ending in", "ending", "to", "/", "A", "-", "acct"]
+    found = 0
+    for _ in range(20_000):
+        text = "".join(dice.choice(parts) for _ in range(dice.randint(2, 7)))
+        first = {m["digits"] for m in tracker_own.LAST_DIGITS.finditer(text)}
+        assert first == books_own.digits(text), text
+        found += bool(first)
+    assert found > 2_000
 
 
 def closed(home, account="harbor-visa", closing=5_000, day="2031-06-30"):

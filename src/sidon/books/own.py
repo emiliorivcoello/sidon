@@ -7,6 +7,7 @@ Also the last entries of an account that is closed. Its last payment is on no st
 from __future__ import annotations
 
 from datetime import date, timedelta
+from itertools import groupby
 from typing import Any
 
 from . import chart
@@ -19,6 +20,9 @@ PAYS_PAIRS = (" E PAY ", " AUTO PAY ", " BILL PAY ")
 OTHER_CARDS = {k + "CARD" for k in ("GIFT", "DEBIT", "BANK", "TIME", "POST", "HEALTH", "SCORE", "FLASH", "PHONE", "ID")}
 #: The user buys this from a company, also when the company keeps money of the user.
 BOUGHT = {"FEE", "FEES", "PREMIUM", "PREMIUMS", "INSURANCE", "POLICY", "POLICIES", "BILL", "TAX", "TAXES", "MEMBERSHIP", "SUBSCRIPTION", "INTEREST", "DIVIDEND", "DIVIDENDS", "TUITION"}
+#: What stands in front of the last digits of an account, and the kinds of account that are at a bank.
+BEFORE_DIGITS = ("ENDING", "ENDING IN", "ENDING WITH", "ACCT", "ACCOUNT", "CARD", "LOAN", "CHK", "CHECKING", "SAV", "SAVINGS")
+AT_A_BANK = {"CHK", "CHECKING", "SAV", "SAVINGS"}
 LAST_DAYS = 45
 ZERO_LINE, ZERO_WORDS = "+closed", "Closed with a balance of 0"
 
@@ -40,6 +44,37 @@ def meant(text: str, real: chart.Real, accounts: dict[str, chart.Real]) -> set[s
         if long_name or (only and plain(other.bank) in said):
             out.add(other.id)
     return out
+
+
+def digits(text: str) -> set[str]:
+    """The last digits of an account that the text prints: "Sav ...4321", "xxxx4321" or "ending in 4321"."""
+    out = set()
+    for number, near in groupby(range(len(text)), lambda n: text[n].isdigit()):
+        places = list(near)
+        if not number or len(places) not in (3, 4):
+            continue
+        before = text[: places[0]].upper()
+        left = before.rstrip(" .:#*X\u2022\u00b7\u2026-")
+        marks, said = before[len(left) :], plain(left).rstrip() if left[-1:].isalnum() else ""
+        if "\u2026" in marks or any(m * 2 in marks for m in ".*X\u2022\u00b7") or any(said.endswith(f" {w}") for w in BEFORE_DIGITS):
+            out.add(text[places[0] : places[-1] + 1])
+    return out
+
+
+def ends_in(e: Entry, real: chart.Real, accounts: dict[str, chart.Real]) -> chart.Real | None:
+    """The other account of the user with the last digits that the text prints."""
+    seen = digits(e.text)
+    fits = [other for other in accounts.values() if other.ending and other.ending in seen and other.id != real.id]
+    return fits[0] if len(fits) == 1 else None
+
+
+def rules_out(e: Entry, real: chart.Real, other: chart.Real, accounts: dict[str, chart.Real]) -> bool:
+    """The text says that the other half is not in this account."""
+    if goal := ends_in(e, real, accounts):
+        return goal.id != other.id
+    said = plain(e.text).replace(" MY ", " ").split()
+    way = "TO" if e.postings[0].units < 0 else "FROM"
+    return other.debt and any(a == way and b in AT_A_BANK and c not in ("CARD", "LOAN") for a, b, c in zip(said, said[1:], [*said[2:], ""], strict=False))
 
 
 def keeps(e: Entry, real: chart.Real, accounts: dict[str, chart.Real], idea: str) -> bool:

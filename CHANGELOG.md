@@ -82,6 +82,8 @@ The newest version is first. Each version says if Sidon calculates any number in
 - Every text is easier to read, in light and in dark. Small red, green and gray text on a dark card was too faint. The first category and the eighth one are easier to
   see on a white card. A test measures the colors behind each text in a real browser, on a phone and on a computer.
 - Who uses AI for a proposal, an issue or a comment says where and how, and what a person checked. The rule is in `CONTRIBUTING.md`, and the forms ask for it.
+- If the text of a transfer prints the last digits of your other account, such as "Transfer to Sav ...4321", Sidon joins it only with that account. Money to savings
+  never pays a card. Before, 2 equal amounts on 1 day could change places, and then a card payment counted as spending.
 
 **Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one. The net worth
 changes in each month in which a statement ends before the last day of the month. The spending grows by the interest of payments that Sidon did not join
