@@ -21,6 +21,9 @@ The newest version is first. Each version says if Sidon calculates any number in
 - You can look at a whole year. After the months, press **Year 2031**: what came in, what went out and what you kept, an average month, each category with
   its shops, the largest purchases, what your bills cost in 12 months, and why your net worth changed. It compares the year with the same months
   of the year before, if Sidon has them. The workbook has a new tab, Years. Claude can read a year too.
+- Sidon says what the next month will probably cost: your regular bills, and the average of everything else. The range shows how wrong this can be. Sidon
+  measures it on your own months: it does the same calculation for each month that is over, only with what it knew before. A bill that comes 1 time
+  a year is in the right month. When you close a month, Sidon saves the forecast for the next one, and later the dashboard says if it was right.
 
 **Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one.
 

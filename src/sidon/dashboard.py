@@ -18,6 +18,7 @@ from . import (
     analysis,
     closed,
     compare,
+    forecast,
     intake,
     interview,
     labels,
@@ -56,6 +57,9 @@ class Page:
         self.by_shop: dict[str, list[dict[str, Any]]] | None = None
         self.notes = home.load("analysis")
         self.changed = closed.changes(home)
+        #: What Sidon said about a month before it was over, and what it calculates for each month.
+        self.forecasts = read_json(home.data / forecast.FILE, {})
+        self.expected: dict[str, dict[str, Any] | None] = {}
         #: The last day that the statements of each account cover, and what each investment held on the last day of a statement.
         self.reach: dict[str, str] = {}
         self.held: dict[str, dict[str, list[tuple[str, int]]]] = defaultdict(dict)
@@ -348,10 +352,49 @@ def _overview(page: Page, month: str) -> str:
                 for _, c, step in sorted(moves, reverse=True)[:4]]  # fmt: skip
         if rows:
             card += _card("What changed most in spending", _rows(rows))
+    card += _forecast(page, month)
     status = page.compared["months"].get(month, compare.SAME) if page.compared else ""
     card += (f'<button type="button" class="card go" data-go="systems"><span class="chip {CHIP[status]}">{WORDS[status]}</span>'
              '<span>The 2 systems of Sidon check each other</span><span aria-hidden="true">&#8250;</span></button>' if status else "")  # fmt: skip
     return f'<div class="grid">{card}{_bills(page, month)}</div>'
+
+
+def _forecast(page: Page, month: str) -> str:
+    """The forecast for the month after the last one that is over, and what became of the forecast for this month."""
+    about = lambda v: f'<span class="num">{forecast.about(v, page.currency)}</span>'  # noqa: E731
+    row = lambda label, small, value: f'<div class="row"><span>{label}<small>{small}</small></span><span>{value}</span></div>'  # noqa: E731
+    out = ""
+    if done := forecast.grade(page, month):
+        right, count = forecast.record(page, month)
+        far = done["outside"]
+        chip = f'<span class="chip {"bad" if far > 0 else "good"}">' + (f'{page.m(abs(far))} <span class="lbl">{"above" if far > 0 else "below"} the range</span></span>' if far else "Inside the range</span>")
+        rows = [row("The forecast", f"Made on {day_name(done['on'])}", about(done["amount"])), row("The range", "8 of 10 months should be inside", f"{about(done['low'])} to {about(done['high'])}")]
+        rows += [row("All forecasts", "Inside the range", f"{right} of {count}")] if count > 1 else []
+        out += _card(f"Was the forecast for {name(month)} right?", _big(page.m(done["real"]), chip) + _reach(page, done, done["real"], "Real spending") + _rows(rows))
+    coming = month if month == page.now else shift(month, 1)
+    if coming != page.now or not (said := forecast.look(page, coming)):
+        return out
+    so_far = sum(page.flow(coming)[1].values()) if coming in page.months else 0
+    names = ", ".join(map(escape, said["names"][:4])) + (f" and {len(said['names']) - 4} more" if len(said["names"]) > 4 else "")
+    rows = [row("Spending so far", f"Until {day_name(max((x['date'] for x in page.lines[coming]), default=page.home.today()))}", page.m(so_far))] if so_far else []
+    rows += [row("Regular bills", names, about(said["bills"]))] if said["bills"] else []
+    rows.append(row("Everything else", f"The average of {said['average']} months" if said["average"] > 1 else "As in the month before", about(said["rest"])))
+    if said["income"] > 0:
+        rows.append(row("You keep about", f"With an income of {about(said['income'])}, as before", about(said["income"] - said["amount"])))
+    text = f'<p class="muted">8 of 10 months should be inside the range. Sidon did the same calculation for the last {said["tested"]} months, and the range shows how wrong it was.</p>'
+    return out + _card(f"Forecast of your spending in {name(coming)}", _big(about(said["amount"]), f'<div class="muted">Between {about(said["low"])} and {about(said["high"])}</div>')
+                       + _reach(page, said, so_far, "So far") + _rows(rows) + text)  # fmt: skip
+
+
+def _reach(page: Page, said: dict[str, Any], real: int, label: str) -> str:
+    """A line from 0 with the range on it, the forecast, and the real spending."""
+    top = max(said["high"], real, 1) * 1.06
+    at = lambda v: f"{100 * max(v, 0) / top:.1f}%"  # noqa: E731
+    dot = f'<i class="real" style="left:{at(real)}"></i>' if real else ""
+    legend = '<div class="legend"><span><i style="background:var(--put)"></i>Range</span>' + (f'<span><i style="background:var(--down)"></i>{label}</span>' if real else "") + "</div>"
+    words = f"The range goes from {forecast.about(said['low'], page.currency)} to {forecast.about(said['high'], page.currency)}." + (f" {label}: {money.show(real, page.currency)}." if real else "")
+    return (f'<div class="reach" role="img" aria-label="{escape(words)}"><i class="span" style="left:{at(said["low"])};width:{at(said["high"] - said["low"])}"></i>'
+            f'<i class="aim" style="left:{at(said["amount"])}"></i>{dot}</div>{legend}')  # fmt: skip
 
 
 def _bills(page: Page, month: str) -> str:

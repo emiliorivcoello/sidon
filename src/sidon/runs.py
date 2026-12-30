@@ -112,6 +112,10 @@ def run_both(home: Home, kind: str, month: str | None = None, changed: bool = Fa
         # A month that somebody closed with an older version of Sidon has no picture yet. It gets one now.
         again = {month} - {None} | ({c["month"] for c in closed.changes(home)} if changed else set()) | (_closed(log(home)) - set(closed.read(home)))
         closed.remember(home, sorted(again))
+        if month:
+            from . import forecast  # It reads the page, and the page imports this module.
+
+            forecast.remember(home, month)
     return row
 
 

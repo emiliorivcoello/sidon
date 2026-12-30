@@ -269,6 +269,7 @@ def build(folder: Path) -> Path:
         setup_flow.answer(home, "approve")
         runs.run_both(home, "refresh")
         for month in MONTHS:
+            os.environ["SIDON_TODAY"] = f"{shift(month, 1)}-20"  # As a user does it: each close is some days after the month.
             runs.run_both(home, "close", month)
         page = dashboard.Page(home)
         for month in MONTHS[-2:]:

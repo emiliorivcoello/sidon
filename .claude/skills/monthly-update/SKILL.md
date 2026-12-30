@@ -130,13 +130,15 @@ The tab **Analysis** has 2 parts: what Sidon finds by itself, and your notes. Wr
 
 ## 7. Explain the result
 
-`./sidon analysis 2031-06` has every number that you need. Use at most 6 short sentences:
+`./sidon analysis 2031-06` has every number that you need. Use at most 7 short sentences:
 
 1. What came in, what went out, and what was kept.
 2. The 2 or 3 categories that changed most.
 3. The net worth and its change. `why_net_worth_changed` has the parts of the change. Name the largest one that is not `kept`.
    If there are investments: what the user put in, and the growth.
-4. What is missing or not certain.
+4. The forecast. `forecast_of_this_month` says if the spending was inside the range. `forecast_for_next_month` has the amount, the range and the bills
+   that must come. Say the range, not only the amount. If the forecast is not there, Sidon needs 4 complete months, or a statement is missing.
+5. What is missing or not certain.
 
 If December is closed, or the user asks about a year, run `./sidon analysis 2031`. It has the sums of the year, the same months of the year before, the
 largest purchases and the facts of the year. On the dashboard, the button **Year 2031** is next to the last month of that year.

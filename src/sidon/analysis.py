@@ -12,7 +12,7 @@ import json
 import re
 from typing import TYPE_CHECKING, Any
 
-from . import money, regular
+from . import forecast, money, regular
 from .home import Home, SidonError, is_liability
 from .months import day_name, day_shift, name, of, shift
 from .setup_flow import EVERY
@@ -87,6 +87,10 @@ def numbers(page: Page, month: str) -> dict[str, Any]:
             out["debts"].append(_debt(page, month, account, balance["amount"]))
     if found := page.portfolio(month):
         out["portfolio"] = found
+    if done := forecast.grade(page, month):
+        out["forecast_of_this_month"] = {"spending": done["amount"], "from": done["low"], "to": done["high"], "result": "above" if done["outside"] > 0 else "below" if done["outside"] else "inside"}
+    if (coming := shift(month, 1)) >= page.now and (said := forecast.look(page, coming)):
+        out["forecast_for_next_month"] = {"month": coming, "spending": said["amount"], "from": said["low"], "to": said["high"], "regular_bills": said["bills"], "kept": said["income"] - said["amount"]}
     return out
 
 
@@ -156,6 +160,7 @@ def facts(page: Page, month: str) -> list[dict[str, str]]:
             add("watch", "\U0001f4b0", "You spent more than your income", f"The difference is {show(n['kept'])}.{usual}")
     out += _gone(page, month, show)
     out += _bills(page, month, past, show)
+    out += _forecast(page, month, show)
     out += _cash(page, month, past, show)
     for d in sorted(n["debts"], key=lambda d: -d.get("limit_used_percent", 0)):
         if d.get("limit_used_percent", 0) >= 30:
@@ -205,6 +210,22 @@ def _bills(page: Page, month: str, past: list[str], show: Any) -> list[dict[str,
         much = f"It takes about {show(bill.usual)} {each}." if bill.steady or bill.new_price else (
             f"It comes {each}, and the amount changes: from {show(min(bill.amounts[-6:]))} to {show(max(bill.amounts[-6:]))} in the last {len(bill.amounts[-6:])} payments.")  # fmt: skip
         out.append({"kind": "info", "icon": "\U0001f501", "title": f"{bill.name} looks like a regular bill", "text": f"{much} It is not in your list of bills. Tell Claude to add it."})
+    return out
+
+
+def _forecast(page: Page, month: str, show: Any) -> list[dict[str, str]]:
+    """Spending that Sidon did not expect, and a bill of a quarter or a year that comes in the next month."""
+    out = []
+    if (done := forecast.grade(page, month)) and done["outside"] > 0:
+        said = forecast.expect(page, month) or {"past": []}
+        steps = {c: v - average([page.flow(m)[1].get(c, 0) for m in said["past"]]) for c, v in page.flow(month)[1].items()}
+        most = max(steps, key=lambda c: steps[c])
+        out.append({"kind": "watch", "icon": "\U0001f52e", "title": f"{name(month)} cost {show(done['outside'])} more than the forecast allows",
+                    "text": f"The forecast was {forecast.about(done['low'], page.currency)} to {forecast.about(done['high'], page.currency)}. {most} went up most: {show(steps[most])}."})  # fmt: skip
+    if (coming := shift(month, 1)) >= page.now:
+        for b in forecast.seldom(page, coming)[:2]:
+            out.append({"kind": "info", "icon": "\U0001f5d3\ufe0f", "title": f"{b['name']} comes in {name(coming)}",
+                        "text": f"The last payment was {show(b['amount'])} on {day_name(b['last'])}. It comes each {b['every']}."})  # fmt: skip
     return out
 
 
