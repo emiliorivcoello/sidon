@@ -252,8 +252,10 @@ def settle(entries: list[Entry], accounts: dict[str, chart.Real], first_ideas: d
 def revalue(real: chart.Real, posted: list[Entry], typed: list[dict[str, Any]],
             statements: list[dict[str, Any]]) -> list[Entry]:  # fmt: skip
     """The value of an investment or a house moves without a line. Post the difference as a
-    change in value. A bank account, a card or a loan never gets this: its lines must explain it."""
-    targets = {b["date"]: b["amount"] for b in typed}
+    change in value. A bank account, a card or a loan never gets this: its lines must explain it.
+    A typed value stands only for days before the first statement or after the last one."""
+    printed = sorted(d for s in statements if s["closing"] is not None for d in (s["start"], s["end"]))
+    targets = {b["date"]: b["amount"] for b in typed if not printed or not printed[0] <= b["date"] <= printed[-1]}
     if real.market:
         for s in sorted(statements, key=lambda s: (s["end"], s["start"])):
             if s["closing"] is not None:
