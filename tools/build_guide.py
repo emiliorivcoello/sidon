@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from PIL import Image, ImageDraw  # noqa: E402
+from PIL import Image  # noqa: E402
 
 from sidon import demo, publish, runs  # noqa: E402
 from sidon.home import Home, read_json, write_json  # noqa: E402
@@ -31,6 +31,7 @@ ASSETS = ROOT / "src" / "sidon" / "assets"
 PASSCODE, CODE = "2718281830", "fake" * 6
 PHONE = (390, 760)  # The size of the pictures of a phone. render.js uses it too.
 SIZES = {"icon": (180, 180), "desk-lock": (1000, 660)}
+DESIGNS = {"dark": "", "light": "-light"}  # The device of the reader chooses. Dark is first: a PDF cannot choose, so it shows the dark one.
 PAGES = {"setup-guide": "Set up Sidon: step by step", "how-sidon-works": "How Sidon works"}
 SEALED = re.compile(r'data-salt="[^"]+"|(?<=">)[A-Za-z0-9+/=]{1000,}(?=</script>)')
 
@@ -74,32 +75,22 @@ def make_demo() -> dict[str, str]:
     return said
 
 
-def both(folder: Path) -> None:
-    """1 picture for the 2 designs: the light one on the left, the dark one on the right. Both have everything in the same place."""
-    for path in sorted((folder / "light").glob("*.png")):
-        with Image.open(path) as light, Image.open(folder / "dark" / path.name) as dark:
-            wide, high = light.size
-            cut = Image.new("L", (wide * 2, high * 2))  # Two times as large, so that the line between them is smooth.
-            ImageDraw.Draw(cut).polygon([(wide * 1.16, 0), (wide * 2, 0), (wide * 2, high * 2), (wide * 0.84, high * 2)], fill=255)
-            Image.composite(dark.convert("RGB"), light.convert("RGB"), cut.resize((wide, high), Image.Resampling.BOX)).save(folder / path.name)
-
-
 def few(found: Image.Image, count: int) -> Image.Image:
     """A list of `count` colors for this picture. The green, red and orange of the numbers are rare, and this way keeps them."""
     return found.convert("RGB").quantize(count, method=Image.Quantize.MAXCOVERAGE, kmeans=4, dither=Image.Dither.NONE)
 
 
-def small(folder: Path) -> None:
+def small(folder: Path, end: str) -> None:
     """Fewer colors make a small file. The pictures have flat colors, so nobody sees the difference."""
     for path in sorted(folder.glob("*.png")):
         if path.stem == "phone-worth" or path.stem.startswith("film-"):  # Only the moving picture shows it.
             continue
         with Image.open(path) as picture:
             less = picture.convert("RGB").quantize(palette=few(picture, 256), dither=Image.Dither.FLOYDSTEINBERG)
-        less.save(GUIDE / "images" / path.name, optimize=True)
+        less.save(GUIDE / "images" / f"{path.stem}{end}.png", optimize=True)
 
 
-def tour(folder: Path) -> None:
+def tour(folder: Path, end: str) -> None:
     """A short moving picture for the README: the opening, and then each part of the page."""
     film = sorted(folder.glob("film-*.png"))
     parts = [(path, 50) for path in film[:-1]] + [(film[-1], 1800)]
@@ -117,23 +108,24 @@ def tour(folder: Path) -> None:
         with Image.open(path) as found:
             whole = found.convert("RGB").resize(PHONE, Image.Resampling.LANCZOS)
         frames.append(whole.quantize(palette=shared_colors, dither=Image.Dither.NONE) if path in film else few(whole, 128))
-    frames[0].save(GUIDE / "images" / "tour.gif", save_all=True, append_images=frames[1:], duration=[time for _, time in parts], loop=0, optimize=True)
+    frames[0].save(GUIDE / "images" / f"tour{end}.gif", save_all=True, append_images=frames[1:], duration=[time for _, time in parts], loop=0, optimize=True)
 
 
 def picture(name: str, text: str) -> str:
     path = GUIDE / "images" / f"{name}.png"
     with Image.open(path) as found:
         wide, high = found.size
-    data = base64.b64encode(path.read_bytes()).decode()
-    return f'<img src="data:image/png;base64,{data}" width="{wide}" height="{high}" alt="{html.escape(text)}">'
+    dark, light = (base64.b64encode((GUIDE / "images" / f"{name}{end}.png").read_bytes()).decode() for end in DESIGNS.values())
+    return (f'<picture><source media="screen and (prefers-color-scheme:light)" srcset="data:image/png;base64,{light}">'
+            f'<img src="data:image/png;base64,{dark}" width="{wide}" height="{high}" alt="{html.escape(text)}"></picture>')
 
 
 def shared(names: list[str]) -> str:
     """The pictures that a page shows more than 1 time. The page holds each one only once."""
     out = []
-    for name in sorted(set(names)):
+    for name in sorted({n + end for n in names for end in (DESIGNS.values() if n != "icon" else [""])}):
         path = ASSETS / "icon-180.png" if name == "icon" else GUIDE / "images" / f"{name}.png"
-        wide, high = SIZES.get(name, PHONE)
+        wide, high = SIZES.get(name.removesuffix(DESIGNS["light"]), PHONE)
         out.append(f'<image id="pic-{name}" width="{wide}" height="{high}" href="data:image/png;base64,{base64.b64encode(path.read_bytes()).decode()}"/>')
     return "\n".join(out)
 
@@ -142,7 +134,7 @@ def screen(name: str, label: str = "") -> str:
     """A real picture of the page. Without a label, it is a part of a drawing that has its own label."""
     role = f'role="img" aria-label="{html.escape(label)}"' if label else 'aria-hidden="true"'
     wide, high = SIZES.get(name, PHONE)
-    return f'<svg class="shot" viewBox="0 0 {wide} {high}" {role}><use href="#pic-{name}"/></svg>'
+    return f'<svg class="shot" viewBox="0 0 {wide} {high}" {role}><use class="by-night" href="#pic-{name}"/><use class="by-day" href="#pic-{name}{DESIGNS["light"]}"/></svg>'
 
 
 def page(name: str, said: dict[str, str]) -> str:
@@ -166,13 +158,13 @@ def main() -> None:
     (GUIDE / "images").mkdir(parents=True, exist_ok=True)
     said = make_demo()
     with tempfile.TemporaryDirectory() as temp:
-        for design in ("light", "dark"):
+        for design in DESIGNS:
             (Path(temp) / design).mkdir()
         render(pictures=temp, dashboard=DEMO / "dashboard.html", locked=DEMO / "locked.html", passcode=PASSCODE, code=CODE, phone=PHONE)
-        both(Path(temp))
         render(poster=temp)
-        small(Path(temp))
-        tour(Path(temp))
+        for design, end in DESIGNS.items():
+            small(Path(temp) / design, end)
+            tour(Path(temp) / design, end)
     for name in PAGES:
         (GUIDE / f"{name}.html").write_text(page(name, said), encoding="utf-8")
     render(papers=[{"html": GUIDE / f"{n}.html", "pdf": GUIDE / f"{n}.pdf", "title": t} for n, t in PAGES.items()])

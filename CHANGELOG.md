@@ -2,6 +2,13 @@
 
 The newest version is first. Each version says if Sidon calculates any number in a new way.
 
+## Next
+
+- The pictures on the front page and in the guide show the dark or the light design. Your device chooses, as in Sidon itself.
+  A PDF cannot choose, so it shows the dark design.
+
+**Numbers:** No number changed.
+
 ## 0.1.0
 
 This is the first version.

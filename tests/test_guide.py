@@ -77,6 +77,8 @@ def test_the_pdf_has_the_text_and_working_links(name):
     assert f"Page 1 of {len(pdf.pages)}" in text
     links = [a.get_object().get("/A", {}).get("/URI", "") for p in pdf.pages for a in p.get("/Annots") or []]
     assert any(links) and not [k for k in links if k and not k.startswith("https://")], "a link in the PDF leads to a file of this computer"
+    shots = [i.image.convert("L") for p in pdf.pages for i in p.images if i.image and min(i.image.size) > 600]
+    assert shots and all(s.getpixel((s.width - 4, s.height // 2)) < 60 for s in shots), "the PDF shows a light picture"
 
 
 def test_the_pages_are_not_older_than_their_source(monkeypatch):
@@ -89,10 +91,10 @@ def test_the_pages_are_not_older_than_their_source(monkeypatch):
 def test_the_pictures_are_small():
     pictures = list((GUIDE / "images").glob("*.png"))
     assert len(pictures) >= 7
-    assert not [p.name for p in pictures if p.stat().st_size > (400_000 if p.name == "poster.png" else 300_000)]
-    assert (GUIDE / "images" / "tour.gif").stat().st_size < 1_200_000
+    assert not [p.name for p in pictures if p.stat().st_size > (400_000 if p.stem.startswith("poster") else 300_000)]
+    assert all(p.stat().st_size < 1_200_000 for p in (GUIDE / "images").glob("*.gif"))
     shown = "".join(read(p) for p in [ROOT / "README.md", DEMO / "README.md", *(ROOT / "tools" / "guide").glob("*.html")])
-    assert not [p.name for p in (GUIDE / "images").iterdir() if p.stem not in shown], "a picture that no page shows"
+    assert not [p.name for p in (GUIDE / "images").iterdir() if p.stem.removesuffix("-light") not in shown], "a picture that no page shows"
 
 
 def test_no_long_dash():
@@ -155,13 +157,26 @@ def test_the_worked_example_is_correct(two):
         assert f"${units / 100:,.2f}" in text, units
 
 
-@pytest.mark.parametrize("path", sorted(p for p in (GUIDE / "images").iterdir() if p.name != "poster.png"), ids=lambda p: p.stem)
-def test_each_picture_shows_the_light_and_the_dark_design(path):
+PICTURES = sorted(p for p in (GUIDE / "images").iterdir() if not p.stem.endswith("-light"))
+
+
+@pytest.mark.parametrize("path", PICTURES, ids=lambda p: p.stem)
+def test_each_picture_has_1_dark_and_1_light_version(path):
     image = pytest.importorskip("PIL.Image")
-    with image.open(path) as found:
-        for n in {0, getattr(found, "n_frames", 1) // 2, getattr(found, "n_frames", 1) - 1}:
-            found.seek(n)
-            gray = found.convert("L")
-            wide, high = gray.size
-            left, right = gray.getpixel((3, high // 2)), gray.getpixel((wide - 4, high // 2))
-            assert left > 180 and right < 60, f"picture {n}: {left} and {right}"
+    shine = {}
+    for end in ("", "-light"):
+        with image.open(path.with_stem(path.stem + end)) as found:
+            wide, high = found.size
+            # The poster has a purple background, so the test looks at the window on it.
+            places = [(wide // 5, high // 2), (wide // 2, high - 5)] if path.stem == "poster" else [(3, high // 2), (wide - 4, high // 2)]
+            shine[end] = [found.convert("L").getpixel(place) for place in places]
+    assert max(shine[""]) < 60 and min(shine["-light"]) > 180, shine
+
+
+@pytest.mark.parametrize("name", ["README.md", "demo/README.md"])
+def test_github_chooses_the_picture_for_the_device(name):
+    text = read(ROOT / name)
+    for link in re.findall(r'<img [^>]*src="([^"]+/images/[^"]+)"', text):
+        start, end = link.rsplit(".", 1)
+        assert f'<source media="(prefers-color-scheme: light)" srcset="{start}-light.{end}">' in text, link
+    assert "](guide/images" not in text and "](../guide/images" not in text

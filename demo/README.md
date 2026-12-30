@@ -2,7 +2,10 @@
 
 This demo shows Sidon with an invented person. All names and numbers are fake.
 
-![The demo dashboard](../guide/images/dashboard.png)
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="../guide/images/dashboard-light.png">
+  <img src="../guide/images/dashboard.png" alt="The demo dashboard">
+</picture>
 
 GitHub shows the code of these files, not the page. So download a file first, and then open it on a computer.
 
