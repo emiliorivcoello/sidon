@@ -134,6 +134,7 @@ Do this before the first question, because the values reach only a new session.
 
 1. If `./sidon passcode` prints `ready`, stop here. The passcode exists.
 2. Run `./sidon passcode cloud`. It prints 2 lines with a new setup code. Give the user the 2 lines one time.
+   If this copy has a setup code already, the command does not print it. It says where the user finds it.
 3. Say: "Save the setup code in your password manager. Choose a passcode with 10 digits, without a pattern, and save it there too.
    Do not write the passcode here."
 4. Tell the user where the 2 lines go: "Open the settings of the cloud environment that this session uses. Find the **environment variables**. Paste the 2 lines.

@@ -2,6 +2,17 @@
 
 The newest version is first. Each version says if Sidon calculates any number in a new way.
 
+## Next
+
+### Better
+
+- The locked page runs only the scripts from the files of Sidon.
+- If another version of Sidon made your dashboard, `sidon publish` asks for a refresh first.
+- `sidon passcode cloud` prints a new setup code only. If this copy has a code already, it says where you find it.
+- The scan for personal data checks the complete name of a GitHub address that hides an e-mail.
+
+**Numbers:** No number changes.
+
 ## 0.3.0
 
 You can look at a whole year, and Sidon says what the next month will probably cost. It checks each month if a statement is missing. It works

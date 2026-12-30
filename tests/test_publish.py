@@ -8,7 +8,7 @@ import re
 import pytest
 from conftest import CODE, PASSCODE
 
-from sidon import cli, crypt, dashboard, design, guard, publish
+from sidon import NOTICE, cli, crypt, dashboard, design, guard, publish
 from sidon.home import Home, SidonError
 
 
@@ -57,12 +57,35 @@ def test_the_page_allows_only_its_own_scripts(ready):
     policy = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', page)[1]
     rules = dict(part.split(" ", 1) for part in policy.split(";"))
     assert rules["default-src"] == "'none'" and "unsafe" not in rules["script-src"] and "connect-src" not in rules
-    scripts = re.findall(r"<script>(.*?)</script>", html + page, re.S)
+    scripts = publish._Scripts(html).found + publish._Scripts(page).found
+    assert tuple(scripts[:3]) == dashboard.scripts()
     assert len(scripts) == 5 and len(set(scripts)) == 4 == len(rules["script-src"].split())
     # The policy stops every other kind of script, so the dashboard must not use one.
     assert html.count("<script") == 3 and not re.search(r"<[^>]+ on[a-z]+=", html)
     for script in scripts:
         assert base64.b64encode(hashlib.sha256(script.encode()).digest()).decode() in rules["script-src"]
+
+
+@pytest.mark.parametrize("form", ["<script>%s</script>", "<SCRIPT>%s</SCRIPT>", "<script >%s</script >", '<script type="module">%s</script>'])
+def test_the_page_trusts_no_other_script(ready, form):
+    html = ready[0].dashboard.read_text(encoding="utf-8")
+    foreign = "window.foreign = 1"
+    page = publish.lock(html.replace("</main>", form % foreign + "</main>"), PASSCODE, CODE)
+    policy = re.search(r"script-src ([^;]+);", page)[1]
+    assert base64.b64encode(hashlib.sha256(foreign.encode()).digest()).decode() not in policy
+    assert policy == re.search(r"script-src ([^;]+);", publish.lock(html, PASSCODE, CODE))[1]
+
+
+def test_a_dashboard_of_another_version_needs_a_refresh(ready):
+    home, root = ready
+    before = home.dashboard.read_text(encoding="utf-8")
+    try:
+        home.dashboard.write_text(before.replace(NOTICE, NOTICE.replace("Sidon ", "Sidon 0.0.1 and not ", 1)), encoding="utf-8")
+        with pytest.raises(SidonError, match="sidon refresh"):
+            publish.publish(home)
+    finally:
+        home.dashboard.write_text(before, encoding="utf-8")
+    assert not (root / "docs").exists()
 
 
 def test_publish_to_another_folder(ready, tmp_path):

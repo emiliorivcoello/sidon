@@ -14,17 +14,18 @@ from pathlib import Path
 
 import pytest
 
-from sidon import dashboard, publish
+from sidon import NOTICE, dashboard, publish
 from sidon.home import Home
 
 ASSETS = Path(publish.__file__).parent / "assets"
 CODE, DIGITS = "fake" * 6, "2718281830"
 OTHER = "test" * 6
 #: Text that must never be readable outside the open page.
-SECRET_TEXT = "Demo Noodle Bar 41.50"
+DEMO_TEXT = "Demo Noodle Bar 41.50"
 
-# A small dashboard with the real script. The 3 lines at the end stand for a text from a statement that tries to run.
+# A small dashboard with the real script. The 4 lines at the end stand for a text from a statement that tries to run.
 PAGE = """<!DOCTYPE html>
+<!-- %s -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -38,6 +39,7 @@ PAGE = """<!DOCTYPE html>
 <nav><div><button data-pick-tab="overview">Overview</button><button data-pick-tab="check">Check</button></div></nav></main>
 <script>%s</script>
 <script >window.hacked = 1</script>
+<script>window.hacked = 3</script>
 <img src="data:," onerror="window.hacked = 2">
 <img src="%s">
 </body>
@@ -192,7 +194,7 @@ def seen(tmp_path_factory: pytest.TempPathFactory) -> dict:
     home.path.mkdir()
     (folder / "outside").mkdir()
     outside, outside_url = _serve(folder / "outside")
-    html = PAGE % (dashboard.PLAIN_MARK, SECRET_TEXT, (ASSETS / "dashboard.js").read_text(encoding="utf-8"), outside_url)
+    html = PAGE % (NOTICE, dashboard.PLAIN_MARK, DEMO_TEXT, (ASSETS / "dashboard.js").read_text(encoding="utf-8"), outside_url)
     home.dashboard.write_text(html, encoding="utf-8")
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("SIDON_PASSCODE", DIGITS)
@@ -202,7 +204,7 @@ def seen(tmp_path_factory: pytest.TempPathFactory) -> dict:
     script, shots = folder / "check.js", folder / "shots"
     script.write_text(SCRIPT)
     shots.mkdir()
-    done = subprocess.run(["node", str(script), base, CODE, OTHER, DIGITS, str(shots), SECRET_TEXT], capture_output=True, text=True, timeout=180)
+    done = subprocess.run(["node", str(script), base, CODE, OTHER, DIGITS, str(shots), DEMO_TEXT], capture_output=True, text=True, timeout=180)
     server.shutdown()
     outside.shutdown()
     assert done.returncode == 0, done.stderr
@@ -219,9 +221,9 @@ def test_keypad(seen):
     assert not seen["empty_delete"]
     assert (seen["dots"], seen["dots_after_delete"]) == (3, 2)
     assert seen["after_wrong"] == [0, False]
-    assert seen["after_right"] == SECRET_TEXT
+    assert seen["after_right"] == DEMO_TEXT
     # Control+5 and the letter do nothing, and Backspace takes the last digit away.
-    assert seen["keyboard_dots"] == 1 and seen["keyboard"] == SECRET_TEXT
+    assert seen["keyboard_dots"] == 1 and seen["keyboard"] == DEMO_TEXT
 
 
 def test_open_page_works_and_runs_only_its_own_script(seen):
@@ -242,7 +244,7 @@ def test_no_readable_copy_stays_in_the_browser(seen):
 
 
 def test_offline_after_the_first_visit(seen):
-    assert seen["offline"] == SECRET_TEXT
+    assert seen["offline"] == DEMO_TEXT
 
 
 def test_private_link(seen):
