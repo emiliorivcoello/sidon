@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 the owner of https://github.com/emiliorivcoello/sidon and the contributors
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The instructions for Claude must be true: every command, option, path and example in them must work."""
+"""The instructions for the AI assistant must be true: every command, option, path and example in them must work."""
 
 from __future__ import annotations
 
@@ -16,9 +16,9 @@ from sidon import cli, demo, intake, setup_flow
 from sidon.home import Home, write_text
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILLS = ROOT / ".claude" / "skills"
+SKILLS = ROOT / ".agents" / "skills"
 NAMES = ["monthly-update", "propose-improvement", "publish", "reconcile", "review-proposal", "setup", "statement-reader", "update-sidon"]
-TEXTS = [ROOT / "CLAUDE.md", ROOT / "AGENTS.md", *(SKILLS / n / "SKILL.md" for n in NAMES),
+TEXTS = [ROOT / "AGENTS.md", *(SKILLS / n / "SKILL.md" for n in NAMES),
          *(p for p in [ROOT / "README.md"] if p.exists())]  # fmt: skip
 #: Folders of the user, or folders that Sidon makes. They are not in a fresh copy.
 MADE = ("my", "vault", "docs", ".venv")
@@ -69,7 +69,7 @@ def test_front_matter(name: str) -> None:
 
 def test_no_skill_is_forgotten() -> None:
     assert sorted(p.name for p in SKILLS.iterdir()) == NAMES
-    text = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+    text = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     assert [n for n in NAMES if f"| `{n}` |" not in text] == []
     assert len(text.splitlines()) < 120
 
@@ -92,13 +92,13 @@ def test_the_check_of_the_commands_works() -> None:
 
 @pytest.mark.parametrize("path", TEXTS, ids=label)
 def test_paths_exist(path: Path) -> None:
-    here = {p.name for p in ROOT.iterdir()} | {"src", ".claude", ".github", "core-files.json", "CHANGELOG.md"}
+    here = {p.name for p in ROOT.iterdir()} | {"src", ".agents", ".github", "core-files.json", "CHANGELOG.md"}
     text = path.read_text(encoding="utf-8")
     links = re.findall(r"\]\(([^)\s]+)\)", text) + re.findall(r'(?:src|srcset|href)="([^"\s]+)"', text)
     links = [w.split("#")[0] for w in links if "://" not in w]
     words = [w for c in code(text) for w in re.split(r"[\s'\"=:]+", c)] + links
     names = {w.removeprefix("./").rstrip("/.,") for w in words}
-    named = {n for n in names if n.split("/")[0] in here and n.split("/")[0] not in MADE and ("/" in n or "." in n)}
+    named = {n for n in names if n.split("/")[0] in here and n.split("/")[0] not in MADE and ("/" in n or "." in n) and "NAME" not in n}
     assert [n for n in sorted(named) if not (ROOT / n).exists()] == []
 
 

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 the owner of https://github.com/emiliorivcoello/sidon and the contributors
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The commands. Claude runs them for the user."""
+"""The commands. The AI assistant runs them for the user."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ from . import (
     workbook,
     year,
 )
-from .home import BLANK, Home, SidonError, read_json, repo_root, write_json
+from .home import BLANK, Home, SidonError, in_cloud, read_json, repo_root, write_json
 from .months import check as month_check
 from .months import name as month_name
 from .months import shift
@@ -314,7 +314,7 @@ def cmd_category(home: Home, args: argparse.Namespace) -> None:
 
 
 def cmd_analysis(home: Home, args: argparse.Namespace) -> None:
-    """The numbers of a month as text. Claude writes the notes from them."""
+    """The numbers of a month as text. The assistant writes the notes from them."""
     need_home(home)
     page = dashboard.Page(home)
     over = [m for m in page.months if m < page.now]
@@ -369,8 +369,8 @@ def cmd_passcode(home: Home, args: argparse.Namespace) -> None:
         code = "" if args.new_code else passcode.known_code(home)
         if saved and not passcode.known_code(home):
             raise SidonError(f"This copy has saved data. Put the passcode and the setup code that you have in {passcode.ENV_PASSCODE} and "
-                             f"{passcode.ENV_CODE}, in the environment variables of the Claude cloud environment. Then start a new session.")  # fmt: skip
-        out("Add these 2 lines to the environment variables of the Claude cloud environment. Replace the word with your "
+                             f"{passcode.ENV_CODE}, in the environment variables of the cloud environment of your assistant. Then start a new session.")  # fmt: skip
+        out("Add these 2 lines to the environment variables of the cloud environment of your assistant. Replace the word with your "
             f"{passcode.DIGITS} digits. Then start a new session.\n\n{passcode.ENV_PASSCODE}=your-10-digits\n{passcode.ENV_CODE}={code or passcode.new_code()}\n\n"
             "Keep both in a password manager. Nobody can bring them back.")  # fmt: skip
     elif args.action in ("window", "set"):
@@ -458,7 +458,7 @@ def cmd_publish(home: Home, args: argparse.Namespace) -> None:
 
 def where() -> tuple[dict[str, str], list[str]]:
     """The place of this copy: a cloud session or a computer, and the repository that it belongs to."""
-    root, out = repo_root(), {"place": "cloud" if os.environ.get("CLAUDE_CODE_REMOTE") == "true" else "computer"}
+    root, out = repo_root(), {"place": "cloud" if in_cloud() else "computer"}
     try:
         done = subprocess.run(["git", "remote", "get-url", "origin"], cwd=root, capture_output=True, text=True)
         address = done.stdout.strip() if done.returncode == 0 and (root / ".git").exists() else ""
@@ -593,7 +593,7 @@ def parser() -> argparse.ArgumentParser:
     q.add_argument("--changed", action="store_true", help="also close again each closed month that changed, after the user said yes")
     q = add("review", cmd_review, "List the texts that are not clear, and the categories that Sidon guessed.")
     q.add_argument("--lines", action="store_true", help="show each line with its id")
-    q = add("analysis", cmd_analysis, "Show the numbers of a month or of a year as text, or save the notes of Claude about it.")
+    q = add("analysis", cmd_analysis, "Show the numbers of a month or of a year as text, or save the notes of the assistant about it.")
     q.add_argument("month", nargs="?", metavar="YYYY-MM", help="the last month that is over, if you leave it out. A year, such as 2031, shows the whole year")
     q.add_argument("--notes", metavar="JSON", help="a list of notes, each with kind, title and text. [] takes them away")
     q = add("rule", cmd_rule, "Save a rule: every line with this text gets this category. Or many rules at once.")

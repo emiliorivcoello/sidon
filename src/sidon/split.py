@@ -22,7 +22,7 @@ def _lines(home: Home) -> dict[str, dict[str, Any]]:
 
 
 def find(home: Home, text: str) -> list[str]:
-    """The lines with this text, the newest first, so that Claude can see their ids."""
+    """The lines with this text, the newest first, so that the assistant can see their ids."""
     fits = sorted(((x["date"], i, x) for i, x in _lines(home).items() if text.casefold() in x["text"].casefold()), reverse=True)
     return [f"{i} {day} {money.show(x['flow'], home.currency)} {x['text']} ({x['category']})" for day, i, x in fits]
 

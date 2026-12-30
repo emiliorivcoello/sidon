@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<h3 align="center">All your money on 1 private page. Claude sets it up with you.</h3>
+<h3 align="center">All your money on 1 private page. Your AI assistant sets it up with you.</h3>
 
 <p align="center">
   <b>Step-by-step guide:</b> <a href="guide/setup-guide.pdf">PDF</a> | <a href="guide/setup-guide.html">web page</a>
@@ -21,9 +21,12 @@
 You drop your bank statements in 1 place. Sidon finds out which account each one belongs to, reads it, and checks it to the last cent. Then you see what
 came in, what went out, what you own and what you owe. You write no code, and Sidon never connects to your bank.
 
+**Use the AI assistant that you like.** Sidon needs an assistant that can open a folder on your computer and run commands in it, for example Antigravity,
+ChatGPT with Codex, or Claude. The instructions are in 1 open file, [AGENTS.md](AGENTS.md), and in plain folders. They name no company and no model.
+
 ## Start in 3 steps
 
-**1. Open Claude Code on your computer.** Use the [Claude desktop app](https://claude.ai/download): press **Code**, then **Local**, then choose any folder.
+**1. Open your AI assistant on your computer.** Open any folder in it. [The guide](guide/setup-guide.pdf) shows where to press.
 
 **2. Paste this sentence:**
 
@@ -31,12 +34,12 @@ came in, what went out, what you own and what you owe. You write no code, and Si
 Install Sidon from https://github.com/emiliorivcoello/sidon and start the guided setup.
 ```
 
-**3. Answer the questions.** Claude makes your own private copy, asks what you own and what you owe, and builds your page from your statements.
+**3. Answer the questions.** The assistant makes your own private copy, asks what you own and what you owe, and builds your page from your statements.
 
 > [!TIP]
-> Do not press **Fork** on this page. A fork is always public. Claude makes a **private** copy for you and checks that it is private.
+> Do not press **Fork** on this page. A fork is always public. Your assistant makes a **private** copy for you and checks that it is private.
 
-Claude: read [INSTALL.md](INSTALL.md) and follow it.
+AI assistant: read [INSTALL.md](INSTALL.md) and follow it.
 
 <details>
 <summary><b>No computer? Use the browser or the phone</b></summary>
@@ -45,7 +48,7 @@ Claude: read [INSTALL.md](INSTALL.md) and follow it.
 <a href="https://github.com/new?template_owner=emiliorivcoello&template_name=sidon&owner=@me&name=my-sidon&visibility=private"><kbd> <br> <b>Make my private copy</b> <br> </kbd></a>
 
 1. Press the button above. You need a free GitHub account. **Private** must be on. Press **Create repository**.
-2. Open [claude.ai/code](https://claude.ai/code) and choose your copy. Claude asks for access to it.
+2. Open an assistant that works in the browser with a GitHub repository. Give it access to your copy, and choose the copy.
 3. Say: **Start the Sidon setup.**
 
 </details>
@@ -67,7 +70,7 @@ Claude: read [INSTALL.md](INSTALL.md) and follow it.
 
 **Portfolio.** What you put in, and what your investments really earned. New money never counts as growth.
 
-**Analysis.** What Sidon finds in your month, and short notes from Claude with 1 clear next step.
+**Analysis.** What Sidon finds in your month, and short notes from your assistant with 1 clear next step.
 
 **Private in public.** Face ID or a passcode opens the page. The eye hides every amount.
 
@@ -105,13 +108,13 @@ flowchart LR
 |---|---|---|
 | **The folder `Sidon` on your computer** | Everything: your statements, your answers, the page and the spreadsheet, in the folder `my` | Each person who can use your computer account |
 | **Your private copy on GitHub** (if you want one) | A sealed copy of `my`, and the locked page if you publish it | No. It opens only with your passcode and your setup code |
-| **Claude** | Claude reads your statements and your answers in the chat. The chat goes to Anthropic, the company that makes Claude | The [privacy settings](https://claude.ai/settings/data-privacy-controls) of your Claude account apply |
+| **Your AI assistant** | It reads your statements and your answers in the chat. The chat goes to the company that runs the assistant | The privacy settings of your account there apply. Look at them first |
 | **The Sidon project** | Nothing | Nobody |
 
 - 1 file is outside the folder: your passcode and your setup code are in `~/.config/sidon`, so that they never get into the copy on GitHub.
-  If your computer has no new Python, Claude also installs the free program uv in your home folder.
+  If your computer has no new Python, the assistant also installs the free program uv in your home folder.
 - Sidon uses the internet only to install its parts, to get a new version, and to save to your private copy. It never connects to your bank.
-- Without a computer, Claude works in a temporary place. It holds your readable files only for that time. What stays is the sealed copy.
+- Without a computer, the assistant works in a temporary place. It holds your readable files only for that time. What stays is the sealed copy.
 - A check stops readable statements, pictures and passcodes before they can go to GitHub.
 - Keep your passcode and your setup code in a password manager. Nobody can bring them back.
 
@@ -122,11 +125,11 @@ flowchart LR
 | What | Price | Do you need it? |
 |---|---|---|
 | Sidon | $0 | Yes |
-| A paid Claude plan | Claude Pro: $20 for each month, or $200 for each year | Yes |
+| An AI assistant | The price of the company. Many people need a paid plan, often about $20 for each month | Yes |
 | A GitHub account | $0 | Recommended. It keeps the sealed copy, and you need it for your phone |
 | GitHub Pro | $4 for each month | No. Only for option 2 below |
 
-We checked these prices in December 2026: [claude.com/pricing](https://claude.com/pricing), [github.com/pricing](https://github.com/pricing),
+We checked the prices of GitHub in December 2026: [github.com/pricing](https://github.com/pricing),
 [GitHub Pro](https://docs.github.com/en/get-started/learning-about-github/faq-about-changes-to-githubs-plans).
 
 **To see the page on your phone and other computers, choose 1 of 3 options:**
@@ -141,12 +144,12 @@ With option 2 or 3, everybody with the address can load the lock screen. Nobody 
 
 ## Each month
 
-Download your new statements, open the folder `Sidon` in Claude, and say: **Run the monthly update.** Do you want the newest version of Sidon? Say:
-**Update Sidon.** An update never changes your data.
+Download your new statements, open the folder `Sidon` in your assistant, and say: **Run the monthly update.** Do you want the newest version of Sidon? Say:
+**Update Sidon.** An update never changes your data. If the assistant does not know what to do, say: **Read AGENTS.md first.**
 
 ## Make Sidon better
 
-Say to your Claude: **I want to improve Sidon**, and then your idea. Claude builds and tests the change in a clean copy of this project, without your data. It shows you
+Say to your assistant: **I want to improve Sidon**, and then your idea. It builds and tests the change in a clean copy of this project, without your data. It shows you
 what becomes public and sends the proposal only after your yes. Then the maintainer reads it and decides.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) has the rules. Use only invented names and numbers. **Never post a real statement**, not even a part of it.
@@ -176,4 +179,4 @@ on the internet, you must give them your complete code under the same license. F
 
 The name Sidon and the logo are not part of this license. Give your own product another name and another logo. [NOTICE.md](NOTICE.md) explains both rules in plain words.
 
-What changed in each version is in [CHANGELOG.md](CHANGELOG.md). GitHub and Claude belong to their owners, who did not make Sidon.
+What changed in each version is in [CHANGELOG.md](CHANGELOG.md). GitHub and the assistants belong to their owners, who did not make Sidon.

@@ -3,7 +3,7 @@
 """Build a reader without a person: try the usual layouts, and keep one only if it proves itself.
 
 A guess counts only when opening balance + all lines = closing balance, no row was left out, and no
-other guess gives another result. In every other case the answer is None, and Claude builds the reader
+other guess gives another result. In every other case the answer is None, and the assistant builds the reader
 from the file, with the skill `statement-reader`."""
 
 from __future__ import annotations

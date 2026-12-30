@@ -11,7 +11,7 @@ import pytest
 
 from sidon import compare, demo, intake, passcode, setup_flow
 from sidon.books import journal
-from sidon.home import Home, write_json
+from sidon.home import CLOUD_MARKS, Home, write_json
 from sidon.readers.base import Line, Statement, to_json
 from sidon.tracker import engine
 
@@ -26,7 +26,7 @@ def safe(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("SIDON_HOME", str(tmp_path / "my"))
     monkeypatch.setenv("SIDON_CONFIG", str(tmp_path / "config"))
     monkeypatch.setenv("SIDON_TODAY", TODAY)
-    for name in ("SIDON_PASSCODE", "SIDON_SETUP_CODE", "SIDON_OLD_PASSCODE", "SIDON_OLD_SETUP_CODE", "SIDON_DEVELOP", "CLAUDE_CODE_REMOTE"):
+    for name in ("SIDON_PASSCODE", "SIDON_SETUP_CODE", "SIDON_OLD_PASSCODE", "SIDON_OLD_SETUP_CODE", "SIDON_DEVELOP", "SIDON_PLACE", *CLOUD_MARKS):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(passcode, "reveal", lambda title, secret: False)  # No test opens a window.
 

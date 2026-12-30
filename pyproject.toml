@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "sidon"
 dynamic = ["version"]
-description = "A private personal finance tracker that Claude sets up with you."
+description = "A private personal finance tracker that your AI assistant sets up with you."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "AGPL-3.0-only"

@@ -2,13 +2,13 @@
 
 Everybody can report a problem or propose a change. Only the maintainer approves and merges changes.
 
-## The easy way: ask Claude
+## The easy way: ask your AI assistant
 
-You do not need to write code. Open your own Sidon in Claude and say:
+You do not need to write code. Open your own Sidon in your AI assistant and say:
 
 > I want to improve Sidon.
 
-Claude asks what you want. Then it makes the change in a separate, fresh copy of the public project, so your data stays out of it. It tests the change,
+The assistant asks what you want. Then it makes the change in a separate, fresh copy of the public project, so your data stays out of it. It tests the change,
 looks for private data, shows you what becomes public, and asks for your yes. Then it sends the proposal.
 
 This is what happens after that:

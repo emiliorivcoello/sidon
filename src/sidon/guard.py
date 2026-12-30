@@ -194,7 +194,7 @@ def main(args: list[str]) -> int:
         return 0
     print("Sidon stopped this because these files can hold private data:", file=sys.stderr)
     print("\n".join(f"  - {f}" for f in found), file=sys.stderr)
-    print("Nothing was saved to git. Ask Claude to take these files out of the commit.", file=sys.stderr)
+    print("Nothing was saved to git. Ask your assistant to take these files out of the commit.", file=sys.stderr)
     return 1
 
 

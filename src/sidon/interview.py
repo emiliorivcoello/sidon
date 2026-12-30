@@ -277,7 +277,7 @@ def facts(home: Home, account: dict[str, Any], owed: int | None = None) -> list[
 
 
 def table(home: Home) -> list[dict[str, Any]]:
-    """Each account with its details, for the spreadsheet and for Claude."""
+    """Each account with its details, for the spreadsheet and for the assistant."""
     out, read = [], {r["account"] for r in read_json(home.data / "statements.json", {}).values()}
     for a in home.load("accounts"):
         row = {"id": a["id"], "name": a["name"], "kind": a["kind"], "side": "owe" if is_liability(a) else "own", "source": a["source"]}

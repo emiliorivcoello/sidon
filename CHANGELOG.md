@@ -11,9 +11,9 @@ The newest version is first. Each version says if Sidon calculates any number in
 - Many statements print a summary: the total of the payments, the purchases, the fees and the interest. Sidon compares it with the lines. So it finds a
   purchase and its refund that are both missing. Before, the balances agreed and nobody saw it.
 - When you type a balance, Sidon compares it with the last one. If it has an extra digit or a wrong minus sign, or if it belongs to another account,
-  Claude asks you first and saves nothing.
+  Your assistant asks you first and saves nothing.
 - You can divide 1 line into parts, such as 60.00 for food and the rest for a gift. Each part has its own category, and both systems count each part.
-  Say to Claude: "Divide the 100.00 of Example Foods on 5 June".
+  Say to your assistant: "Divide the 100.00 of Example Foods on 5 June".
 - The dashboard shows 1 name for each shop, without the number of the store, the town or the code of a payment service. The purchases in the same shop are
   together, with their sum. Open the shop to see each line as the bank prints it. You can choose another name. The workbook has the names too.
 - Sidon finds the bills that you did not name, also if the amount changes each month, as for electricity. It looks at the days between 2 payments. So a
@@ -23,11 +23,15 @@ The newest version is first. Each version says if Sidon calculates any number in
 - You can look at a whole year. Income, spending and what you kept are added up from the first month, as sums and as lines that go from month to month. The
   same is true for your regular bills, and for each debt: what you paid, how much of it was interest, escrow and fees, and how much the debt went down.
   There is also an average month, each category with its shops, the largest purchases, and why your net worth changed. Sidon compares the year with the
-  same months of the year before, if it has them. The workbook has a new tab, Years. Claude can read a year too.
+  same months of the year before, if it has them. The workbook has a new tab, Years. Your assistant can read a year too.
 - In the workbook, a payment for a loan without its own statement now shows the loan as the other account.
 - Sidon says what the next month will probably cost: your regular bills, and the average of everything else. The range shows how wrong this can be. Sidon
   measures it on your own months: it does the same calculation for each month that is over, only with what it knew before. A bill that comes 1 time
   a year is in the right month. When you close a month, Sidon saves the forecast for the next one, and later the dashboard says if it was right.
+- Sidon works with every AI assistant that can open a folder and run commands. No text, screen or instruction prefers 1 company. The instructions are in the
+  open form that many assistants read: `AGENTS.md` and the folder `.agents/skills`. They replace the files that only 1 assistant could read. The guide has a
+  list of assistants with the places to press. Does your assistant not know Sidon after the update? Say: "Read AGENTS.md first".
+- For a session on a temporary computer, `SIDON_PLACE=cloud` tells Sidon the place, in every service.
 
 **Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one.
 
@@ -52,7 +56,7 @@ The newest version is first. Each version says if Sidon calculates any number in
   a date, a reward on each row, a loan without transactions, and a card that prints only the last day. A file still counts only if it is right to the cent.
 - Sidon splits a loan payment. The part that lowers the debt is a transfer, and the interest, the escrow and the fees are spending. This works when
   the statement of the loan shows only the principal, and when you type the balance of the loan.
-- You can tell Claude where money went when only 1 account shows it, for example to a fund whose value you type. Then this money is new money in the
+- You can tell your assistant where money went when only 1 account shows it, for example to a fund whose value you type. Then this money is new money in the
   fund and not growth. If the text of the transfer has the name of the fund, Sidon sees it without a question.
 - The setup asks fewer questions. A PDF statement often prints the credit limit, the interest rate, the payment, the payment day, the end of a loan and the
   last digits of the number. Sidon takes them from the newest statement, shows them to you, and asks only for the rest. What you type counts more.
@@ -76,7 +80,7 @@ before changes. The parts of the change in net worth are new numbers.
 
 This is the first version.
 
-- Claude guides you through the setup, one question at a time.
+- Your AI assistant guides you through the setup, one question at a time.
 - Sidon reads statements in PDF and CSV. It accepts a file only if the lines explain the closing balance.
 - 2 independent systems calculate your numbers. Sidon compares them and explains each difference.
 - You get a dashboard and a workbook. A demo with fake data shows both.

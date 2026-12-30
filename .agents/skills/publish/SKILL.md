@@ -38,7 +38,7 @@ you pay." Never type or ask for payment data. Give these steps one by one:
 Then:
 1. `./sidon refresh`, then `./sidon publish`. It writes the folder `docs/`.
 2. `git add docs`. Then run the guard: `python3 src/sidon/guard.py --staged`. It must print nothing.
-3. `git commit -m "Save data"`, and push. The page must be on the main branch (see "End of every work step" in `CLAUDE.md`).
+3. `git commit -m "Save data"`, and push. The page must be on the main branch (see "End of every work step" in `AGENTS.md`).
 4. The user opens the repository on GitHub: **Settings**, then **Pages**. Under **Branch**, choose `main` and the folder `/docs`. Press **Save**.
    If GitHub asks for an upgrade, the plan is not a paid one. Use option 3.
 5. After some minutes, the same page shows the address. It looks like `https://ACCOUNT.github.io/REPOSITORY/`.

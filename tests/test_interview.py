@@ -128,7 +128,7 @@ def test_the_typed_balance_and_the_statement_do_not_agree(two):
 
 
 def test_a_cloud_session_asks_for_the_passcode_before_any_data(home, monkeypatch):
-    monkeypatch.setenv("CLAUDE_CODE_REMOTE", "true")
+    monkeypatch.setenv("SIDON_PLACE", "cloud")
     step = setup_flow.question(home)
     assert step["id"] == "passcode" and step["step"] == 1
     monkeypatch.setenv("SIDON_PASSCODE", PASSCODE)

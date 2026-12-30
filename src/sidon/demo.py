@@ -168,7 +168,7 @@ def files(folder: Path) -> None:
 
 
 def readers() -> dict[str, dict[str, Any]]:
-    """What Claude writes during the setup. These are also the worked examples in the reader skill."""
+    """What the assistant writes during the setup. These are also the worked examples in the reader skill."""
     number = r"(?P<amount>-?[\d,]+\.\d\d)"
     day = r"\d\d/\d\d/\d{4}"
     held = {"start": "^Your holdings", "stop": "^Total", "line": r"^(?P<name>.+?) (?P<value>-?[\d,]+\.\d\d)$"}
@@ -225,7 +225,7 @@ ANSWERS: list[Any] = [
 
 
 def notes(page: dashboard.Page, month: str) -> list[dict[str, str]]:
-    """What Claude writes about a month. Here, the sentences take their numbers from the results."""
+    """What the assistant writes about a month. Here, the sentences take their numbers from the results."""
     n = analysis.readable(page, month)
     food = next(c for c in n["categories"] if c["name"] == "Eating out")
     if month != MONTHS[-1]:

@@ -252,7 +252,7 @@ def _warnings(found: list[str], page: Page) -> str:
     changed = [c["text"] for c in page.changed if not c["late"]]
     if changed:
         rest = [f"{len(changed) - 4} more closed months changed too."] if len(changed) > 5 else []
-        out += f'<div class="note warn"><b>{"A closed month" if len(changed) == 1 else f"{len(changed)} closed months"} changed</b>{_list(changed[:4] + rest if rest else changed)}<p>If this is right, say to Claude: "Close it again".</p></div>'
+        out += f'<div class="note warn"><b>{"A closed month" if len(changed) == 1 else f"{len(changed)} closed months"} changed</b>{_list(changed[:4] + rest if rest else changed)}<p>If this is right, say to your assistant: "Close it again".</p></div>'
     missing = [m["text"] for m in page.missing]
     # An account counts from the day on which the user approves its starting balance.
     waiting = {b["account"] for b in page.home.load("balances")} | set(page.reach)
@@ -431,7 +431,7 @@ def _bills(page: Page, month: str) -> str:
         change = "" if bill.steady or bill.new_price else f", from {page.m(min(bill.amounts[-6:]))} to {page.m(max(bill.amounts[-6:]))}"
         rows.append(f'<div class="row"><span>{escape(bill.name)}<small>{each}{change}. {state}</small></span><span>{page.m(sum(last) if last else bill.usual)}</span></div>')
     if rows:
-        out += ('<h4 class="found">Found by Sidon</h4>' if out else "") + _rows(rows) + '<p class="muted">These payments come again and again. You did not name them as bills. Tell Claude if you want them in your list.</p>'
+        out += ('<h4 class="found">Found by Sidon</h4>' if out else "") + _rows(rows) + '<p class="muted">These payments come again and again. You did not name them as bills. Tell your assistant if you want them in your list.</p>'
     return _card("Regular bills", out, "last") if out else ""
 
 
@@ -454,7 +454,7 @@ def _spending(page: Page, month: str) -> str:
     unsure = sorted((x for x in page.lines[month] if x["flags"]), key=lambda x: x["flow"])
     if unsure:
         rows = _rows([f'<div class="row"><span>{escape(x["text"])}<small>{escape(x["category"])}, {escape(", ".join(x["flags"]))}</small></span><span>{page.m(x["flow"], True)}</span></div>' for x in unsure])
-        out += _card("Sidon is not sure about these", rows + '<p class="muted">Tell Claude what they are. Sidon keeps the answer as a rule.</p>', "wide")
+        out += _card("Sidon is not sure about these", rows + '<p class="muted">Tell your assistant what they are. Sidon keeps the answer as a rule.</p>', "wide")
     return f'<div class="grid">{out}</div>'
 
 
@@ -555,7 +555,7 @@ def _portfolio(page: Page, month: str) -> str:
     rows = ""
     for i, v in sorted(row.items(), key=lambda x: -x[1]["value"]):
         share = analysis.percent(v["value"], p["value"])
-        text = "You type this value, so Sidon does not know how much of it is growth. Tell Claude which transfers go there." if v["growth"] is None else (
+        text = "You type this value, so Sidon does not know how much of it is growth. Tell your assistant which transfers go there." if v["growth"] is None else (
             f"Put in {page.m(v['put_in'])}, growth <span class=\"{_tone(v['growth'])}\">{page.m(v['growth'], True)}</span>")  # fmt: skip
         rows += (f'<div class="row bar" style="--share:{min(max(share, 0), 100)}%"><span>{escape(page.accounts[i]["name"])}<small>{text}</small></span><span>{page.m(v["value"])}<small>{share}%</small></span></div>')
     out += _card("By account", f'<div class="rows">{rows}</div>', "wide")
@@ -566,7 +566,7 @@ def _portfolio(page: Page, month: str) -> str:
         inside = f'<div class="split pie">{_donut([v for _, v in items if v > 0], money.show(whole, page.currency), "The parts of the portfolio")}<div class="rows">{rows}</div></div>'
         out += _card("What you hold", inside + '<p class="muted">From the last statement of each account.</p>', "wide")
     else:
-        out += _card("What you hold", "<p>No statement shows it yet. If your statements list your funds or stocks, ask Claude to read them.</p>")
+        out += _card("What you hold", "<p>No statement shows it yet. If your statements list your funds or stocks, ask your assistant to read them.</p>")
     return f'<div class="grid">{out}</div>'
 
 
@@ -579,17 +579,17 @@ def _analysis(page: Page, month: str) -> str:
     written = "".join(_insight(n["kind"], analysis.KINDS[n["kind"]], n["title"], n["text"],
                                f'<span class="badge {n["state"]}">{analysis.STATES[n["state"]]}</span> ' if "state" in n else "") for n in good)  # fmt: skip
     if old:
-        written += f'<p class="muted">{old} note{"s" if old > 1 else ""} used numbers that changed later, so Sidon does not show {"them" if old > 1 else "it"}. Ask Claude for new notes.</p>'
+        written += f'<p class="muted">{old} note{"s" if old > 1 else ""} used numbers that changed later, so Sidon does not show {"them" if old > 1 else "it"}. Ask your assistant for new notes.</p>'
     if month == page.now:
         found = "<p>The analysis comes when the month is over.</p>"
     else:
         found = "".join(_insight(f["kind"], f["icon"], f["title"], f["text"]) for f in analysis.facts(page, month)) or "<p>Nothing stands out in this month.</p>"
         late = page.not_complete(month)
         found += f'<p class="muted">{name(month)} is not complete yet, so this can change.</p>' if late else ""
-    out = _card(f"Notes from Claude about {name(month)}", written, "wide tips") if written else ""
+    out = _card(f"Notes about {name(month)}", written, "wide tips") if written else ""
     out += _card("What Sidon sees", found, "wide tips")
     if not written and month != page.now:
-        out += _card("Notes from Claude", '<p>There are no notes for this month yet. Say to Claude: "Write the analysis of ' + name(month) + '".</p>', "wide")
+        out += _card("Notes", '<p>There are no notes for this month yet. Say to your assistant: "Write the analysis of ' + name(month) + '".</p>', "wide")
     return f'<div class="grid">{out}</div><h2 class="systems">The 2 systems</h2>{_check(page, month)}'
 
 

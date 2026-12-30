@@ -354,7 +354,7 @@ PARTS = {"overview": _overview, "spending": _spending, "worth": _worth, "portfol
 
 
 def readable(page: Page, year: str) -> dict[str, Any]:
-    """The numbers of the year as text, for Claude."""
+    """The numbers of the year as text, for the assistant."""
     shown = months(page, year)
     income, spending = add_up(page, shown)
     spent, old, show = sum(spending.values()), before(page, shown), lambda v: None if v is None else money.show(v, page.currency)

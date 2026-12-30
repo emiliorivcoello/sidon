@@ -46,7 +46,7 @@ say "  Look at each of these before you go on."
 say "2. Settings that work in a private project too"
 run api -X PATCH "repos/$REPO" -F is_template=true -F has_wiki=false -F has_projects=false -F has_issues=true \
   -F allow_merge_commit=false -F allow_squash_merge=true -F allow_rebase_merge=true -F delete_branch_on_merge=true \
-  -f description="A private personal finance tracker that Claude sets up with you" \
+  -f description="A private personal finance tracker that your AI assistant sets up with you" \
   -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=BLANK
 run api -X PUT "repos/$REPO/actions/permissions/workflow" -f default_workflow_permissions=read -F can_approve_pull_request_reviews=false
 
