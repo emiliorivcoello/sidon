@@ -165,7 +165,7 @@
   "tests/test_sorting.py": "8d4654f64d66ffe893125f6d",
   "tests/test_tracker.py": "b5bc761acbf6537923a9da49",
   "tests/test_update.py": "68a0eb5f2c343446e6ee5ec2",
-  "tests/test_vault.py": "49f0f87bd7db18c496ca9f13",
+  "tests/test_vault.py": "f5b0ef8ff459104ac0704c4e",
   "tests/test_workbook.py": "ebfbeb1b4fa082d699e8d04e",
   "tools/build_guide.py": "e2f99f52e26e2a565ade9b9e",
   "tools/go_public.sh": "c4d1929b9f84cd6e0b9e758e",
