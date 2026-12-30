@@ -82,6 +82,8 @@ class Page:
             self.reach[s["account"]] = max(s["end"], self.reach.get(s["account"], ""))
             if s.get("holdings"):
                 self.held[s["account"]][s["end"]] = s["holdings"]
+        #: The investments with a statement that shows new money, and no line for it.
+        self.unread = {s["account"] for s in self.statements if s.get("moves")}
         #: The last day for which the user said that the bank sends no statement.
         self.quiet = {i: monthly.silent(home, i) for i in self.accounts}
         self.starts = {i: _first_full_month(a) for i, a in self.accounts.items() if a.get("opening")}
@@ -140,6 +142,23 @@ class Page:
             out["growth_percent"] = analysis.percent(out["growth"], out["put_in"])
         if both:
             out |= {"growth_this_month": sum(known[i]["growth"] - last[i]["growth"] for i in both), "put_in_this_month": sum(known[i]["put_in"] - last[i]["put_in"] for i in both)}
+        return out
+
+    def no_growth(self, account: str) -> str:
+        """Why nobody knows how much of the value of this investment is growth."""
+        if account in self.unread:
+            return "A statement shows money that went in or out, and Sidon does not count it yet. So the growth is not known. Ask your assistant to correct the reader."
+        return "You type this value, so Sidon does not know how much of it is growth. Tell your assistant which transfers go there."
+
+    def no_value(self, month: str) -> list[str]:
+        """The investments whose statement covers more months and prints no value for the end of this one."""
+        out, day = [], last_day(month)
+        for i, a in self.accounts.items():
+            over = [s for s in self.statements if s["account"] == i and s["start"] <= day < s["end"] and days_apart(s["start"], s["end"]) > 45]
+            seen = self.tracker["balances"].get(month, {}).get(i)
+            if a["kind"] in MARKET_KINDS and over and seen and seen["date"] < f"{month}-01":
+                out.append(f"{a['name']}: its statement goes from {day_name(over[0]['start'])} to {day_name(over[0]['end'])} and prints no value for {day_name(day)}. The net worth uses the last value before it, "
+                           f"{money.show(seen['amount'], self.currency)}.")  # fmt: skip
         return out
 
     def holdings(self, month: str) -> dict[str, int]:
@@ -324,6 +343,8 @@ def _tone(change: int, more_is_good: bool = True) -> str:
     return "" if not change else "good" if (change > 0) == more_is_good else "bad"
 
 
+#: A growth of more than 1,000% is no growth. The first value was almost 0.
+MOST_GROWTH = 1_000
 #: This button opens the card with the reasons on the tab Net worth.
 TO_WHY = '<div><button type="button" class="more" data-go="why">Why it changed <span aria-hidden="true">&#8250;</span></button></div>'
 
@@ -347,7 +368,7 @@ def _worth_card(page: Page, month: str, more: bool = False) -> str:
     chip = "" if last is None else f'<span class="chip {_tone(worth - last)}">{page.m(worth - last, True)} <span class="lbl">since {name(last_month)}</span></span>'
     if more and page.why(month):
         chip += TO_WHY
-    return _card("Net worth", _big(page.m(worth), chip), "lead")
+    return _card("Net worth", _big(page.m(worth), chip) + "".join(f'<p class="muted">{escape(t)}</p>' for t in page.no_value(month)), "lead")
 
 
 def _why(page: Page, month: str) -> str:
@@ -586,13 +607,16 @@ def _portfolio(page: Page, month: str) -> str:
     inside = _big(page.m(p["value"]), chip)
     if p["growth"] is not None:
         part = ("\u2212" if p["growth_percent"] < 0 else "+" if p["growth_percent"] else "") + f"{abs(p['growth_percent'])}%"
-        inside += f'<div class="tiles">{_tile("Put in", page.m(p["put_in"]), "--put")}{_tile("Growth", page.m(p["growth"], True), "--good")}{_tile("In percent", part)}</div>'
+        # The first statement can start at almost 0. Then a part of it says nothing.
+        tiles = [_tile("Put in", page.m(p["put_in"]), "--put"), _tile("Growth", page.m(p["growth"], True), "--good")]
+        tiles += [_tile("In percent", f'<span class="num">{part}</span>')] if abs(p["growth_percent"]) <= MOST_GROWTH else []
+        inside += f'<div class="tiles">{"".join(tiles)}</div>'
         inside += f'<p class="muted">Money that you put in is not growth. Sidon counts from your first value, on {day_name(since)}. That value counts as money that you put in.</p>'
     out = _card("Your investments", inside, "lead") + _card("Value and money put in", _two_lines(page, month))
     rows = ""
     for i, v in sorted(row.items(), key=lambda x: -x[1]["value"]):
         share = analysis.percent(v["value"], p["value"])
-        text = "You type this value, so Sidon does not know how much of it is growth. Tell your assistant which transfers go there." if v["growth"] is None else (
+        text = page.no_growth(i) if v["growth"] is None else (
             f"Put in {page.m(v['put_in'])}, growth <span class=\"{_tone(v['growth'])}\">{page.m(v['growth'], True)}</span>")  # fmt: skip
         rows += (f'<div class="row bar" style="--share:{min(max(share, 0), 100)}%"><span>{escape(page.accounts[i]["name"])}<small>{text}</small></span><span>{page.m(v["value"])}<small>{share}%</small></span></div>')
     out += _card("By account", f'<div class="rows">{rows}</div>', "wide")

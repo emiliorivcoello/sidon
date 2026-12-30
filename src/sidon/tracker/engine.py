@@ -59,7 +59,7 @@ def run(home: Home) -> dict[str, Any]:
         "months": months,
         "new": sorted(new),
         "changes": changes(accounts, lines, balances, months, falls, new),
-        "portfolio": portfolio(accounts, lines, balances, {s["account"] for s in statements}),
+        "portfolio": portfolio(accounts, lines, balances, {s["account"] for s in statements} - {s["account"] for s in statements if s.get("moves")}),
         "lines": {x["id"]: {"account": x["account"], "date": x["date"], "booked": x["counts_from"], "month": of(x["date"]),
                             "text": x["text"], "flow": x["flow"], "category": x["category"],
                             "flags": x["flags"], "alone": x["alone"]} | {k: x[k] for k in ("loan", "other", "part") if x.get(k)} for x in lines},
@@ -350,7 +350,7 @@ def portfolio(accounts: dict[str, Any], lines: list[dict[str, Any]], balances: d
 
     New money is not growth. The first value counts as money that went in, because nobody knows what
     came before it. An account with typed values shows no moves. So its growth is not known (None), until
-    the user says which money went there."""
+    the user says which money went there. The same is true if a statement shows new money that no line has."""
     known = proven | {x["account"] for x in lines if x["id"].endswith(HALF)}
     out: dict[str, Any] = {}
     for month, row in balances.items():

@@ -158,6 +158,10 @@ The patterns are Python regular expressions. In JSON, write each `\` two times.
   closing value, so take the row for the cash too. If the statement prints no list, leave `holdings` out.
 - Money that the user or the employer puts in, or that the user takes out, needs the hint `transfer`. All other changes of the value count as growth, so a missing hint
   makes the growth wrong.
+- Many statements print only sums, such as "Contributions 500.00". Read these rows too: give their part `"no_date": true`, and they get the last day of the period. Do not
+  read a sum of the year or a "Total" of rows that you read already. `money_out` is a pattern for rows that go out without a minus, such as `"withdrawal"`.
+- If `./sidon read` says that the summary prints another sum of new money, correct the reader. If it gives `look`, the statement talks about new money and the reader finds
+  none. Look at the file. Correct the reader, take the statement back with `./sidon statements`, and read it again. If the row is about something else, add `"totals": false`.
 - An investment has no check of its lines, because its value also moves without them. Compare each line with the statement yourself.
 
 ## PDF with columns

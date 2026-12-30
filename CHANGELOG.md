@@ -84,6 +84,10 @@ The newest version is first. Each version says if Sidon calculates any number in
 - Who uses AI for a proposal, an issue or a comment says where and how, and what a person checked. The rule is in `CONTRIBUTING.md`, and the forms ask for it.
 - If the text of a transfer prints the last digits of your other account, such as "Transfer to Sav ...4321", Sidon joins it only with that account. Money to savings
   never pays a card. Before, 2 equal amounts on 1 day could change places, and then a card payment counted as spending.
+- For an investment or a retirement plan, Sidon finds the money that went in or out, also if the statement prints only a sum such as "Contributions 500.00". New
+  money is not growth. If the summary of a statement does not agree with the reader, Sidon refuses the statement. If it is not clear, Sidon shows no growth and says
+  why. Before, such deposits counted as growth.
+- If the statement of an investment covers 3 months, the page says that it prints no value for the months between.
 
 **Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one. The net worth
 changes in each month in which a statement ends before the last day of the month. The spending grows by the interest of payments that Sidon did not join

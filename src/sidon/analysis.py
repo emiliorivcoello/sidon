@@ -171,7 +171,7 @@ def facts(page: Page, month: str) -> list[dict[str, str]]:
         up = p["growth_this_month"] >= 0
         add("good" if up else "info", "\U0001f331", f"Your investments {'grew' if up else 'lost'} {show(p['growth_this_month'])}",
             f"You put in {show(p['put_in_this_month'])} in {name(month)}." if p["put_in_this_month"] > 0 else
-            f"You took out {show(p['put_in_this_month'])} in {name(month)}." if p["put_in_this_month"] < 0 else "No new money went in.")  # fmt: skip
+            f"You took out {show(p['put_in_this_month'])} in {name(month)}." if p["put_in_this_month"] < 0 else "The statements show no new money.")  # fmt: skip
     if big := max((x for x in _spent(page, month) if not _bill(page, x)), key=lambda x: -x["flow"], default=None):
         add("info", "\U0001f9fe", f"The largest purchase was {show(big['flow'])}", f"{page.shop(big)}, {big['category']}.")
     order = {"watch": 0, "good": 1, "info": 2}

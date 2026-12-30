@@ -46,7 +46,8 @@ PAID = {r"^(?:online |mobile |auto(?:matic)?[- ]?|direct debit )?payment\b|\bpay
 
 
 #: In an investment, a move of money is not growth.
-GOES_IN, GOES_OUT = r"\b(?:contribution|deposit|transfer in|employer match)", r"\b(?:withdrawal|transfer out)"
+GOES_IN = r"\b(?:contribution|deposit|transfers? in\b|employer match|rollovers? in\b|additions?\b|money (?:in|added)\b|you (?:put in|added)\b)"
+GOES_OUT = r"\b(?:withdrawal|transfers? out\b|rollovers? out\b|subtractions?\b|money out\b|you (?:took out|withdrew)\b)"
 MOVED = {f"{GOES_IN}|{GOES_OUT}": "transfer"}
 #: A space in 1 row. A payment slip prints a date alone, and the amount 2 rows below: that is no line.
 GAP = r"[^\S\n]"
@@ -304,10 +305,16 @@ def build(paths: list[Path], currency: str, today: str, debt: bool, market: bool
     first = paths[0]
     if first.suffix.lower() != ".pdf":
         return _proven(paths, csv_guesses(first, debt), currency, today, debt, market)
-    if found := _proven(paths, pdf_guesses(first, currency, debt, market), currency, today, debt, market):
-        return found
+    found = _proven(paths, pdf_guesses(first, currency, debt, market), currency, today, debt, market)
     if market:
-        return _proven(paths, value_guesses(first, currency), currency, today, debt, market)
+        from .moves import add  # It imports this module.
+
+        # If the signs in the list prove nothing, the 2 values and the rows for new money are enough.
+        values = ({k: v for k, v in g.items() if k not in ("line", "rows")} for g in pdf_guesses(first, currency, debt, market))
+        found = found or _proven(paths, value_guesses(first, currency), currency, today, debt, market) or _proven(paths, values, currency, today, debt, market)
+        return add(paths, found, currency) if found and "line" not in found else found
+    if found:
+        return found
     for last_try in (False, True):
         if found := _proven(paths, harder_guesses(paths, currency, debt, last_try), currency, today, debt, market):
             return found

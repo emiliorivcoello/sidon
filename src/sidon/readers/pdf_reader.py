@@ -289,6 +289,8 @@ def _lines(found: list[Found], spec: dict[str, Any], currency: str, start: str, 
         elif spec.get("amount_means") == "opposite":
             value = -value
         text = " ".join((parts.get("text") or "").split())
+        if spec.get("money_out") and re.search(spec["money_out"], text, re.I):  # "Withdrawals 50.00" goes out, also without a minus.
+            value = -abs(value)
         hint = hint_of(text, spec, section.get("hint", ""))
         if parts.get("date"):
             day = parse_date(parts["date"], spec, start, end)

@@ -16,8 +16,8 @@ from typing import Any
 from . import interview, money, monthly, printed
 from .home import MARKET_KINDS, Home, SidonError, is_liability, read_json, write_json
 from .months import day_name, day_shift
-from .readers import ReadError, find_readers, load_readers, read_with
-from .readers.base import Statement, to_json
+from .readers import ReadError, find_readers, load_readers, moves, read_with
+from .readers.base import Line, Statement, to_json
 from .readers.totals import missing_pair
 
 SUFFIXES = {".pdf", ".csv", ".tsv", ".txt"}
@@ -75,6 +75,9 @@ def check(home: Home, account: dict[str, Any], statement: Statement, path: Path 
         )
     if path and account["kind"] in ("bank", "card") and (lost := missing_pair(path, statement, currency, is_liability(account), spec)):
         out.append(lost)
+    if path and account["kind"] in MARKET_KINDS and (spec or {}).get("totals") is not False:
+        text, sure = moves.wrong(path, statement, currency)
+        out += [text] if sure else []
     if account["kind"] in ("loan", "mortgage") and (statement.opening or 0) < 0:
         out.append(f"The loan would start with {money.show(statement.opening or 0, currency)}, so the lender would owe the user money. "
                    "A sign or a column of the reader is wrong. What the user owes is positive.")  # fmt: skip
@@ -170,6 +173,8 @@ def _keep(home: Home, path: Path, key: str, spec: dict[str, Any], account: dict[
         return {"file": path.name, "status": "known", "account": account["id"]}
     if "-" not in key:  # In a file with 2 accounts, nothing shows which account a limit or a rate belongs to.
         record["details"] = _details(home, path, account, record, spec)
+    if account["kind"] in MARKET_KINDS:
+        record["moves"] = moves.wrong(path, statement, home.currency)[0] if spec.get("totals") is not False else ""
     kept = home.files / account["id"] / f"{key}{path.suffix.lower()}"
     kept.parent.mkdir(parents=True, exist_ok=True)
     if not kept.exists():
@@ -180,7 +185,7 @@ def _keep(home: Home, path: Path, key: str, spec: dict[str, Any], account: dict[
     interview.refill(home, account["id"])
     return {"file": path.name, "status": "added", "account": account["id"], "start": record["start"],
             "end": record["end"], "lines": len(record["lines"]), "opening": record["opening"],
-            "closing": record["closing"], "gap": statement.gap()}  # fmt: skip
+            "closing": record["closing"], "gap": statement.gap()} | ({"look": record["moves"]} if record.get("moves") else {})  # fmt: skip
 
 
 def _details(home: Home, path: Path, account: dict[str, Any], record: dict[str, Any], spec: dict[str, Any]) -> dict[str, Any]:
@@ -188,8 +193,27 @@ def _details(home: Home, path: Path, account: dict[str, Any], record: dict[str, 
     return printed.details(path, account, home.currency, record["start"], record["end"], formats)
 
 
+def _look_at_moves(home: Home) -> None:
+    """Look for new money in the statements of investments that came in before Sidon checked it."""
+    records, readers = store(home), load_readers(home)
+    market = {a["id"] for a in home.load("accounts") if a["kind"] in MARKET_KINDS}
+    old = [r for r in records.values() if r["account"] in market and "moves" not in r]
+    for r in old:
+        path, spec = home.path / r["file"], readers.get(r["reader"], {})
+        r["moves"] = ""
+        if path.is_file() and spec.get("totals") is not False:
+            sheet = Statement(r["start"], r["end"], [Line(x["date"], x["text"], x["change"], hint=x["hint"]) for x in r["lines"]], r["opening"], r["closing"])
+            try:
+                r["moves"] = moves.wrong(path, sheet, home.currency)[0]
+            except ReadError:
+                continue  # A file that was kept can be a scan that a reader of the user reads.
+    if old:
+        write_json(home.data / "statements.json", records)
+
+
 def look_again(home: Home) -> None:
     """Take the details from the newest statement of each account that came in before Sidon could read them."""
+    _look_at_moves(home)
     records, readers, changed = store(home), load_readers(home), []
     for a in home.load("accounts"):
         mine = [(r["end"], key) for key, r in records.items() if r["account"] == a["id"]]
@@ -379,6 +403,10 @@ def coverage(home: Home) -> list[dict[str, Any]]:
             out.append({"account": account["id"], "name": account["name"], "type": "no-statement",
                         "text": f"{account['name']}: there is no statement yet."})  # fmt: skip
             continue
+        if unread := [r for r in mine if r.get("moves")]:
+            out.append({"account": account["id"], "name": account["name"], "type": "moves",
+                        "text": f"{account['name']}: its statement until {day_name(unread[-1]['end'])} shows money that went in or out, and Sidon does not count it yet. "
+                                "So it shows no growth for this account. Ask your assistant to correct the reader."})  # fmt: skip
         if early := _too_early(account, mine, own_start):
             out.append(early)
         reach, closing, lost = mine[0]["end"], mine[0]["closing"], monthly.overdue(home, account, mine)

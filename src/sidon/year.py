@@ -299,7 +299,7 @@ def _portfolio(page: Page, year: str) -> str:
     if rows:
         inside += f'<div class="tiles">{dashboard._tile(f"Put in, {year}", page.m(total["put_in"], True), "--put")}{dashboard._tile(f"Growth, {year}", page.m(total["growth"], True), "--good")}</div>'
     out = dashboard._card(f"Your investments in {name(shown[-1])}", inside, "lead") + dashboard._card("Value and money put in", dashboard._two_lines(page, shown[-1], shown))
-    text = lambda i: f"New money {page.m(rows[i]['put_in'], True)}, growth {page.m(rows[i]['growth'], True)}" if i in rows else "You type this value, so Sidon does not know its growth"  # noqa: E731
+    text = lambda i: f"New money {page.m(rows[i]['put_in'], True)}, growth {page.m(rows[i]['growth'], True)}" if i in rows else "A statement shows new money that Sidon does not count yet" if i in page.unread else "You type this value, so Sidon does not know its growth"  # noqa: E731
     out += dashboard._card(f"By account in {year}", dashboard._rows([_row(page.accounts[i]["name"], text(i), page.m(v["value"])) for i, v in sorted(row.items(), key=lambda x: -x[1]["value"])]), "wide")
     return f'<div class="grid">{out}</div>'
 
