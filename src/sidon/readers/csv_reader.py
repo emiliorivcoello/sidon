@@ -24,10 +24,16 @@ IN_NAMES = ("credit", "money in", "deposit", "deposits", "paid in", "payment")
 BALANCE_NAMES = ("balance", "running balance", "balance after", "closing balance")
 TYPE_NAMES = ("type", "transaction type", "debit/credit", "dr/cr")
 CURRENCY_NAMES = ("currency", "currency code")
+#: The category that the bank gives to a purchase.
+KIND_NAMES = ("category", "merchant category", "spending category", "merchant category description")
 NAMES = {*DATE_NAMES, *TEXT_NAMES, *AMOUNT_NAMES, *OUT_NAMES, *IN_NAMES, *BALANCE_NAMES}
 DATE_FORMATS = ("%Y-%m-%d", "%Y/%m/%d", "%Y%m%d", "%Y-%m-%d %H:%M:%S", "%d.%m.%Y", "%d.%m.%y", "%d %b %Y", "%d-%b-%Y", "%b %d, %Y",
                 "%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y", "%m-%d-%Y", "%d/%m/%y", "%m/%d/%y")  # fmt: skip
 DOUBT = "The oldest line can go the other way than the lines after it, and no number in the file shows it."
+#: What a card says about its payments, and the words for the direction of an amount without a sign. The other words are not certain.
+PAID = re.compile(r"(?i)\bpayment\b.*\bthank(?: you|s)\b|\bthank you\b.*\bpayment\b|\b(?:auto ?pay|online|mobile|web|electronic) payment\b|\bpayment received\b")
+CARD_WORDS = {"purchase": "up", "sale": "up", "debit": "up", "cash advance": "up", "fee": "up fee", "interest": "up interest", "payment": "down payment", "credit": "down", "refund": "down", "return": "down"}
+BANK_WORDS = {"debit": "down", "withdrawal": "down", "credit": "up", "deposit": "up", "fee": "down fee"}
 #: The key of the cells after the last column of the header.
 EXTRA = ""
 
@@ -140,7 +146,7 @@ def read(path: Path, spec: dict[str, Any], currency: str) -> Statement:
             # A line that is skipped in silence makes a month too low. Stop instead.
             raise ReadError(f'Row {number} cannot be read. {exc} If the row is not a transaction, add its text to "ignore" in the reader.') from exc
         text = " ".join(row["text"].split())
-        lines.append(Line(day, text, change, posted, hint_of(text, spec, _type(row, spec)[1]), balance))
+        lines.append(Line(day, text, change, posted, hint_of(text, spec, _type(row, spec)[1]), balance, " ".join(row.get("kind", "").split())))
     if not lines:
         raise ReadError("The file has a header but no lines. If the account had no activity, leave the file out.")
     lines = in_order(lines)
@@ -236,7 +242,7 @@ def draft(path: Path, liability: bool, encoding: str | None = None) -> dict[str,
     rows = [row for _, row in numbered]
     if not rows:
         raise ReadError("The file has a header but no lines. Use a file from a month with activity.")
-    names = {name.lower(): name for name in reversed(head)}
+    names = {re.sub(r"\s*\([a-z]{3}\)$", "", name.lower()): name for name in reversed(head)}  # "Amount (USD)"
     proof = by_sums(head, rows)
     taken = {v for v in (proof or {}).values() if isinstance(v, str)}
 
@@ -244,7 +250,7 @@ def draft(path: Path, liability: bool, encoding: str | None = None) -> dict[str,
         return next((names[o] for o in options if o in names and names[o] not in taken), None)
 
     columns: dict[str, str] = {}
-    for key, options in (("date", DATE_NAMES), ("text", TEXT_NAMES), ("balance", BALANCE_NAMES), ("currency", CURRENCY_NAMES)):
+    for key, options in (("date", DATE_NAMES), ("text", TEXT_NAMES), ("balance", BALANCE_NAMES), ("currency", CURRENCY_NAMES), ("kind", KIND_NAMES)):
         if found := pick(options):
             columns[key] = found
     amount, out, into, means = pick(AMOUNT_NAMES), pick(OUT_NAMES), pick(IN_NAMES), "change"
@@ -281,8 +287,12 @@ def draft(path: Path, liability: bool, encoding: str | None = None) -> dict[str,
         unsure.append("Which column holds the amount?")
     if amount and not proof and (kind := pick(TYPE_NAMES)):
         columns["type"] = kind
-        words = ", ".join(sorted({row.get(kind, "") for row in rows} - {""})[:12])
-        unsure.append(f'The column "{kind}" holds: {words}. If it shows the direction, set "types" to "up" or "down" for each word.')
+        kinds = sorted({row.get(kind, "") for row in rows} - {""})
+        words, known = ", ".join(kinds[:12]), CARD_WORDS if liability else BANK_WORDS
+        if len({(v or 0) < 0 for row in rows if (v := _cents(row.get(amount, "")))}) == 1 and all(row.get(kind, "").lower() in known for row in rows) and len(kinds) > 1:
+            place["types"] = {word: known[word.lower()] for word in kinds}
+        else:
+            unsure.append(f'The column "{kind}" holds: {words}. If it shows the direction, set "types" to "up" or "down" for each word.')
     formats = [fmt for fmt in DATE_FORMATS if "date" in columns and all(_fits(row.get(columns["date"], ""), fmt) for row in rows)]
     if not formats:
         unsure.append("What is the date format?")
@@ -294,13 +304,30 @@ def draft(path: Path, liability: bool, encoding: str | None = None) -> dict[str,
         place["decimal"] = marks.pop()
     elif any(re.search(r"[.,]", cell) for cell in cells):
         unsure.append('Which mark is the decimal mark? Set "decimal" to "." or ",".')
-    if amount and "balance" not in columns:
+    if amount and "balance" not in columns and "types" not in place and not (sign := _by_payments(rows, amount, columns.get("text", "")) if liability else ""):
         unsure.append("Does a purchase show as a positive or a negative amount? "
                       'Set "amount_means" to "change" or "opposite".')  # fmt: skip
+    elif amount and "balance" not in columns and "types" not in place:
+        means = sign
     if "balance" not in columns:
-        unsure.append("The file has no balance column. Ask the user for the balance on the last day.")
+        unsure.append("The file has no balance column. Ask the user which balance the bank showed at the time of the download, and on which day that was.")
+        plans = sorted({t for row in rows if re.search(r"(?i)\binstal+ments?\b", t := row.get(columns.get("text", ""), ""))})
+        if liability and plans:
+            unsure.append(f'Some lines are parts of a purchase, such as {plans[0]!r}. If the balance of this account holds the full price from the first day, a part changes nothing. '
+                          'Then add its text to "ignore". Ask the user, or compare it with a statement.')  # fmt: skip
     return {"type": "csv", "columns": columns, "date_formats": formats, "amount_means": means, **place,
             "unsure": unsure}  # fmt: skip
+
+
+def _by_payments(rows: list[dict[str, str]], amount: str, text: str) -> str:
+    """A payment to a card makes the debt smaller. If all payments have 1 sign and most other lines have the other one, the sign rule is clear."""
+    paid, other = [], []
+    for row in rows:
+        if value := _cents(row.get(amount, "")):
+            (paid if PAID.search(row.get(text, "")) else other).append(value > 0)
+    if not paid or len(set(paid)) > 1 or sum(way != paid[0] for way in other) * 2 <= len(other):
+        return ""
+    return "opposite" if paid[0] else "change"
 
 
 def _by_content(head: list[str], rows: list[dict[str, str]]) -> dict[str, str]:

@@ -147,7 +147,7 @@ def test_quiet_days_between_2_files_are_not_a_gap(bank):
 def test_a_file_without_a_balance_needs_the_user(bank):
     path = put(bank, BARE)
     [done] = intake.read_inbox(bank)
-    assert "balance on the last day, 2031-01-20" in done["problem"] and "--balance" in done["problem"]
+    assert "last line is from 2031-01-20" in done["problem"] and "at the time of the download" in done["problem"] and "--balance" in done["problem"]
     done = intake.add_file(bank, path, balance=(13000, "2031-01-31"))
     assert (done["status"], done["opening"], done["closing"], done["end"]) == ("added", 10000, 13000, "2031-01-31")
     assert intake.problems(bank) == {} and not path.exists() and intake.reread(bank) == []
@@ -309,10 +309,11 @@ def test_coverage_of_each_account(bank):
     put(bank, JAN)
     intake.read_inbox(bank)
     [old] = [m for m in intake.coverage(bank) if m["account"] == "everyday"]
-    assert old["type"] == "old" and "newest statement ends on 2031-01-31" in old["text"]
+    assert old["type"] == "old" and "5 statements are not there, from 1 Feb 2031 to about 30 Jun 2031" in old["text"]
     bank.update_account("everyday", closed=True)
     bank.update_account("card", source="manual")
-    assert [(m["account"], m["type"]) for m in intake.coverage(bank)] == [("card", "no-balance")]
+    # The closed account still has a balance, so it counts in the net worth. Sidon asks where the money went.
+    assert [(m["account"], m["type"]) for m in intake.coverage(bank)] == [("everyday", "closed"), ("card", "no-balance")]
 
 
 @pytest.mark.parametrize("start, says", [

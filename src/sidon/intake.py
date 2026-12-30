@@ -13,11 +13,12 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from . import interview, money, printed
+from . import interview, money, monthly, printed
 from .home import MARKET_KINDS, Home, SidonError, is_liability, read_json, write_json
-from .months import day_name, day_shift
-from .readers import ReadError, find_readers, load_readers, read_with
-from .readers.base import Statement, to_json
+from .months import day_name, day_shift, days_apart
+from .readers import ReadError, find_readers, load_readers, moves, pdf_reader, read_with
+from .readers.base import Line, Statement, to_json
+from .readers.numbers import differ, numbers
 from .readers.totals import missing_pair
 
 SUFFIXES = {".pdf", ".csv", ".tsv", ".txt"}
@@ -75,12 +76,15 @@ def check(home: Home, account: dict[str, Any], statement: Statement, path: Path 
         )
     if path and account["kind"] in ("bank", "card") and (lost := missing_pair(path, statement, currency, is_liability(account), spec)):
         out.append(lost)
+    if path and account["kind"] in MARKET_KINDS and (spec or {}).get("totals") is not False:
+        text, sure = moves.wrong(path, statement, currency, spec)
+        out += [text] if sure else []
     if account["kind"] in ("loan", "mortgage") and (statement.opening or 0) < 0:
         out.append(f"The loan would start with {money.show(statement.opening or 0, currency)}, so the lender would owe the user money. "
                    "A sign or a column of the reader is wrong. What the user owes is positive.")  # fmt: skip
     if statement.closing is None:
-        out.append(f"The file shows no closing balance. Ask the user for the balance on the last day, {statement.end}. "
-                   "Then run `sidon read FILE --balance AMOUNT DATE`.")  # fmt: skip
+        out.append(f"The file shows no closing balance, and its last line is from {statement.end}. Ask the user which balance the bank showed at the time "
+                   "of the download, and on which day that was. A balance from another moment does not fit the lines. Then run `sidon read FILE --balance AMOUNT DATE`.")  # fmt: skip
     elif statement.opening is None and account["kind"] not in MARKET_KINDS:
         out.append('The reader finds no opening balance, so nothing proves that every line is there. Add "opening" to the reader.')
     whole = sum(v for _, v in statement.holdings)
@@ -92,6 +96,63 @@ def check(home: Home, account: dict[str, Any], statement: Statement, path: Path 
             out.append(f"A line dated {line.date} is far outside the period.")
             break
     return out
+
+
+def _own_number(path: Path) -> str:
+    """The number of the account, if this PDF prints only 1. Sidon compares it and does not save it."""
+    try:
+        found = numbers([" ".join(r.split()) for r in "\n".join(pdf_reader.page_texts(path)).splitlines()], 99) if path.suffix.lower() == ".pdf" else []
+    except ReadError:
+        return ""
+    return found[0] if len(found) == 1 else ""
+
+
+def kept_number(home: Home, account_id: str) -> str:
+    """The number that the newest statement of this account prints."""
+    mine = sorted(((r["end"], r["file"]) for r in store(home).values() if r["account"] == account_id and r["file"].lower().endswith(".pdf")), reverse=True)
+    return next((n for _, file in mine[:3] if (home.path / file).is_file() and (n := _own_number(home.path / file))), "")
+
+
+def other_number(home: Home, account_id: str, path: Path) -> bool:
+    """Do the last 4 digits agree, and the digits in front of them do not? Then the file belongs to another account at the same bank."""
+    here, kept = _own_number(path), kept_number(home, account_id)
+    return here[-4:] == kept[-4:] and differ(here, kept)
+
+
+#: Banks print the day of the purchase or of the posting, so a balance can be some days early or late.
+NEAR = 4
+
+
+def _through(sheet: Any, day: str) -> set[int]:
+    """Each balance that the account had around this day, line by line."""
+    first, last = day_shift(day, -NEAR), day_shift(day, NEAR)
+    now, out = sheet["opening"], {sheet["opening"]} if sheet["start"] >= first else set()
+    for x in sorted(sheet["lines"], key=lambda x: x["posted"]):
+        out |= {now} if x["posted"] >= first else set()
+        now += x["change"]
+        out |= {now} if first <= x["posted"] <= last else set()
+        if x["posted"] > last:
+            break
+    else:
+        out.add(now)
+    return out
+
+
+def _clash(home: Home, account: dict[str, Any], record: dict[str, Any]) -> str:
+    """Another statement of this account for the same days, and their balances do not fit. Then 1 of them belongs to another account."""
+    if account["kind"] in MARKET_KINDS or None in (record["opening"], record["closing"]) or record.get("typed_balance"):
+        return ""
+    for key, r in store(home).items():
+        if r["account"] != account["id"] or None in (r["opening"], r["closing"]) or r.get("typed_balance"):
+            continue
+        a, b = sorted((r, record), key=lambda s: (s["start"], s["end"]))
+        if day_shift(b["start"], 2 * NEAR) > min(a["end"], b["end"]):
+            continue  # The day of a bill can move, so the first days say nothing.
+        early, late = (a, b) if a["end"] <= b["end"] else (b, a)
+        if b["opening"] not in _through(a, b["start"]) and early["closing"] not in _through(late, early["end"]):
+            return (f"Sidon already has a statement of {account['name']} from {day_name(r['start'])} to {day_name(r['end'])}, and the balances of the 2 files do not fit together. "
+                    f"So 1 of them belongs to another account. Sort this file with its account: `sidon sort --account ID FILE`. If the other file is wrong, take it back first: `sidon statements --take-back {key}`.")  # fmt: skip
+    return ""
 
 
 def with_balance(statement: Statement, closing: int, day: str) -> Statement:
@@ -117,8 +178,21 @@ def with_period(statement: Statement, start: str, end: str) -> Statement:
         raise SidonError("The period starts after it ends. Give the start date first.")
     if days and (min(days) < start or max(days) > end):
         raise SidonError(f"The file has lines outside {start} to {end}. Its lines go from {min(days)} to {max(days)}.")
-    statement.start, statement.end = start, end
+    statement.start, statement.end, statement.guess = start, end, False
     return statement
+
+
+#: So many days, a bank can send a bill earlier or later than 1 month after the last one.
+MOVES = 7
+
+
+def _join(records: dict[str, Any], account_id: str) -> None:
+    """A bill that prints only its last day starts on the day after the bill before it."""
+    mine = sorted((r for r in records.values() if r["account"] == account_id), key=lambda r: r["end"])
+    for before, r in zip([None, *mine], mine, strict=False):
+        if guess := r.get("guess"):
+            begins = day_shift(before["end"], 1) if before else guess
+            r["start"] = begins if begins <= r["end"] and days_apart(begins, guess) <= MOVES else guess
 
 
 def add_file(home: Home, path: Path, account_id: str | None = None, balance: tuple[int, str] | None = None,
@@ -149,8 +223,13 @@ def add_file(home: Home, path: Path, account_id: str | None = None, balance: tup
             raise ReadError(f"{NO_READER}{wanted} knows this layout yet. Build one with the user's file.")
         for spec in specs:
             account = _account_of(home, spec)
+            if not account_id and other_number(home, account["id"], path):
+                raise ReadError(f"The last 4 digits of the account number are the same as for {account['name']}, but the digits before them are not. "
+                                "So this is another account. Run `sidon sort`.")  # fmt: skip
             found.append((spec, account, _full(home, path, spec, balance, period)))
             issues += check(home, account, found[-1][2], path, spec)
+            if clash := _clash(home, account, to_json(account["id"], found[-1][2]) | ({"typed_balance": balance} if balance else {})):
+                issues.append(clash)
     except ReadError as exc:
         return _problem(home, path, str(exc))
     if issues:
@@ -170,17 +249,20 @@ def _keep(home: Home, path: Path, key: str, spec: dict[str, Any], account: dict[
         return {"file": path.name, "status": "known", "account": account["id"]}
     if "-" not in key:  # In a file with 2 accounts, nothing shows which account a limit or a rate belongs to.
         record["details"] = _details(home, path, account, record, spec)
+    if account["kind"] in MARKET_KINDS:
+        record["moves"] = moves.wrong(path, statement, home.currency, spec)[0] if spec.get("totals") is not False else ""
     kept = home.files / account["id"] / f"{key}{path.suffix.lower()}"
     kept.parent.mkdir(parents=True, exist_ok=True)
     if not kept.exists():
         shutil.copy2(path, kept)
     record["file"] = kept.relative_to(home.path).as_posix()
     records[key] = record
+    _join(records, account["id"])
     write_json(home.data / "statements.json", records)
     interview.refill(home, account["id"])
     return {"file": path.name, "status": "added", "account": account["id"], "start": record["start"],
             "end": record["end"], "lines": len(record["lines"]), "opening": record["opening"],
-            "closing": record["closing"], "gap": statement.gap()}  # fmt: skip
+            "closing": record["closing"], "gap": statement.gap()} | ({"look": record["moves"]} if record.get("moves") else {})  # fmt: skip
 
 
 def _details(home: Home, path: Path, account: dict[str, Any], record: dict[str, Any], spec: dict[str, Any]) -> dict[str, Any]:
@@ -188,8 +270,27 @@ def _details(home: Home, path: Path, account: dict[str, Any], record: dict[str, 
     return printed.details(path, account, home.currency, record["start"], record["end"], formats)
 
 
+def _look_at_moves(home: Home) -> None:
+    """Look for new money in the statements of investments that came in before Sidon checked it."""
+    records, readers = store(home), load_readers(home)
+    market = {a["id"] for a in home.load("accounts") if a["kind"] in MARKET_KINDS}
+    old = [r for r in records.values() if r["account"] in market and "moves" not in r]
+    for r in old:
+        path, spec = home.path / r["file"], readers.get(r["reader"], {})
+        r["moves"] = ""
+        if path.is_file() and spec.get("totals") is not False:
+            sheet = Statement(r["start"], r["end"], [Line(x["date"], x["text"], x["change"], hint=x["hint"]) for x in r["lines"]], r["opening"], r["closing"])
+            try:
+                r["moves"] = moves.wrong(path, sheet, home.currency)[0]
+            except ReadError:
+                continue  # A file that was kept can be a scan that a reader of the user reads.
+    if old:
+        write_json(home.data / "statements.json", records)
+
+
 def look_again(home: Home) -> None:
     """Take the details from the newest statement of each account that came in before Sidon could read them."""
+    _look_at_moves(home)
     records, readers, changed = store(home), load_readers(home), []
     for a in home.load("accounts"):
         mine = [(r["end"], key) for key, r in records.items() if r["account"] == a["id"]]
@@ -220,8 +321,8 @@ def _full(home: Home, path: Path, spec: dict[str, Any], balance: Any = None, per
 
 
 def _same(a: dict[str, Any], b: dict[str, Any]) -> bool:
-    keys = ("account", "start", "end", "opening", "closing")
-    return all(a[k] == b[k] for k in keys) and [x["id"] for x in a["lines"]] == [x["id"] for x in b["lines"]]
+    keys = ("account", "end", "opening", "closing")
+    return (a.get("guess") or a["start"]) == (b.get("guess") or b["start"]) and all(a[k] == b[k] for k in keys) and [x["id"] for x in a["lines"]] == [x["id"] for x in b["lines"]]
 
 
 def note_problem(home: Home, name: str, text: str) -> None:
@@ -307,6 +408,8 @@ def take_back(home: Home, key: str) -> str:
             names.append(free(home.inbox / record["name"]).name)
             shutil.copy2(kept, home.inbox / names[0])
         kept.unlink(missing_ok=True)
+    for account_id in owners:
+        _join(records, account_id)
     write_json(home.data / "statements.json", records)
     for account_id in owners:
         interview.refill(home, account_id)
@@ -362,22 +465,30 @@ def coverage(home: Home) -> list[dict[str, Any]]:
     own_start = home.load("setup").get("openings", {})
     out = []
     for account in home.load("accounts"):
+        mine = sorted((r for r in records.values() if r["account"] == account["id"]), key=lambda r: (r["start"], r["end"]))
         if account.get("closed"):
+            if strange := monthly.after_the_end(home, account, mine, lambda v: money.show(v, home.currency)):
+                out.append({"account": account["id"], "name": account["name"], "type": "closed", "text": strange})
             continue
         if account["source"] == "manual":
-            typed = [b for b in home.load("balances") if b["account"] == account["id"]]
+            typed = [b["date"] for b in home.load("balances") if b["account"] == account["id"]]
             if not typed:
                 out.append({"account": account["id"], "name": account["name"], "type": "no-balance",
                             "text": f"{account['name']}: type a balance."})  # fmt: skip
+            elif ask := monthly.old_value(home, account, typed, day_shift(today, -monthly.WAIT)):
+                out.append({"account": account["id"], "name": account["name"], "type": "old-value", "text": ask})
             continue
-        mine = sorted((r for r in records.values() if r["account"] == account["id"]), key=lambda r: (r["start"], r["end"]))
         if not mine:
             out.append({"account": account["id"], "name": account["name"], "type": "no-statement",
                         "text": f"{account['name']}: there is no statement yet."})  # fmt: skip
             continue
+        if unread := [r for r in mine if r.get("moves")]:
+            out.append({"account": account["id"], "name": account["name"], "type": "moves",
+                        "text": f"{account['name']}: its statement until {day_name(unread[-1]['end'])} shows money that went in or out, and Sidon does not count it yet. "
+                                "So it shows no growth for this account. Ask your assistant to correct the reader."})  # fmt: skip
         if early := _too_early(account, mine, own_start):
             out.append(early)
-        reach, closing = mine[0]["end"], mine[0]["closing"]
+        reach, closing, lost = mine[0]["end"], mine[0]["closing"], monthly.overdue(home, account, mine)
         for r in mine[1:]:
             # Days without a line are not a gap when the next file opens with the last balance.
             joined = closing is not None and r["opening"] == closing
@@ -386,16 +497,17 @@ def coverage(home: Home) -> list[dict[str, Any]]:
                 out.append({"account": account["id"], "name": account["name"], "type": "gap",
                             "from": first, "to": last,
                             "text": f"{account['name']}: no statement covers {first} to {last}."})  # fmt: skip
+                lost = [x for x in lost if not first <= x[0] <= last]
             elif r["start"] == day_shift(reach, 1) and None not in (closing, r["opening"]) and not joined and account["kind"] not in MARKET_KINDS:
                 out.append({"account": account["id"], "name": account["name"], "type": "break", "from": r["start"], "to": r["start"],
                             "text": f"{account['name']}: the statement from {r['start']} opens with {money.show(r['opening'], home.currency)}, but the one before it "
                                     f"closed with {money.show(closing, home.currency)}. One of the 2 can belong to another account."})  # fmt: skip
             if r["end"] >= reach:
                 reach, closing = r["end"], r["closing"]
-        if reach < day_shift(today, -45):
-            out.append({"account": account["id"], "name": account["name"], "type": "old",
-                        "from": day_shift(reach, 1), "to": today,
-                        "text": f"{account['name']}: the newest statement ends on {reach}."})  # fmt: skip
+        # The balance before and after the hole is the same, but the bank sends a statement for each month.
+        for kind, some in (("gap", [x for x in lost if x[0] <= reach]), ("old", [x for x in lost if x[0] > reach])):
+            if some:
+                out.append({"account": account["id"], "name": account["name"], "type": kind, "from": some[0][0], "to": some[-1][1], "text": monthly.text(account, some)})
     for name, text in sorted(problems(home).items()):
         if text.startswith(NO_READER) and _has_reader(home, home.inbox / name):
             text = "There is a reader for it now. Run `sidon read`."

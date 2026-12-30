@@ -76,8 +76,9 @@ AI assistant: read [INSTALL.md](INSTALL.md) and follow it.
 
 **Light and dark.** Sidon follows the setting of your device. The pictures on this page do the same.
 
-**An icon on your phone and your computer.** The page opens like an app on iPhone, Android, Mac and Windows. On a phone, a small vibration answers each tap.
-[The guide](guide/setup-guide.pdf) shows each step with a picture, from the web page to the icon.
+**Best as an app.** Put Sidon on the home screen of your phone and in the Dock or the taskbar of your computer. 1 tap opens it on the full screen, also without a connection.
+On a phone, a small vibration answers each tap. This is your choice, and there is a free way. [The guide](guide/setup-guide.pdf) shows each step with a picture, from the
+locked web page to the icon.
 
 **A spreadsheet too.** All numbers are also in an Excel file on your computer, with every transaction and every entry of the ledger.
 
@@ -132,9 +133,9 @@ flowchart LR
 We checked the prices of GitHub in December 2026: [github.com/pricing](https://github.com/pricing),
 [GitHub Pro](https://docs.github.com/en/get-started/learning-about-github/faq-about-changes-to-githubs-plans).
 
-**To see the page on your phone and other computers, choose 1 of 3 options:**
+**We recommend Sidon as an app, with an icon on your phone and your computer. For that, choose option 2 or 3. Option 1 works too:**
 
-| Option | Price | Phone and other computers |
+| Option | Price | Icon on phones and computers |
 |---|---|---|
 | 1. No publishing. You open the file on your computer | $0 | No |
 | 2. GitHub Pages from your private copy | GitHub Pro | Yes |

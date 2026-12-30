@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import re
 from argparse import Namespace
 
 import pytest
@@ -51,7 +52,7 @@ def test_a_late_line_in_a_month_that_was_complete(user):
     keep(user, "everyday", "2031-06-01", "2031-06-30", 500_000, [("2031-06-05", "Example Foods", -8_000), ("2031-06-09", "Demo Studio", -2_000), ("2031-06-29", "Example Foods", -700)])
     [(late, text)] = texts(user)
     assert not late and text == "June 2031 changed after you closed it on 20 Jul 2031. Groceries +$7.00. 1 new line: Example Foods, \u2212$7.00 on 29 Jun 2031."
-    page = dashboard._warnings([], dashboard.Page(user))
+    page = re.sub("<[^>]*>", "", dashboard._warnings([], dashboard.Page(user)))
     assert "A closed month changed" in page and "Groceries +$7.00" in page
 
 
@@ -103,6 +104,25 @@ def test_a_new_version_of_sidon(user):
     assert texts(user)[0][1].endswith("Sidon has a new version since then.")
 
 
+def test_a_new_version_that_sorts_better_is_1_message(user):
+    keep(user, "everyday", "2031-05-01", "2031-05-31", 510_000, [("2031-05-05", "Example Foods", -10_000)])
+    user.save("accounts", [a | {"opening": None} for a in user.load("accounts")])
+    approve(user)
+    runs.run_both(user, "close", "2031-05")
+    runs.run_both(user, "close", "2031-06")
+    known = closed.read(user)
+    write_json(user.data / closed.FILE, {m: k | {"version": "0.0.1"} for m, k in known.items()})
+    user.save("rules", {"text": [{"match": "Example Foods", "category": "Household"}], "lines": {}})
+    runs.run_both(user, "refresh")
+    rows = closed.changes(user)
+    assert [r["month"] for r in rows] == ["2031-05", "2031-06"]
+    [text] = closed.texts(rows)
+    assert text == ("Sidon has a new version since you closed May 2031 and June 2031. So 2 lines of these months have another category now. No line and no balance changed.")
+    page = dashboard._warnings([], dashboard.Page(user))
+    assert "2 closed months changed" in page and page.count("<li>") == 1
+    assert closed.texts(rows[:1]) == [rows[0]["text"]] and "Household" in rows[0]["text"]
+
+
 def test_many_changes_stay_short(two):
     lines = [(f"2031-06-{d:02d}", f"Demo Shop {c}", -100 * d) for d, c in enumerate("ABCDEFGH", 1)]
     keep(two, "everyday", "2031-06-01", "2031-06-30", 500_000, lines)
@@ -111,3 +131,14 @@ def test_many_changes_stay_short(two):
     two.save("rules", {"text": [{"match": f"Demo Shop {c}", "category": two.settings["categories"][n]} for n, c in enumerate("ABCDEFGH")], "lines": {}})
     [(_, text)] = texts(two)
     assert "8 lines have another category" in text and "more categories" in text and len(text) < 260
+
+
+def test_a_payment_to_an_own_account_is_named_1_time(two):
+    """After the close, the user says that 20.00 went to a fund with typed values. The line has another category, and the fund gets the money."""
+    setup_flow.add_accounts(two, "investment", [{"name": "Coins", "source": "manual", "balance": {"amount": "10.00", "date": "2031-05-31"}}])
+    keep(two, "everyday", "2031-06-01", "2031-06-30", 500_000, [("2031-06-09", "Demo Studio", -2_000)])
+    approve(two)
+    runs.run_both(two, "close", "2031-06")
+    two.save("rules", {"text": [{"match": "Demo Studio", "category": "Transfer", "account": "coins"}], "lines": {}})
+    [(_, text)] = texts(two)
+    assert text.count("Demo Studio") == 1 and "1 line has another category" in text and "new line" not in text and "balance of" not in text

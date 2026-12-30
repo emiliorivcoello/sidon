@@ -7,6 +7,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -173,6 +174,30 @@ def test_the_numbers_of_the_demo(example, tmp_path):
     assert line.startswith("**1 number is different.**") and "| May 2031 | Income |" in table[2] and "System 1" in table[2]
     (after / "accounts.json").write_text("[")
     assert "The demo does not work with this change" in review.compare_numbers(example, after)[0]
+
+
+@pytest.mark.parametrize(("text", "wanted"), [
+    ("", "does not say this yet: where, how, checked by a person"), ("## Checks\n- [x] I said where and how I used AI", "does not say this yet: where, how, checked by a person"),
+    ("## Did you use AI? Where and how?\n<!-- Where: the code. How: it wrote it. -->\n- **Where:**\n- **How:**\n- **Checked by a person:**\n\n## Checks\nText", "does not say this yet: where, how, checked by a person"),
+    ("## Did you use AI? Where and how?\r\n\r\nNo AI\r\n## Checks", "no AI helped"),
+    ("## Did you use AI? Where and how?\n- **Where:** the code\n- **How:** it wrote it\n- **Checked by a person:**\n", "does not say this yet: checked by a person"),
+    ("## Did you use AI? Where and how?\n- **Where:** the code\n- **How:** it wrote it\n- **Checked by a person:** the demo\n", "The author says where and how AI helped"),
+])  # fmt: skip
+def test_the_summary_says_if_the_author_speaks_about_ai(repo, monkeypatch, capsys, text, wanted):
+    head = repo({"guide/a.md": "Better text\n"})
+    monkeypatch.setenv("PULL_REQUEST_TEXT", text)
+    assert review.main([repo.base, head, "--repo", str(repo.folder)]) == 0
+    assert wanted in capsys.readouterr().out
+    assert "**AI:**" not in review.summary(repo.folder, repo.base, head)
+
+
+def test_the_rule_about_ai_is_in_every_place():
+    """The rule, the form of a pull request, the 2 forms of an issue, and the skills that write and read a proposal."""
+    for name in ("CONTRIBUTING.md", ".github/pull_request_template.md", ".github/ISSUE_TEMPLATE/bug.yml", ".github/ISSUE_TEMPLATE/idea.yml", ".agents/skills/propose-improvement/SKILL.md"):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        assert "AI" in text and re.search(r"(?i)where and how", text), name
+    empty = (ROOT / ".github/pull_request_template.md").read_text(encoding="utf-8")
+    assert "does not say this yet: where, how, checked by a person" in review.about_ai(empty)
 
 
 def test_the_summary_never_stops_a_pull_request(tmp_path, capsys):

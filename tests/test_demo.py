@@ -16,8 +16,7 @@ from sidon.home import Home, SidonError, read_json
 def test_demo_agrees_with_itself(demo_once):
     home = Home(demo_once)
     result = read_json(home.data / "comparison.json")
-    assert result["status"] == "timing" and result["open"] == []
-    assert not [i for i in result["items"] if i["why"] != "timing"]
+    assert result["status"] == "same" and result["items"] == result["open"] == []
 
 
 def test_the_numbers_of_the_demo(demo_once):

@@ -16,6 +16,7 @@ from typing import Any
 from . import (
     __version__,
     analysis,
+    app,
     closed,
     compare,
     dashboard,
@@ -25,6 +26,7 @@ from . import (
     labels,
     migrate,
     money,
+    monthly,
     passcode,
     publish,
     runs,
@@ -94,6 +96,12 @@ def cmd_setup(home: Home, args: argparse.Namespace) -> None:
         if len(args.value) < 2:
             raise SidonError("Give the kind and the list: `sidon setup add card '[{\"name\": \"...\"}]'`.")
         out(setup_flow.add_later(home, args.value[0], value(" ".join(args.value[1:]))))
+    elif args.action == "app":
+        need_home(home)
+        app.save(home, " ".join(args.value))
+        if home.dashboard.exists():
+            dashboard.write(home)
+        out({"yes": "Go on with the skill `publish`.", "later": "Sidon suggests it 1 more time, after the next closed month.", "no": "Sidon does not suggest it again."}[app.said(home)["said"]])
     elif args.action == "again":
         need_home(home)
         out(setup_flow.again(home, " ".join(args.value)))
@@ -190,6 +198,12 @@ def cmd_refresh(home: Home, args: argparse.Namespace) -> None:
         month = month_check(args.month)
         if month >= home.today()[:7]:
             raise SidonError(f"{month_name(month)} has not ended yet.")
+        if getattr(args, "accounts", None):
+            monthly.answer(home, month, value(args.accounts))
+        if ask := monthly.questions(home, month):
+            out({"closed": False, "why": f"{month_name(month)} is not closed yet. Sidon must know the state of each account first.", "ask": ask, "accounts": monthly.look(home, month),
+                 "how": monthly.HOW.format(month=month)})  # fmt: skip
+            raise SystemExit(3)
     intake.look_again(home)
     row = runs.run_both(home, args.command, month, getattr(args, "changed", False))
     make(home)
@@ -197,7 +211,7 @@ def cmd_refresh(home: Home, args: argparse.Namespace) -> None:
               "warnings": runs.warnings(home), "missing": [m["text"] for m in intake.coverage(home)],
               "dashboard": str(home.dashboard), "workbook": str(home.workbook)}  # fmt: skip
     if months := closed.changes(home):
-        result["closed_months"] = [("Expected: " if c["late"] else "") + c["text"] for c in months]
+        result["closed_months"] = [*("Expected: " + c["text"] for c in months if c["late"]), *closed.texts([c for c in months if not c["late"]])]
     if changed := interview.differs(home):
         result["details"] = changed
     if row["systems"]["comparison"] == "done":
@@ -205,7 +219,8 @@ def cmd_refresh(home: Home, args: argparse.Namespace) -> None:
         result["differences"] = [f"{i['why'].upper()}: {i['text']}" for i in found if not month or i["month"] == month]
         result["open"] = row["open"]
     if month:
-        result["not_complete"] = dashboard.Page(home).not_complete(month)
+        result |= {"closed": all(v == "done" for v in row["systems"].values()), "not_complete": dashboard.Page(home).not_complete(month),
+                   "accounts": {a["name"]: f"{a['state']}. {a['note']}." for a in monthly.look(home, month)}}  # fmt: skip
     out(result)
     if any(v != "done" for v in row["systems"].values()):
         raise SystemExit(3)
@@ -216,14 +231,17 @@ def cmd_review(home: Home, args: argparse.Namespace) -> None:
     lines = read_json(home.data / "tracker.json", {"lines": {}})["lines"]
     show = lambda v: money.show(v, home.currency)  # noqa: E731
     found = []
-    for rows in guess.review(home, lines):
+    reviewed = guess.review(home, lines)
+    same_start = [{"text": next(iter(sorted(group))).partition("*")[0] + "*", "shops": len(group), "sum": show(sum(g["sum"] for g in reviewed[0] if g["text"] in group))}
+                  for group in shops.families(g["text"] for g in reviewed[0]).values()]  # fmt: skip
+    for rows in reviewed:
         for g in rows:
             g["lines"] = [f"{x['id']} {x['date']} {show(x['flow'])}" + (f" {x['text']}" if x["text"] != g["text"] else "") for x in g["lines"][:12]]
             g |= {"sum": show(g["sum"])} | {k: [*g[k][:6], f"and {len(g[k]) - 6} more"] if len(g[k]) > 6 else g[k] for k in ("texts", "also_fits") if k in g}
         found.append(rows)
     if not args.lines:
         found = [[{k: v for k, v in g.items() if k != "lines"} for g in rows] for rows in found]
-    out({"not_clear": found[0], "guessed": found[1], "categories": home.settings["categories"]})
+    out({"not_clear": found[0]} | ({"same_start": same_start} if same_start else {}) | {"guessed": found[1], "categories": home.settings["categories"]})
 
 
 def cmd_rule(home: Home, args: argparse.Namespace) -> None:
@@ -453,6 +471,8 @@ def cmd_open(home: Home, args: argparse.Namespace) -> None:
 def cmd_publish(home: Home, args: argparse.Namespace) -> None:
     need_home(home)
     page = publish.publish(home, Path(args.to) if args.to else None)
+    if (page.parent / ".git").exists() or (not args.to and where()[0]["repository"] == "the user's own copy"):
+        app.save(home, "yes")  # The page is on its way to the web, so there is nothing to suggest.
     out(f"The locked page is in {page.parent}. " + ("Commit and push that folder to publish it." if args.to or where()[0]["repository"] != "none" else "To see it, open index.html there."))
 
 
@@ -483,8 +503,8 @@ def cmd_status(home: Home, args: argparse.Namespace) -> None:
     out({"version": __version__, **place, "started": True, "setup": "done" if step["id"] == "done" else step,
          "accounts": [f"{a['id']}: {a['name']} ({a['kind']}, {a['source']})" for a in home.load("accounts")],
          "statements": len(intake.store(home)), "missing": [m["text"] for m in intake.coverage(home)], "not_known": interview.gaps(home), "details": interview.differs(home),
-         "closed_months": [c["text"] for c in closed.changes(home)], "warnings": warnings + runs.warnings(home), "passcode": passcode.state(home),
-         "saved_before": vault.exists(), "unsaved_work": not home.blank and vault.unsaved(home)})  # fmt: skip
+         "closed_months": closed.texts(closed.changes(home)), "warnings": warnings + runs.warnings(home), "passcode": passcode.state(home),
+         **({"suggest": found} if (found := app.suggestion(home)) else {}), "saved_before": vault.exists(), "unsaved_work": not home.blank and vault.unsaved(home)})  # fmt: skip
 
 
 def cmd_check(home: Home, args: argparse.Namespace) -> None:
@@ -555,11 +575,11 @@ def parser() -> argparse.ArgumentParser:
         return q
 
     q = add("setup", cmd_setup, "Show the next setup question, answer it, or add an account later.")
-    q.add_argument("action", nargs="?", choices=["answer", "add", "again"])
-    q.add_argument("value", nargs="*", help="answer: VALUE. add: KIND LIST. again: income, bills, time_zone or currency.")
+    q.add_argument("action", nargs="?", choices=["answer", "add", "again", "app"])
+    q.add_argument("value", nargs="*", help="answer: VALUE. add: KIND LIST. again: income, bills, time_zone or currency. app: yes, later or no.")
     q = add("account", cmd_account, "Show the accounts with their details, or correct one.")
     q.add_argument("account", nargs="?")
-    q.add_argument("field", nargs="?", help=f"{', '.join(f for f in interview.WORDS if f != 'balance')}, name, kind, source, start, closed or remove")
+    q.add_argument("field", nargs="?", help=f"{', '.join(f for f in interview.WORDS if f != 'balance')}, name, kind, source, start, new, closed or remove")
     q.add_argument("value", nargs="*")
     add("status", cmd_status, "Show where the user is and what is missing.")
     q = add("sort", cmd_sort, "Sort the files in the inbox: which account, which dates, and a reader for each new layout that Sidon can prove.")
@@ -590,6 +610,7 @@ def parser() -> argparse.ArgumentParser:
     add("refresh", cmd_refresh, "Run both systems, compare them, and make the dashboard and the workbook.")
     q = add("close", cmd_refresh, "Close a month: the same as refresh, with a record for the month.")
     q.add_argument("month", help="YYYY-MM")
+    q.add_argument("--accounts", metavar="JSON", help='what the user said about the accounts of this month, such as {"old-card": "closed 2031-06-17", "new": "no"}')
     q.add_argument("--changed", action="store_true", help="also close again each closed month that changed, after the user said yes")
     q = add("review", cmd_review, "List the texts that are not clear, and the categories that Sidon guessed.")
     q.add_argument("--lines", action="store_true", help="show each line with its id")

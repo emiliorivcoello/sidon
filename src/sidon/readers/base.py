@@ -32,6 +32,8 @@ class Line:
     posted: str = ""
     hint: str = ""
     balance: int | None = None
+    #: The category that the bank prints, such as "Travel-Lodging". It is a proposal, and a rule of the user wins.
+    kind: str = ""
 
 
 def hint_of(text: str, spec: dict[str, Any], hint: str = "") -> str:
@@ -87,6 +89,8 @@ class Statement:
     notes: list[str] = field(default_factory=list)
     #: For an investment: the name and the value of each thing in the account on the last day.
     holdings: list[tuple[str, int]] = field(default_factory=list)
+    #: The file prints only its last day, so the first day is a guess: 1 month before. The end of the statement before it is better.
+    guess: bool = False
 
     def gap(self) -> int | None:
         """Printed closing balance minus (printed opening balance + all lines)."""
@@ -126,7 +130,7 @@ def to_json(account: str, statement: Statement) -> dict[str, Any]:
         "printed": statement.printed(), "holdings": [list(h) for h in statement.holdings],
         "lines": [
             {"id": i, "date": x.date, "posted": x.posted or x.date, "text": x.text,
-             "change": x.change, "hint": x.hint}
+             "change": x.change, "hint": x.hint} | ({"kind": x.kind} if x.kind else {})
             for i, x in zip(ids, statement.lines, strict=True)
         ],
-    }  # fmt: skip
+    } | ({"guess": statement.start} if statement.guess else {})  # fmt: skip

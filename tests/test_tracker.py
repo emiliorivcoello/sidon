@@ -176,7 +176,7 @@ def test_the_near_move_comes_before_the_slow_one(two):
 
 @pytest.mark.parametrize("text, category, flags", [
     ("Example Foods refund", "Groceries", []), ("Unknown Place REFUND", "Uncategorized", ["no rule"]),
-    ("Tax refund", "Income", ["no rule"]), ("Example Foods", "Income", ["no rule"]),
+    ("Tax refund", "Income", []), ("Example Foods", "Income", ["no rule"]),
 ])  # fmt: skip
 def test_a_shop_sends_money_back(two, text, category, flags):
     keep(two, "everyday", "2031-06-01", "2031-06-30", 90_000, [("2031-06-10", text, 500)])
@@ -265,4 +265,31 @@ def test_lines_before_the_starting_balance_do_not_count(two):
 
 
 def test_nothing_to_do(home):
-    assert engine.run(home) == {"balances": {}, "months": {}, "changes": {}, "portfolio": {}, "lines": {}}
+    assert engine.run(home) == {"balances": {}, "months": {}, "new": [], "changes": {}, "portfolio": {}, "lines": {}}
+
+
+@pytest.mark.parametrize("account, text, category, flags", [
+    ("card", "EXAMPLE MOBILE*AUTO PAY SHELBY", "Uncategorized", ["no rule"]),  # A purchase on a card is spending.
+    ("card", "EXAMPLE FIBER AUTOPAY", "Utilities", []),
+    ("card", "Balance transfer from another card", "Transfer", ["other side not seen"]),
+    ("everyday", "EXAMPLE FIBER AUTOPAY", "Utilities", []),  # The words say what the bank account paid for.
+    ("everyday", "SAMPLE CARD AUTOPAY", "Transfer", ["other side not seen"]),
+    ("everyday", "EXAMPLE FIBER CREDIT CARD AUTOPAY", "Transfer", ["other side not seen"]),
+])  # fmt: skip
+def test_auto_pay_is_not_always_a_transfer(two, account, text, category, flags):
+    keep(two, account, "2031-06-01", "2031-06-30", 500_000, [("2031-06-05", text, 8_000 if account == "card" else -8_000)])
+    approve(two)
+    guess.fill(two)
+    result = systems(two)
+    for system in (result.tracker, result.books):
+        [line] = system["lines"].values()
+        assert (line["category"], line["flags"], line["flow"]) == (category, flags, -8_000)
+
+
+def test_auto_pay_with_both_sides_is_a_transfer(two):
+    keep(two, "everyday", "2031-06-01", "2031-06-30", 500_000, [("2031-06-05", "EXAMPLE FIBER AUTOPAY", -8_000)])
+    keep(two, "card", "2031-06-01", "2031-06-30", 20_000, [("2031-06-06", "AUTOPAY THANK YOU", -8_000)])
+    approve(two)
+    guess.fill(two)
+    result = systems(two)
+    assert {x["category"] for x in [*result.tracker["lines"].values(), *result.books["lines"].values()]} == {"Transfer"} and result.compared["items"] == []

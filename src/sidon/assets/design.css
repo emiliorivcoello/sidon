@@ -1,0 +1,166 @@
+/* SPDX-FileCopyrightText: 2026 the owner of https://github.com/emiliorivcoello/sidon and the contributors */
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* The design of Sidon in 1 place. The dashboard, the lock screen, the guide, the workbook and the app icon page take every value from here.
+   DESIGN.md explains each group, and tests/test_design.py checks that no screen uses another color, size, corner, space or speed. */
+
+/* Light. It is also the design for paper. */
+:root{
+color-scheme:light dark;
+
+/* Surfaces */
+--bg:#f2f2f7;
+--card:#fff;
+--field:radial-gradient(62vmax 52vmax at 8% -6%,rgba(120,176,255,.5),transparent 70%),radial-gradient(56vmax 50vmax at 104% 26%,rgba(196,170,255,.42),transparent 70%),radial-gradient(64vmax 52vmax at 22% 108%,rgba(140,220,240,.42),transparent 70%);
+--glass:linear-gradient(180deg,rgba(255,255,255,.86),rgba(255,255,255,.62));
+--lens:linear-gradient(180deg,#fff,rgba(255,255,255,.78));
+--bar:rgba(250,250,255,.78);
+--light:rgba(255,255,255,.7);
+--scrim:linear-gradient(180deg,rgba(40,42,60,.62),rgba(40,42,60,.42));
+
+/* Text */
+--text:#000;
+--text2:#3c3c43;
+--text3:#54545e;
+--on-fill:#fff;
+
+/* Brand */
+--brand:#5d1a8b;
+--active:#5d1a8b;
+--fill:#5d1a8b;
+--gloss:linear-gradient(180deg,#7b35b0,#5d1a8b);
+--banner:linear-gradient(135deg,#7a3fae,#5d1a8b 45%,#2a0d40);
+--tint:rgba(93,26,139,.09);
+
+/* Meaning */
+--good:#116a2c;
+--bad:#bd0a1b;
+--warn:#8a4900;
+--good-wash:rgba(48,209,88,.12);
+--bad-wash:rgba(255,69,58,.12);
+--warn-wash:rgba(255,159,10,.14);
+--idea-wash:rgba(10,132,255,.17);
+--note-wash:rgba(191,90,242,.17);
+
+/* Lines and washes */
+--line:rgba(60,60,67,.13);
+--wash:rgba(60,60,67,.05);
+--wash2:rgba(60,60,67,.08);
+--mark:rgba(60,60,67,.32);
+
+/* Charts */
+--up:#2a9a48;
+--down:#f2453b;
+--put:#6b6b76;
+--c1:#bf6f00;
+--c2:#0063d1;
+--c3:#157a33;
+--c4:#9a3bd0;
+--c5:#cc0a1c;
+--c6:#4b49c8;
+--c7:#1787b8;
+--c8:#9c7800;
+--c9:#d0408a;
+--c0:#7c7c84;
+
+/* Depth */
+--rim:linear-gradient(155deg,#fff,rgba(255,255,255,.55) 30%,rgba(120,124,150,.2) 70%,#fff);
+--edge:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(255,255,255,.7),inset 0 0 0 .5px rgba(60,60,67,.16);
+--well:inset 0 1px 3px rgba(40,48,96,.16);
+--near:0 2px 8px rgba(40,48,96,.16);
+--lift:0 12px 30px -10px rgba(40,48,96,.2),0 1px 3px rgba(40,48,96,.07);
+--float:0 14px 36px -6px rgba(40,48,96,.28),0 2px 8px rgba(40,48,96,.1);
+--shine:inset 0 1px 0 rgba(255,255,255,.38),0 4px 12px rgba(93,26,139,.32);
+
+/* A drawn device in the guide */
+--frame:#1d1d22;
+--frame-text:#f5f5f7;
+--frame-bar:#2b2b31;
+--wall:linear-gradient(165deg,#c9d6e6,#8fa5c0);
+
+/* Type */
+--font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Segoe UI",system-ui,Roboto,"Helvetica Neue",Arial,sans-serif;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+--t-tiny:11px;
+--t-small:12px;
+--t-note:13px;
+--t-text:15px;
+--t-lead:17px;
+--t-head:20px;
+--t-title:22px;
+--t-large:28px;
+--t-hero:48px;
+
+/* Type on paper */
+--p-note:9.5pt;
+--p-text:10.5pt;
+--p-head:12.5pt;
+--p-title:17.5pt;
+
+/* Corners */
+--r-small:8px;
+--r-medium:14px;
+--r-large:20px;
+--r-full:99px;
+--r-icon:23%;
+
+/* Space: padding, margin and gap use only these steps. */
+--steps:1px 2px 4px 6px 8px 12px 16px 20px 24px 32px 48px 60px;
+--side:max(16px,env(safe-area-inset-left));
+
+/* Motion */
+--quick:.12s;
+--move:.22s;
+--glide:.36s;
+--opening:1s;
+--fluid:cubic-bezier(.3,1.32,.5,1);
+--rise:cubic-bezier(.2,.7,.2,1);
+--swift:cubic-bezier(.4,0,.2,1);
+--blur:blur(22px) saturate(1.8)
+}
+
+/* Dark. Only what is different. */
+@media screen and (prefers-color-scheme:dark){:root{
+--bg:#0a0a0b;
+--card:#1a1a1c;
+--field:radial-gradient(62vmax 52vmax at 8% -6%,rgba(255,255,255,.13),transparent 70%),radial-gradient(56vmax 50vmax at 104% 26%,rgba(255,255,255,.1),transparent 70%),radial-gradient(64vmax 52vmax at 22% 108%,rgba(255,255,255,.11),transparent 70%);
+--glass:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.05));
+--lens:linear-gradient(180deg,rgba(255,255,255,.19),rgba(255,255,255,.1));
+--bar:rgba(38,38,41,.7);
+--light:rgba(255,255,255,.09);
+--text:#f5f5f7;
+--text2:#cfcfd4;
+--text3:#bdbdc3;
+--brand:#fff;
+--active:#dfc7fa;
+--fill:#8a43c2;
+--gloss:linear-gradient(180deg,#8a43c2,#6a22a0);
+--tint:rgba(191,90,242,.17);
+--good:#3cdc64;
+--bad:#ff958c;
+--warn:#ffae35;
+--line:rgba(255,255,255,.09);
+--wash:rgba(255,255,255,.05);
+--wash2:rgba(255,255,255,.07);
+--mark:rgba(255,255,255,.32);
+--up:#30d158;
+--down:#ff5a50;
+--put:#a9a9b0;
+--c1:#ff9f0a;
+--c2:#2b93ff;
+--c3:#30d158;
+--c4:#bf5af2;
+--c5:#ff7a70;
+--c6:#8583f7;
+--c7:#64d2ff;
+--c8:#ffd60a;
+--c9:#ff6482;
+--c0:#8e8e93;
+--rim:linear-gradient(155deg,rgba(255,255,255,.5),rgba(255,255,255,.1) 28%,rgba(255,255,255,.05) 62%,rgba(255,255,255,.26));
+--edge:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(255,255,255,.07),inset 0 0 0 .5px rgba(255,255,255,.14);
+--well:inset 0 1px 3px rgba(0,0,0,.38);
+--near:0 2px 8px rgba(0,0,0,.18);
+--lift:0 14px 34px -10px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.22);
+--float:0 16px 40px -6px rgba(0,0,0,.6),0 3px 10px rgba(0,0,0,.28);
+--shine:inset 0 1px 0 rgba(255,255,255,.38),0 4px 12px rgba(138,67,194,.4);
+--frame:#46464e
+}}

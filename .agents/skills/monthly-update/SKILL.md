@@ -10,7 +10,8 @@ A good day is about 20 days after the end of the month, because then most statem
 
 ## 1. Ask for the files
 
-`./sidon status` shows the accounts and what is `missing`. Ask for everything in one short list:
+`./sidon status` shows the accounts and what is `missing`. Read each line of `missing` to the user. Sidon knows how often each account gets a statement, so
+it names an account when its statement is 7 days late. Ask for everything in one short list:
 
 - The new statements of all accounts with the source `statements`, in 1 place. The order and the file names do not matter. A statement period of a card
   often ends in the middle of a month. Then the month is complete only with the next statement.
@@ -25,7 +26,8 @@ On a computer, the files go in `my/inbox`. Open this folder for the user. In a c
    "Step 6: sort and read" in the skill `setup`.
 2. Read a CSV file alone and first, with the dates that the user chose for the download:
    `./sidon read my/inbox/FILE --period 2031-06-01 2031-06-30`. The dates must start on the day after the last file and must not overlap with it.
-   If the file has no column with the balance, ask for the balance on the last day too, and add `--balance 1234.56 2031-06-30`.
+   If the file has no column with the balance, ask which balance the bank showed at the time of the download too, and add
+   `--balance 1234.56 2031-06-30`.
 3. Run `./sidon read`. The status of each file is `added`, `known` (Sidon has it already) or `problem`. For a problem, use the skill
    `statement-reader`. Read `missing` too: a gap in the dates means that a file is not there. If a statement is older than the starting balance, its lines
    do not count. Tell the user: "I can count the earlier months too. Then you approve an earlier starting balance." If the user says yes, run the command in
@@ -41,7 +43,8 @@ command only when the user says that the balance is right.
 
 ## 4. Categories
 
-Sidon gives each line a category: first with the rules of the user, then with general words such as "pharmacy" or "supermarket".
+Sidon gives each line a category: first with the rules of the user, then with general words such as "pharmacy" or "supermarket",
+and then with the category that the bank prints in a CSV file.
 
 1. Run `./sidon refresh`, then `./sidon review`. `not_clear` has the shops without a category, with the largest sums first. `guessed` has the
    categories that Sidon chose with a general word. Each row is 1 shop, also if the statements print another store number each time:
@@ -49,6 +52,8 @@ Sidon gives each line a category: first with the rules of the user, then with ge
      after the name of a payment service, use longer texts.
    - `suggest` is what the user said before about the same shop. `because_of` is the earlier line. Use it without a question.
    - `also_fits` shows other shops that the rule would change too. Then use a longer text, or give each of them its own rule.
+   - `same_start` shows a start that many of these shops share, such as `DEMODASH *` for a delivery service. If it always means the same category, 1 rule with
+     this start is enough for all of them, also for the next ones. If it is a payment service for every kind of shop, do not use it.
 2. Save every text that is clear to you, all at once, without a question:
    `./sidon rule '{"Example Foods": "Groceries", "Demo Noodle Bar": "Eating out"}'`. Correct a wrong guess in the same way.
 3. Ask the user only about the rest, in 1 short list: "What is Sample Studio, 84.00 on 12 June?" The user answers all of them in one message.
@@ -85,9 +90,26 @@ Sidon gives each line a category: first with the rules of the user, then with ge
 
 ## 5. Close the month
 
-Run `./sidon close 2031-06`. Then read the answer:
+Run `./sidon close 2031-06`. A month closes only when Sidon knows the state of each account. If the answer has `"closed": false`, nothing is wrong. Read
+each question in `ask` to the user. Never answer one yourself, and never guess an answer. Give all answers in 1 command:
+
+```
+./sidon close 2031-06 --accounts '{"juniper-card": "later", "old-card": "closed 2031-06-17", "new": "no"}'
+```
+
+| The user says | What you do |
+|---|---|
+| "I forgot it" | Take the file. Run `sort` and `read` again, and then `close` |
+| "It comes later" | `"later"`. The month closes and says that it is not complete. Sidon asks again in the next month |
+| "The bank sends no statement for this time", for example for a card without a purchase | `"none"` |
+| "I closed the account" | `"closed 2031-06-17"`, with its last day. Ask for its last statement too, because the balance must end at 0 |
+| "The value did not change", for an account without statements | `"same"`. For a new value, run `./sidon balance` first |
+| "I have a new account" | Add it with the skill `setup`, "Add an account later". Then `"new": "no"`. When there is no new account, also `"new": "no"` |
+
+Then read the rest of the answer:
 
 - `systems`: `tracker`, `books` and `comparison` must say `done`. If one says `failed`, use the skill `reconcile`. The month is not closed.
+- `accounts` shows the state of each account in this month. The dashboard shows the same list in the tab Analysis.
 - `not_complete`: the statements of these accounts stop before the month ends. Say which lines are still missing. The user can wait, or accept the
   month for now. When the next statement is there, run the same `close` again. It is always possible to close a month again.
 - `differences`: `TIMING` is normal and needs one sentence. `MISSING DATA` needs a file. `ERROR` needs the skill `reconcile`.
@@ -146,6 +168,8 @@ largest purchases and the facts of the year. On the dashboard, the switch **Mont
 Open `my/dashboard.html` for the user on a computer. The spreadsheet is `my/workbook.xlsx`.
 
 ## 8. Finish
+
+If `./sidon status` has `suggest`, ask its question now, 1 time, and do what `how` says. It is about an icon for Sidon on the phone and the computer.
 
 Do the steps in "End of every work step" in `AGENTS.md`: refresh, publish if the user has a page, save, and commit and push if there is a repository. In a
 cloud session, tell the user about the merge.

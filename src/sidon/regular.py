@@ -52,7 +52,10 @@ class Bill:
 
     @property
     def steady(self) -> bool:
-        return max(self.amounts[-3:]) <= min(self.amounts[-3:]) * STEADY
+        """The same amount each time. 1 other amount in the last 4 is a one-time cost, such as a call to another country."""
+        *before, now = self.amounts[-4:]
+        same = [a for a in before if max(a, now) <= min(a, now) * STEADY]
+        return len(same) >= min(2, len(before)) and all(now * 0.6 <= a <= now * 1.6 for a in before if len(before) == 3)
 
     @property
     def usual(self) -> int:
@@ -113,7 +116,14 @@ def _bill(page: Page, rows: list[dict[str, Any]], part: bool = False) -> Bill | 
 
 
 def find(page: Page, month: str) -> list[Bill]:
-    """The regular bills up to the end of this month that the user did not name, the largest first. A bill that stopped long ago is not there."""
+    """The regular bills up to the end of this month that the user did not name, the largest first. A bill that stopped long ago is not there.
+    The page keeps them, because 5 parts of the dashboard ask for the same month."""
+    if month not in page.found:
+        page.found[month] = _find(page, month)
+    return list(page.found[month])
+
+
+def _find(page: Page, month: str) -> list[Bill]:
     end = last_day(month)
     out = []
     for rows in _shops(page).values():
@@ -132,9 +142,12 @@ def _shops(page: Page) -> dict[str, list[dict[str, Any]]]:
     if page.by_shop is None:
         page.by_shop = defaultdict(list)
         rows = [x | {"id": i} for i, x in page.tracker["lines"].items() if x["flow"] < 0 and x["category"] not in NOT_SPENT]
+        rows = [x for x in rows if not any(b["match"].upper() in x["text"].upper() for b in page.bills)]
+        # A bank can print the same shop in 2 ways, such as "EXAMPLEPLUS 800-555-0100" and "EXAMPLE PLUS SHELBY".
+        known = {labels.key(name): name for x in rows if (name := page.shop(x))}
+        one = {k["key"]: shop for shop, same in labels.groups([(name, {"key": k}) for k, name in known.items()]) for k in same}
         for x in sorted(rows, key=lambda x: (x["date"], x["id"])):
-            if not any(b["match"].upper() in x["text"].upper() for b in page.bills):
-                page.by_shop[labels.key(page.shop(x))].append(x)
+            page.by_shop[one[labels.key(page.shop(x))]].append(x)
     return page.by_shop
 
 
@@ -175,13 +188,25 @@ def paid(page: Page, bill: dict[str, Any]) -> dict[str, tuple[str, int]]:
         else:
             times.append((day, amount))
     out = {}
+    far = lambda a, b: days_apart(a, b) >= 20  # noqa: E731
+    # With 2 payments each month, both count in it. With 1, no month has 2.
+    single = sum(far(a[0], b[0]) for a, b in zip(times, times[1:], strict=False)) > len(times) // 2
     for n, (day, amount) in enumerate(times):
-        month, number = of(day), int(day[8:])
-        far = lambda other: 20 <= days_apart(day, other) <= 45  # noqa: E731, B023
-        if number >= 25 and month in out and far(out[month][0]) and not (n + 1 < len(times) and of(times[n + 1][0]) == shift(month, 1) and int(times[n + 1][0][8:]) >= 25):
+        month = _month_of(day, _due([int(d[8:]) for d, _ in times[max(n - 3, 0) : n + 4]], bill.get("day", 1)))
+        if single and month in out and far(out[month][0], day):
             month = shift(month, 1)
-        elif number <= 6 and out and shift(month, -1) not in out and n + 1 < len(times) and of(times[n + 1][0]) == month and far(times[n + 1][0]):
-            month = shift(month, -1)
         old = out.get(month, (day, 0))
         out[month] = (old[0], old[1] + amount)
-    return out
+    return dict(sorted(out.items()))
+
+
+def _due(days: list[int], said: int) -> int:
+    """The day of the month to which these payments are nearest. The 31st and the 1st are 1 day apart. If 2 days fit, the day that the user gave decides."""
+    apart = lambda a, b: min(abs(a - b), 31 - abs(a - b))  # noqa: E731
+    return min(range(1, 32), key=lambda d: (sum(apart(d, x) for x in days), apart(d, said), d))
+
+
+def _month_of(day: str, due: int) -> str:
+    """The month for which a payment is: 31 May pays June, if the bill is due on the 1st."""
+    month = of(day)
+    return min((month, shift(month, 1), shift(month, -1)), key=lambda m: days_apart(day, min(last_day(m), f"{m}-{due:02d}")))

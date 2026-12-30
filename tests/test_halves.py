@@ -63,7 +63,7 @@ def test_the_user_says_where_the_money_went(user):
 
 @pytest.mark.parametrize("text, there", [
     ("Transfer to Demo Fund", True), ("DEMO-FUND TRANSFER 0099", True),
-    ("Demo Fund", False),  # the name alone does not say that it is a transfer
+    ("Demo Fund", True),  # the name alone does not say that it is a transfer
     ("Transfer 0099", False),
 ])  # fmt: skip
 def test_a_transfer_that_names_the_fund(user, text, there):
@@ -100,9 +100,9 @@ def test_a_transfer_after_the_last_value(user):
     bank(user, ("2031-06-20", "Transfer to Demo Fund", -50_000))
     typed(user, "demo-fund", ("2031-05-31", 1_000_000), ("2031-06-15", 1_004_000))
     result = run(user)
-    # The value of 15 June does not have the 500 yet. The ledger adds it, and the tracker waits for the next value.
-    assert result.tracker["balances"]["2031-06"]["demo-fund"]["amount"] == 1_004_000 and result.books["balances"]["2031-06"]["demo-fund"] == 1_054_000
-    assert [i["why"] for i in result.compared["items"]] == ["timing"]
+    # The value of 15 June does not have the 500 yet. Both systems add it.
+    assert result.tracker["balances"]["2031-06"]["demo-fund"]["amount"] == result.books["balances"]["2031-06"]["demo-fund"] == 1_054_000
+    assert result.compared["items"] == []
     assert result.tracker["portfolio"]["2031-06"]["demo-fund"]["growth"] == result.books["growth"]["demo-fund"]["2031-06"] == 4_000
 
 

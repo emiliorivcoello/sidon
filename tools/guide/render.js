@@ -93,12 +93,12 @@ async function film(browser, phone, address, folder) {
 
 /** The first picture of the README: the computer and 2 phones on 1 background. */
 async function poster(browser, design) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 680 }, deviceScaleFactor: 1.5 });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 680 }, deviceScaleFactor: 1.5, colorScheme: design });
   const shot = (name) => 'data:image/png;base64,' + require('fs').readFileSync(`${job.poster}/${design}/${name}.png`).toString('base64');
-  const style = `body{margin:0;width:1280px;height:680px;overflow:hidden;position:relative;background:linear-gradient(135deg,#8c4cc4,#5d1a8b 45%,#24093a)}
-    img{display:block;width:100%}.win{position:absolute;left:56px;top:54px;width:860px;border-radius:16px;overflow:hidden;box-shadow:0 40px 80px -30px #000;background:#fff}
-    .bar{height:30px;background:${design === 'dark' ? '#2a2a2e' : '#ececf2'};display:flex;gap:7px;align-items:center;padding-left:14px}.bar i{width:11px;height:11px;border-radius:50%;background:${design === 'dark' ? '#55555c' : '#c9c9d4'}}
-    .phone{position:absolute;width:262px;border:9px solid #17171b;border-radius:42px;overflow:hidden;box-shadow:0 40px 70px -24px #000;background:#fff}`;
+  const style = `${job.design}body{margin:0;width:1280px;height:680px;overflow:hidden;position:relative;background:var(--banner)}
+    img{display:block;width:100%}.win{position:absolute;left:56px;top:54px;width:860px;border-radius:var(--r-large);overflow:hidden;box-shadow:var(--float);background:var(--card)}
+    .bar{height:30px;background:var(--bg);display:flex;gap:8px;align-items:center;padding-left:16px}.bar i{width:11px;height:11px;border-radius:var(--r-full);background:var(--mark)}
+    .phone{position:absolute;width:262px;border:9px solid var(--frame);border-radius:42px;overflow:hidden;box-shadow:var(--float);background:var(--card)}`;
   await page.setContent(`<style>${style}</style><div class="win"><div class="bar"><i></i><i></i><i></i></div><img src="${shot('dashboard')}"></div>
     <div class="phone" style="left:744px;top:112px"><img src="${shot('phone-spending')}"></div><div class="phone" style="left:980px;top:58px"><img src="${shot('phone-portfolio')}"></div>`);
   await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode())));
@@ -112,7 +112,7 @@ async function papers(browser) {
     await page.emulateMedia({ media: 'print' }); // Before the page opens, so that it takes the pictures for paper.
     await page.goto(url(html));
     await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode())));
-    const style = 'width:100%;padding:0 13mm;font:8px Liberation Sans,Arial,sans-serif;color:#64646c;display:flex;justify-content:space-between';
+    const style = 'width:100%;padding:0 13mm;font:8px Liberation Sans,Arial,sans-serif;color:${job.foot};display:flex;justify-content:space-between';
     await page.pdf({
       path: pdf, preferCSSPageSize: true, printBackground: true, tagged: true, outline: true, displayHeaderFooter: true, headerTemplate: '<span></span>',
       footerTemplate: `<div style="${style}"><span>${title}</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,

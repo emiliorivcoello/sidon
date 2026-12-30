@@ -102,6 +102,49 @@ def test_only_the_last_day_and_the_number_of_days(tmp_path):
     assert (found.start, found.end) == ("2031-05-18", "2031-06-17")
 
 
+@pytest.mark.parametrize(("period", "stamp", "first"), [("3/21 - 4/20", "Statement date 4/20/2031", "03-21"), ("Mar 21 to Apr 20", "Statement Date: April 22, 2031", "03-21"), ("21.03. - 20.04.", "Invoice date 20.04.2031", "03-21"),
+                                                         ("4/03 - 5/02", "Closing date 05/02/2031", "04-03")])  # fmt: skip
+def test_the_year_stands_in_another_date(tmp_path, period, stamp, first):
+    day = {"3/21 - 4/20": "3/27", "Mar 21 to Apr 20": "Mar 27", "21.03. - 20.04.": "27.03.", "4/03 - 5/02": "4/27"}[period]
+    found = read(make(tmp_path / "a.pdf", CARD, stamp, f"Billing period {period}", "Previous balance||||$0.00", "New balance||||$25.50", f"{day}|Demo Noodle Bar||$25.50"), debt=True)
+    assert found.start == f"2031-{first}" and found.end == ("2031-05-02" if first == "04-03" else "2031-04-20") and found.lines[0].date[8:] == "27"
+
+
+def test_the_period_goes_over_new_year(tmp_path):
+    found = read(make(tmp_path / "a.pdf", CARD, "Statement date 1/20/2031", "12/21 - 1/20", "Previous balance||||$0.00", "New balance||||$25.50", "12/27|Demo Noodle Bar||$25.50"), debt=True)
+    assert (found.start, found.end, found.lines[0].date) == ("2030-12-21", "2031-01-20", "2030-12-27")
+
+
+def test_a_bill_that_prints_only_its_own_date(tmp_path):
+    texts = (CARD, "Invoice date: 04/20/2031", "Previous balance||||$100.00", "New balance||||$25.50", "03/27/2031|Demo Noodle Bar||$25.50", "04/02/2031|Payment received||-$100.00")
+    spec = build(make(tmp_path / "a.pdf", *texts), debt=True)
+    assert spec and spec["days"] == "month"
+    found = read(tmp_path / "a.pdf", debt=True)
+    assert (found.start, found.end) == ("2031-03-21", "2031-04-20") and short(found)[0] == ("03-27", 2550, "Demo Noodle Bar")
+
+
+@pytest.mark.parametrize("columns", [False, True])
+def test_a_hidden_mark_touches_the_first_date(tmp_path, columns):
+    table = ("03/26|Sample Studio||$40.00|$140.00", "*end*det03/27|Example Foods|$12.00||$128.00") if columns else ("03/26 Sample Studio 40.00", "*end*det03/27 Example Foods -12.00")
+    path = make(tmp_path / "a.pdf", BANK, "Statement period 03/21/2031 to 04/20/2031", "Opening balance||||$100.00", *table, "Closing balance||||$128.00")
+    assert [(d, c) for d, c, _ in short(read(path))] == [("03-26", 4000), ("03-27", -1200)]
+    assert "*end*det" in "\n".join(pdf_reader.page_texts(path)).splitlines()  # The mark stays, on its own row, for a reader that uses it.
+
+
+def test_a_loan_row_with_principal_interest_and_the_full_payment(tmp_path):
+    texts = (CARD, "Statement period 03/01/2031 to 03/31/2031", "Previous balance||||$9,000.00", "New balance||||$8,700.00", "3/05/2031|Payment|300.00|200.00|500.00")
+    assert short(read(make(tmp_path / "a.pdf", *texts), debt=True)) == [("03-05", -30000, "Payment")]
+
+
+@pytest.mark.parametrize("title", ["Date|Description|||Amount", "Payments and credits"])
+def test_a_row_without_a_date_between_the_lines(tmp_path, title):
+    texts = (*CARD_TOP, "Previous balance||||$100.00", "Credit limit||||$3,000.00", "New balance||||$74.50", title, "05/25|Payment received||-$25.00", "|Cash Back Adjustment||-$0.50")
+    found = read(make(tmp_path / "a.pdf", *texts), debt=True)
+    assert short(found) == [("05-25", -2500, "Payment received"), ("06-17", -50, "Cash Back Adjustment")]
+    # The sum is wrong by 1 cent, so the row proves nothing.
+    assert build(make(tmp_path / "b.pdf", *(t.replace("$74.50", "$74.51") for t in texts)), debt=True) is None
+
+
 def test_a_loan_without_transactions(tmp_path):
     found = read(make(tmp_path / "a.pdf", "Example Harbor Mortgage", "Statement period 05/01/2031 to 05/31/2031", "Previous principal balance||||$200,000.00",
                       "Principal|||$600.00", "Interest|||$1,000.00", "Escrow|||$400.00", "New principal balance||||$199,400.00"), debt=True)  # fmt: skip

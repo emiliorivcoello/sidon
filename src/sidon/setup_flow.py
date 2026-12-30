@@ -11,7 +11,7 @@ import re
 from typing import Any
 from zoneinfo import available_timezones
 
-from . import intake, interview, money, passcode, plausible
+from . import app, intake, interview, money, passcode, plausible
 from .home import (
     ASSET_KINDS,
     LIABILITY_KINDS,
@@ -138,7 +138,8 @@ def question(home: Home) -> dict[str, Any]:
         state = home.load("setup")
         state["answers"]["finished"] = True
         home.save("setup", state)
-    return {"id": "done", "step": 8, "step_name": STEPS[8], "of": 8, "ask": "The setup is complete.", "answer_form": ""}
+    more = {"suggest": found} if (found := app.suggestion(home)) else {}
+    return {"id": "done", "step": 8, "step_name": STEPS[8], "of": 8, "ask": "The setup is complete.", "answer_form": "", **more}
 
 
 def _about(home: Home, account: dict[str, Any], first: bool) -> dict[str, Any]:
@@ -215,7 +216,14 @@ def add_accounts(home: Home, kind: str, items: Any) -> list[str]:
     new, details = [], {}
     for item in items:
         name = interview.no_number(_name(item))
-        item = item if isinstance(item, dict) else {}
+        item = dict(item) if isinstance(item, dict) else {}
+        if "date" in item:  # The date belongs to the balance.
+            old = item.get("balance")
+            if old is None or (isinstance(old, dict) and old.get("date") not in (None, item["date"])):
+                raise SidonError(f'The date {item["date"]!r} has no balance. Write: {{"name": "{name}", "balance": {{"amount": "100.00", "date": "YYYY-MM-DD"}}}}.')
+            item["balance"] = {"amount": old.get("amount") if isinstance(old, dict) else old, "date": item.pop("date")}
+        if wrong := sorted(set(item) - {"name", "source", "currency", *interview.WORDS}):
+            raise SidonError(f"{wrong[0]!r} is not a detail of an account. Details: name, source, currency, {', '.join(interview.WORDS)}.")
         if name.casefold() in names:
             raise SidonError(f"There is already an account with the name {name!r}. Give this one another name.")
         source = item.get("source") or ("manual" if kind in ("property", "other-asset", "other-debt") else "statements")
@@ -231,6 +239,7 @@ def add_accounts(home: Home, kind: str, items: Any) -> list[str]:
         names.add(name.casefold())
         new.append({"id": key, "name": name, "kind": kind, "source": source, "opening": None})
         details[key] = interview.checked(home, {f: item[f] for f in interview.WORDS if f in item})
+        interview.check_type(kind, details[key].get("type"))
         if source == "manual" and item.get("currency"):
             new[-1]["currency"] = str(item["currency"]).upper()
     # Every item is right, so now it can be saved.
@@ -273,10 +282,13 @@ def day(home: Home, value: Any) -> str:
 def type_balance(home: Home, account_id: str, value: Any, on: Any, sure: bool = False) -> None:
     """A balance that the user types, for an account without statements. `sure`: the user said yes to a strange one."""
     account = home.account(account_id)
-    if account["source"] != "manual":
-        raise SidonError(f"{account['name']} uses statements, so its balance comes from them. Add a newer statement.")
     typed, date = amount(home, value), day(home, on)
-    if not sure and (question := plausible.doubt(home, account, typed, date)):
+    if account["source"] != "manual":
+        last = max((r["end"] for r in intake.store(home).values() if r["account"] == account_id), default="9999")
+        if typed or not account.get("closed") or date <= last:
+            raise SidonError(f"{account['name']} uses statements, so its balance comes from them. Add a newer statement."
+                             + (f" It is closed, so you can also say that nothing is left: 0, on a day after {day_name(last)}." if account.get("closed") else ""))  # fmt: skip
+    if not sure and account["source"] == "manual" and (question := plausible.doubt(home, account, typed, date)):
         raise SidonError(f"Sidon saved nothing yet. Ask the user: {question} If it is right, run the same command again with `--sure`.")
     interview.save_balance(home, account_id, typed, date)
 
@@ -442,6 +454,11 @@ def change_account(home: Home, account_id: str, field: str, given: list[str]) ->
         home.update_account(account_id, name=name)
     elif field == "closed":
         home.update_account(account_id, closed=None if value.casefold() == "no" else day(home, value))
+    elif field == "new":
+        # Before its first balance, a new account counts as 0. For an old account, nobody knows that.
+        if value.casefold() not in ("yes", "no"):
+            raise SidonError(f"Was {account['name']} opened when its first balance starts? Write yes or no: `sidon account {account_id} new yes`.")
+        home.update_account(account_id, new=value.casefold() == "yes" or None)
     elif field == "kind":
         side = next(s for s in (ASSET_KINDS, LIABILITY_KINDS) if account["kind"] in s)
         if value not in side:

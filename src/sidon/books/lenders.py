@@ -61,6 +61,7 @@ def borrow(entries: list[Entry], accounts: dict[str, chart.Real], first_ideas: d
             start = (date.fromisoformat(debt.opening_day) + timedelta(days=1)).isoformat()
             for x in _receivers(entries, owner, debt, debt.opening, start, debt.opening_day > oldest, first_ideas):
                 _settle(x, chart.LENT)
+                x.toward = debt.id
 
 
 def _settle(e: Entry, other: str) -> None:

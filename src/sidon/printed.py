@@ -17,6 +17,7 @@ from . import money
 from .months import day_shift
 from .readers import ReadError, auto, pdf_reader
 from .readers.dates import parse_date
+from .readers.numbers import number
 
 #: The labels of each detail. The first list that finds a value decides, because it is the clearest one.
 LABELS: dict[str, dict[str, tuple[str, ...]]] = {
@@ -42,10 +43,6 @@ FILL = r"(?:[^\w$\u20ac\u00a3\u00a5+-]|(?<=\s)-(?=\s)|\b(?i:is|of|on|by|was|the|
 PERCENT = r"(?<![\d.,])(?P<value>\d{1,2}(?:[.,]\d{1,5})?)\s?%"
 MONTH_YEAR = ((rf"{auto.MONTH},? \d{{4}}", ("%b %Y", "%B %Y")), (r"(?:0?[1-9]|1[0-2])/\d{4}", ("%m/%Y",)), (r"\d{4}-(?:0[1-9]|1[0-2])", ("%Y-%m",)))
 
-ENDS = re.compile(r"(?:ending(?: in| with)?|x{2,}|\*{2,}|\u2022{2,}|\u00b7{2,}|\.{3,}|#)[\s-]*(\d{3,4})(?!\d)", re.I)
-STARTS = re.compile(rf"(?:{'|'.join(form for form, _ in (*auto.FULL, *auto.SHORT))})\s")
-MONEY = re.compile(r"\d[.,]\d{2}(?!\d)")
-
 Cell = tuple[str, float, float]  # A text and its place on the row.
 
 
@@ -63,7 +60,7 @@ def details(path: Path, account: dict[str, Any], currency: str, start: str, end:
     for field, labels in LABELS.get(kind, {}).items():
         if kind == "bank" and "saving" not in str(account.get("details", {}).get("type", "")).casefold():
             continue
-        reader = {"rate": _rate, "ends": lambda t: _month(t, end, formats)}.get(field, lambda t: _amount(t, currency))
+        reader = {"rate": _rate, "ends": lambda t: _month(t, end, formats)}.get(field, lambda t: _whole(t, currency) if (kind, field) == ("loan", "payment") else _amount(t, currency))
         found = _one(rows, labels, reader, rate=field == "rate")
         if found is not None and not (field in ("limit", "payment") and found == 0 and (kind, field) != ("card", "payment")):
             out[field] = found
@@ -75,20 +72,6 @@ def details(path: Path, account: dict[str, Any], currency: str, start: str, end:
         if due is not None:
             out["due_day"] = due
     return out
-
-
-def number(rows: list[str]) -> str:
-    """The last digits of the account number, if the rows above the first transaction print only 1 of them."""
-    found = set()
-    for row in rows:
-        if STARTS.match(row) and MONEY.search(row):
-            break
-        if re.search(r"(?i)\b(?:to|from|transfers?|payments?|sent)\b", row):
-            continue  # Such a row names the other account of a move.
-        # A "#" or "..." can also stand in an address or before a page.
-        clear = re.search(r"(?i)\b(?:account|acct|card|loan|mortgage|number|ending)\b", row)
-        found |= {m[1][-4:] for m in ENDS.finditer(row) if clear or m[0][0] not in "#."}
-    return found.pop() if len(found) == 1 else ""
 
 
 def _cells(row: list[dict[str, Any]]) -> list[Cell]:
@@ -157,6 +140,20 @@ def _amount(text: str, currency: str) -> int | None:
         return abs(money.parse(found["value"].strip(), currency))
     except money.NotMoney:
         return None
+
+
+def _whole(text: str, currency: str) -> int | None:
+    """The payment of a loan. A table can print its parts first: principal, interest and then the whole payment. The parts lead
+    to the whole one. If the row has more than 1 amount and none is the sum of the others, Sidon asks."""
+    one = r"(?:[$\u20ac\u00a3\u00a5]\s?)?\d{1,3}(?:[.,'\u00a0]?\d{3})*[.,]\d{2}(?![\w/%]|[.,-]?\d)"
+    row = re.match(rf"{FILL}(?P<all>{one}(?:\s+{one})+)(?=\s|$)", text)
+    if not row:
+        return _amount(text, currency)
+    try:
+        parts = [v for m in re.finditer(one, row["all"]) if (v := abs(money.parse(m[0], currency)))]
+    except money.NotMoney:
+        return None
+    return parts[0] if len(parts) == 1 else max(parts) if parts and sum(parts) == 2 * max(parts) else None
 
 
 def _rate(text: str) -> str | None:

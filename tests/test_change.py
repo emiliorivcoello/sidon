@@ -38,9 +38,9 @@ def test_each_cent_has_a_reason(fund):
     keep(fund, "everyday", "2031-05-01", "2031-05-31", 100_000, [])
     keep(fund, "everyday", "2031-06-01", "2031-06-30", 100_000, [
         ("2031-06-01", "Salary", 300_000), ("2031-06-03", "Shop", -20_000), ("2031-06-10", "Transfer to Fund", -50_000), ("2031-06-12", "Transfer to a friend", -7_000)])  # fmt: skip
-    # The card prints its balance on 17 June. The shop on 20 June is spending of June, but the balance of June does not hold it.
+    # The shop on 29 June is spending of June, but the bank writes it down on 1 July. So the balance of June does not hold it.
     keep(fund, "card", "2031-05-18", "2031-06-17", 0, [("2031-06-02", "Shop", 1_000)])
-    keep(fund, "card", "2031-06-18", "2031-07-17", 1_000, [("2031-06-20", "Shop", 4_000)])
+    keep(fund, "card", "2031-06-18", "2031-07-17", 1_000, [("2031-06-29", "Shop", 4_000, "2031-07-01")])
     keep(fund, "fund", "2031-05-01", "2031-05-31", 900_000, [], closing=900_000)
     keep(fund, "fund", "2031-06-01", "2031-06-30", 900_000, [("2031-06-11", "Contribution", 50_000, "", "transfer"), ("2031-06-15", "Employer contribution", 12_500, "", "transfer")], closing=970_000)
     approve(fund)
@@ -94,7 +94,7 @@ def test_a_file_that_ends_at_noon(two):
     keep(two, "everyday", "2031-06-30", "2031-07-19", 10_000, [("2031-06-30", "Morning shop", -100), ("2031-06-30", "Evening shop", -40), ("2031-07-02", "Shop", -5)])
     approve(two)
     result = systems(two)
-    assert parts(result) == {"kept": -140, "dates": 40} and parts(result, "2031-07") == {"kept": -5, "dates": -40}
+    assert parts(result) == {"kept": -140} and parts(result, "2031-07") == {"kept": -5}
 
 
 def test_a_month_without_every_balance_has_no_reasons(two):

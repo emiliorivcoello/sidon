@@ -47,6 +47,12 @@ def day_shift(day: str, steps: int) -> str:
     return (date.fromisoformat(day) + timedelta(days=steps)).isoformat()
 
 
+def month_before(day: str) -> str:
+    """The same day 1 month earlier. The last day of a month gives the last day of the month before it."""
+    last = last_day(shift(of(day), -1))
+    return last if day == last_day(of(day)) else min(last, f"{last[:8]}{day[8:]}")
+
+
 def days_apart(a: str, b: str) -> int:
     return abs((date.fromisoformat(a) - date.fromisoformat(b)).days)
 

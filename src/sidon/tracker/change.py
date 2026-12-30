@@ -3,7 +3,7 @@
 """Why the net worth changed since the month before.
 
 The balances say how much it changed. The lines say why. Both rarely agree by themselves: an
-investment moves without a line, and a card prints its balance in the middle of a month. Here each
+investment moves without a line, and a purchase can reach the balance in the next month. Here each
 cent of the change gets 1 of 5 reasons, so the reasons always add up to the change."""
 
 from __future__ import annotations
@@ -13,20 +13,21 @@ from itertools import pairwise
 from typing import Any
 
 from ..home import MARKET_KINDS, is_liability
+from ..months import of
 
 
-def changes(accounts: dict[str, Any], statements: list[dict[str, Any]], lines: list[dict[str, Any]],
-            balances: dict[str, Any], months: dict[str, Any], duplicates: set[str],
-            falls: dict[str, list[tuple[str, int]]]) -> dict[str, Any]:  # fmt: skip
+def changes(accounts: dict[str, Any], lines: list[dict[str, Any]], balances: dict[str, Any], months: dict[str, Any],
+            falls: dict[str, list[tuple[str, int]]], new: dict[str, int]) -> dict[str, Any]:  # fmt: skip
     """For each month in which it and the month before have a balance for every account:
 
     - `kept`: income minus spending, as the month shows it.
     - `value`: what an investment or a property gained or lost by itself.
     - `one_side`: transfers whose other half no account shows. `moves` has their ids.
-    - `dates`: lines that count in one month and are in the printed balance of another one.
+    - `dates`: lines that count in one month and are in the balance of another one.
     - `no_reason`: a balance that moved, and no line says why. A typed balance or a missing statement does this.
 
-    `falls` has the typed balances of loans that a payment explains.
+    `falls` has the typed balances of loans that a payment explains. `new` has the accounts that did not exist before their first
+    balance, with the money that a loan paid out on that day.
     """
     mine = defaultdict(list)
     for x in lines:
@@ -35,14 +36,16 @@ def changes(accounts: dict[str, Any], statements: list[dict[str, Any]], lines: l
     out: dict[str, Any] = {}
     for last, month in pairwise(sorted(balances)):
         before, now = balances[last], balances[month]
-        if len(before) < len(accounts) or len(now) < len(accounts):
+        if any(i not in new for i in accounts if i not in before or i not in now):
             continue
         change = value = one_side = no_reason = 0
         moves: list[str] = []
         for i, account in accounts.items():
+            if i not in now:
+                continue
             side = -1 if is_liability(account) else 1
-            step = side * (now[i]["amount"] - before[i]["amount"])
-            held = [x for x in mine[i] if before[i]["date"] < x["counts_from"] <= now[i]["date"]]
+            step = side * (now[i]["amount"] - (before[i]["amount"] if i in before else 0))
+            held = [x for x in mine[i] if of(x["counts_from"]) == month]
             rest = step - sum(x["flow"] for x in held)
             change += step
             value += sum(x["flow"] for x in held if x["category"] == "Value change")
@@ -51,22 +54,9 @@ def changes(accounts: dict[str, Any], statements: list[dict[str, Any]], lines: l
             if account["kind"] in MARKET_KINDS:
                 value += rest
             else:
-                own = [s for s in statements if s["account"] == i]
-                late = [side * after_print(own, mine[i], day, duplicates) if day > account["opening"]["date"] else 0 for day in (before[i]["date"], now[i]["date"])]
-                paid_back = sum(fall for day, fall in falls.get(i, []) if before[i]["date"] < day <= now[i]["date"])
-                no_reason += rest - late[0] + late[1] - paid_back
+                no_reason += rest - sum(fall for day, fall in falls.get(i, []) if of(day) == month) + (0 if i in before else new[i])
         seen = months.get(month, {"income": 0, "spending": {}})
         kept = seen["income"] - sum(seen["spending"].values())
         out[month] = {"change": change, "kept": kept, "value": value, "one_side": one_side,
                       "dates": change - kept - value - one_side - no_reason, "no_reason": no_reason, "moves": moves}  # fmt: skip
     return out
-
-
-def after_print(statements: list[dict[str, Any]], lines: list[dict[str, Any]], day: str, duplicates: set[str]) -> int:
-    """What the printed balance of a day does not hold yet. A file can end at noon, and the next file has the afternoon."""
-    source = [s for s in sorted(statements, key=lambda s: (s["end"], s["start"])) if day in s["printed"]]
-    if not source:
-        return 0
-    s = source[-1]
-    there = sum(x["change"] for x in s["lines"] if min(max(x["posted"], s["start"]), s["end"]) == day and x["id"] not in duplicates)
-    return sum(x["change"] for x in lines if x["counts_from"] == day) - there

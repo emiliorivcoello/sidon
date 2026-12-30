@@ -40,6 +40,8 @@ Read every line that is not a generated file. Answer these questions for yoursel
 | Are the tests honest? | A new test fails without the change. No test is gone, weaker or skipped |
 | Is there private data? | Names, real banks, real amounts, pictures, PDF files, and the commit messages. Open each picture. Run `python3 tools/scan_private.py --history origin/main..proposal` from the copy with the main version |
 | Is the license correct? | `LICENSE`, `NOTICE.md`, the copyright lines and the link to the source on the page do not change. Code, pictures or fonts of other people have a source and a license that fits with AGPL 3.0. The box about the license in the form has a check mark |
+| Where and how did AI help? | The author says it in the form: each part, what the AI did, and what a person checked. "Some AI" or no answer is not enough. Then ask. Look twice at a part that no person checked |
+| Does it follow the design? | `DESIGN.md`, if a screen changes. The test `tests/test_design.py` is not weaker |
 | Does it fit the rules? | `CONTRIBUTING.md`: 1 idea, the line `**Numbers:**`, no reader for a real bank |
 
 ## 3. Try it, only if it is safe
@@ -49,13 +51,14 @@ run all tests, build the demo with the main version and with the proposal, and l
 
 ## 4. Tell the maintainer
 
-Use this form, with at most 150 words. Put a link to the pull request in it:
+Use this form, with at most 170 words. Put a link to the pull request in it:
 
 1. **My advice:** accept, ask for a change, or say no. 1 sentence with the reason.
 2. **What it does** for a user of Sidon, in 1 or 2 sentences.
 3. **Numbers:** no number changes, or which one and why.
 4. **Safety and private data:** what you looked at, and what you found.
-5. **What I did not check.**
+5. **AI:** where and how the author used it, and what a person checked.
+6. **What I did not check.**
 
 Then ask what to do. After a clear yes:
 

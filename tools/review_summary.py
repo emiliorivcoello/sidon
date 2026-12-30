@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import os
 import re
 import subprocess
 import sys
@@ -408,7 +409,19 @@ def compare_numbers(before: Path | None, after: Path | None) -> tuple[str, list[
 # The full text
 
 
-def summary(repo: Path, base: str, head: str, before: Path | None = None, after: Path | None = None) -> str:
+def about_ai(text: str) -> str:
+    """Does the author say where and how AI helped? The answer itself is on the page of the pull request."""
+    part = re.search(r"(?ims)^#+[^\n]*\bAI\b[^\n]*\n(.*?)(?=^#+ |\Z)", re.sub(r"<!--.*?-->", "", text.replace("\r\n", "\n"), flags=re.S))
+    said = part[1] if part else ""
+    if re.search(r"(?i)\bno AI\b", said):
+        return "The author says that no AI helped."
+    empty = [name for name in ("Where", "How", "Checked by a person") if not re.search(rf"(?i)\b{name}\b[:* \t]*[^\s:*]", said)]
+    if empty:
+        return f"The author does not say this yet: {', '.join(empty).lower()}. Ask before you accept."
+    return "The author says where and how AI helped, and what a person checked. Read it on the page of the pull request."
+
+
+def summary(repo: Path, base: str, head: str, before: Path | None = None, after: Path | None = None, body: str | None = None) -> str:
     found = changes(repo, base, head)
     if not found:
         return "# What this pull request changes\n\nIt changes no file."
@@ -429,6 +442,7 @@ def summary(repo: Path, base: str, head: str, before: Path | None = None, after:
            f"- **Parts:** {', '.join(sorted(groups, key=order.__getitem__))}.",
            f"- **Tests:** {test_line}",
            f"- **Numbers in the demo:** {number_line}",
+           *([f"- **AI:** {about_ai(body)}"] if body is not None else []),
            f"- **Look closely:** {count(len(look), 'point')}." if look else "- **Look closely:** This program found nothing special.",
            ]  # fmt: skip
     if look:
@@ -452,7 +466,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", type=Path, help="also add the text to this file")
     args = p.parse_args(argv)
     try:
-        text = summary(args.repo, args.base, args.head, args.before, args.after)
+        text = summary(args.repo, args.base, args.head, args.before, args.after, os.environ.get("PULL_REQUEST_TEXT"))
     except Exception as exc:  # This text is help, not a check. It must never stop a pull request.
         text = f"# What this pull request changes\n\nThe summary did not work ({type(exc).__name__}). Ask your AI assistant to review the pull request."
     print(text)

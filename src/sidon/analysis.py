@@ -14,7 +14,8 @@ from typing import TYPE_CHECKING, Any
 
 from . import forecast, money, regular
 from .home import Home, SidonError, is_liability
-from .months import day_name, day_shift, name, of, shift
+from .months import day_name, day_shift, days_apart, name, of, shift
+from .readers.moves import BACK
 from .setup_flow import EVERY
 
 if TYPE_CHECKING:
@@ -37,7 +38,7 @@ def percent(part: float, whole: float) -> int:
 def before(page: Page, month: str, count: int = 3) -> list[str]:
     """The months just before this one, the newest last. A gap, or a month with a missing statement, ends the list."""
     out: list[str] = []
-    while len(out) < count and (last := shift(out[0] if out else month, -1)) in page.months and not page.not_complete(last):
+    while len(out) < count and (last := shift(out[0] if out else month, -1)) in page.months and not page.not_complete(last, spending=True):
         out.insert(0, last)
     return out
 
@@ -109,6 +110,9 @@ def _debt(page: Page, month: str, account: dict[str, Any], owed: int) -> dict[st
         row["interest_each_month"] = round(owed * float(d["rate"]) / 1200)
         if d.get("payment") and account["kind"] != "card":
             row["ends"] = _end(month, owed, float(d["rate"]) / 1200, d["payment"])
+            before_it = page.tracker["balances"].get(shift(month, -1), {}).get(account["id"], {}).get("amount", 0)
+            if row["ends"] == "never" and owed < before_it:
+                del row["ends"]  # The debt goes down, so this payment is not the whole one.
     return row
 
 
@@ -127,7 +131,7 @@ def facts(page: Page, month: str) -> list[dict[str, str]]:
 
     While a statement is missing, the spending can only grow. So Sidon does not say "less than usual" then."""
     n = numbers(page, month)
-    whole = not n["not_complete"]
+    whole = not page.not_complete(month, spending=True)
     out: list[dict[str, str]] = []
     show = lambda v: money.show(abs(v), page.currency)  # noqa: E731
 
@@ -152,7 +156,8 @@ def facts(page: Page, month: str) -> list[dict[str, str]]:
             add("good", "\U0001f4c9", f"{c['name']}: {show(c['more_than_usual'])} less than usual",
                 f"{show(max(c['amount'], 0))} in {name(month)}. The average of {span} is {show(c['usual'])}.")  # fmt: skip
     if "kept_percent" in n and whole:
-        usual = f" Over {span}, it was {n['usual_kept_percent']}%." if len(past) > 1 and "usual_kept_percent" in n else ""
+        before_it = n.get("usual_kept_percent", 0)
+        usual = f" In {span}, you {'kept' if before_it >= 0 else 'spent more than you got, by'} {abs(before_it)}% of your income." if len(past) > 1 and "usual_kept_percent" in n else ""
         if n["kept"] >= 0:
             add("good" if n["kept_percent"] >= n.get("usual_kept_percent", 0) and usual else "info", "\U0001f4b0", f"You kept {n['kept_percent']}% of your income",
                 f"That is {show(n['kept'])} of {show(n['income'])}.{usual}")  # fmt: skip
@@ -171,7 +176,7 @@ def facts(page: Page, month: str) -> list[dict[str, str]]:
         up = p["growth_this_month"] >= 0
         add("good" if up else "info", "\U0001f331", f"Your investments {'grew' if up else 'lost'} {show(p['growth_this_month'])}",
             f"You put in {show(p['put_in_this_month'])} in {name(month)}." if p["put_in_this_month"] > 0 else
-            f"You took out {show(p['put_in_this_month'])} in {name(month)}." if p["put_in_this_month"] < 0 else "No new money went in.")  # fmt: skip
+            f"You took out {show(p['put_in_this_month'])} in {name(month)}." if p["put_in_this_month"] < 0 else "The statements show no new money.")  # fmt: skip
     if big := max((x for x in _spent(page, month) if not _bill(page, x)), key=lambda x: -x["flow"], default=None):
         add("info", "\U0001f9fe", f"The largest purchase was {show(big['flow'])}", f"{page.shop(big)}, {big['category']}.")
     order = {"watch": 0, "good": 1, "info": 2}
@@ -192,7 +197,7 @@ def _bills(page: Page, month: str, past: list[str], show: Any) -> list[dict[str,
     for b in page.bills:
         times = regular.paid(page, b)
         now, usual = times.get(month, ("", 0))[1], average([times[m][1] for m in past if m in times])
-        if not now and EVERY[b["every"]] >= 12 and not page.not_complete(month):
+        if not now and EVERY[b["every"]] >= 12 and not page.not_complete(month, spending=True):
             out.append({"kind": "watch", "icon": "\U0001f50d", "title": f"No payment for {b['name']}", "text": f"Sidon found no payment for this bill in {name(month)}."})
         elif len(past) > 1 and usual and now > usual * 1.15:
             out.append({"kind": "watch", "icon": "\U0001f4c8", "title": f"{b['name']} cost more than usual", "text": f"{show(now)} in {name(month)}. The average before is {show(usual)}."})
@@ -235,6 +240,12 @@ def _gone(page: Page, month: str, show: Any) -> list[dict[str, str]]:
     The other half can come some days later. So Sidon waits until the statements of all accounts reach these days."""
     reach = min((day for i, day in page.reach.items() if not page.accounts[i].get("closed")), default="")
     found = sorted((x for x in page.lines[month] if x.get("alone") and x["flow"] < 0 and day_shift(x["date"], WAIT) <= reach), key=lambda x: x["flow"])
+    # A deposit that the bank sent back did not leave: the same account shows the same amount again.
+    again = [x for m in (shift(month, -1), month, shift(month, 1)) for x in page.lines.get(m, []) if x.get("alone") and x["flow"] > 0]
+    for x in [x for x in found if re.search(BACK, x["text"], re.I)]:
+        if twin := next((y for y in again if y["account"] == x["account"] and y["flow"] == -x["flow"] and days_apart(x["date"], y["date"]) <= WAIT), None):
+            again.remove(twin)
+            found.remove(x)
     if not found:
         return []
     what = found[0]["text"] + (f" and {len(found) - 1} more" if len(found) > 1 else "")
@@ -246,8 +257,8 @@ def _cash(page: Page, month: str, past: list[str], show: Any) -> list[dict[str, 
     """How long the money in the bank lasts. The payments of loans are not spending, but they need cash too."""
     seen = page.tracker["balances"].get(month, {})
     cash = sum(v["amount"] for i, v in seen.items() if page.accounts[i]["kind"] == "bank")
-    loans = sum(a.get("details", {}).get("payment") or 0 for i, a in page.accounts.items() if i in seen and is_liability(a) and a["kind"] != "card" and not a.get("closed"))
-    whole = [m for m in [*past, month] if not page.not_complete(m)]
+    loans = sum(a.get("details", {}).get("payment") or 0 for i, a in page.accounts.items() if i in seen and seen[i]["amount"] > 0 and is_liability(a) and a["kind"] != "card" and not a.get("closed"))
+    whole = [m for m in [*past, month] if not page.not_complete(m, spending=True)]
     need = average([sum(page.flow(m)[1].values()) - _in_payments(page, m) for m in whole or [month]]) + loans
     if cash <= 0 or need <= 0:
         return []

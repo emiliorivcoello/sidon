@@ -7,7 +7,7 @@ from __future__ import annotations
 import pytest
 from conftest import approve, keep, systems
 
-from sidon import analysis, dashboard, guess, regular
+from sidon import analysis, dashboard, guess, regular, year
 from sidon.months import between, last_day
 
 MONTHS = between("2031-01", "2031-06")
@@ -83,10 +83,17 @@ def test_a_bill_on_1_may_and_31_may(look):
     (["2031-01-30", "2031-03-02", "2031-03-30", "2031-04-30"], ["2031-01", "2031-02", "2031-03", "2031-04"]),
     (["2031-01-01", "2031-01-31", "2031-03-01", "2031-03-31"], ["2031-01", "2031-02", "2031-03", "2031-04"]),
     (["2031-01-10", "2031-01-12", "2031-03-10"], ["2031-01", "2031-03"]),
+    (["2031-01-30", "2031-03-01", "2031-04-01", "2031-05-01"], ["2031-02", "2031-03", "2031-04", "2031-05"]),
+    (["2031-01-01", "2031-01-31", "2031-02-28", "2031-04-01"], ["2031-01", "2031-02", "2031-03", "2031-04"]),
+    (["2031-01-28", "2031-02-28", "2031-03-31", "2031-05-02", "2031-05-28"], ["2031-01", "2031-02", "2031-03", "2031-04", "2031-05"]),
+    (["2031-01-01", "2031-02-01", "2031-03-01", "2031-03-31", "2031-04-30", "2031-05-31", "2031-06-30"], ["2031-01", "2031-02", "2031-03", "2031-04", "2031-05", "2031-06", "2031-07"]),
+    (["2031-01-05", "2031-02-05", "2031-03-05", "2031-04-20", "2031-05-20", "2031-06-20"], ["2031-01", "2031-02", "2031-03", "2031-04", "2031-05", "2031-06"]),
+    (["2031-01-03", "2031-01-28", "2031-02-03", "2031-02-28", "2031-03-03", "2031-03-28"], None),
 ])  # fmt: skip
 def test_which_month_a_payment_is_for(look, days, months):
     page = look({"Rent": [(d, 1_000) for d in days]}, [{"name": "Rent", "amount": 1_000, "every": "month", "day": 1, "match": "Rent"}])
-    assert list(regular.paid(page, page.bills[0])) == months
+    found = regular.paid(page, page.bills[0])
+    assert list(found) == months if months else sum(v for _, v in found.values()) == 1_000 * len(days)
 
 
 def test_a_bill_that_stopped(look):
@@ -106,9 +113,32 @@ def test_a_new_price(look):
     assert found["Demo Stream costs more now"] == "$15.99 on 9 Jun 2031. The payment before was $12.99." and seen(page)["Demo Stream"] == ("month", 1_599, False)
 
 
+@pytest.mark.parametrize(("amounts", "usual"), [
+    ([8_000, 8_000, 8_800, 8_000], 8_000), ([8_000, 8_000, 8_800, 8_000, 8_000], 8_000), ([8_000, 8_800, 8_000, 8_000], 8_000), ([8_800, 8_000, 8_000, 8_000], 8_000),
+    ([8_000, 8_000, 8_800, 8_800], None), ([8_000, 8_000, 20_000, 8_000], None), ([8_000, 9_000, 8_800, 8_000], None), ([8_000, 8_800, 8_000], None),
+])  # fmt: skip
+def test_1_higher_payment_does_not_end_a_bill(look, amounts, usual):
+    """A phone bill of 80 has 1 month with 88. The next one is 80 again."""
+    page = look({"Sample Talk 0042": each(9, *amounts)}, months=MONTHS[: len(amounts)])
+    assert seen(page, MONTHS[len(amounts) - 1]) == ({"Sample Talk": ("month", usual, True)} if usual else {})
+
+
 def test_1_company_with_2_payments(look):
     page = look({"Sample Apps": sorted(each(3, 999, 999, 999, 999, 999, 999) + each(17, 299, 299, 299, 299, 299, 299))})
     assert sorted(b.usual for b in regular.find(page, "2031-06")) == [299, 999]
+
+
+def test_a_bill_with_2_spellings(look):
+    page = look({"EXAMPLEPLUS 800-555-0100": [("2031-01-09", 1_200), ("2031-04-09", 1_200)], "EXAMPLE PLUS SHELBY": [("2031-02-09", 1_200), ("2031-03-09", 1_200)],
+                 "Pl*Sampleproperty Web Pmts 9Xr449 Web ID: 1": each(1, 90_000, 90_000), "Pl*Sampleproperty Web Pmts Qfdx99 Web ID: 1": each(1, 90_000, 90_000, first="2031-03")}, months=MONTHS[:4])  # fmt: skip
+    assert sorted((b.every, b.usual, len(b.amounts)) for b in regular.find(page, "2031-04")) == [("month", 1_200, 4), ("month", 90_000, 4)]
+
+
+def test_the_year_shows_each_bill_of_1_shop(look):
+    page = look({"Example Store": sorted([*each(5, *[2_800] * 6), *each(12, *[1_500] * 6), *each(20, *[1_000] * 6)])})
+    found = year.readable(page, "2031")["regular_bills"]
+    assert [(b["each_time"], b["every"], b["in_12_months"], b["paid_in_these_months"]) for b in found] == [
+        ("$28.00", "month", "$336.00", "$168.00"), ("$15.00", "month", "$180.00", "$90.00"), ("$10.00", "month", "$120.00", "$60.00")]
 
 
 def test_each_quarter_each_year_and_every_2_weeks(look):

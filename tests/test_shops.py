@@ -18,6 +18,11 @@ from sidon.shops import names
     ("Checkcard 0612 Sample Garden Ref 88121", "Sample Garden"), ("Direct debit: SAMPLE POWER 8812031", "SAMPLE POWER"), ("7-Eleventh 34211", "7-Eleventh"), ("F34211 Demo Fuel", "Demo Fuel"),
     ("Demo*Noodles 4411", "Demo*Noodles"), ("Exampleton1234", "Exampleton"), ("DEMO.EXAMPLE/BILL 2X4AB9", "DEMO.EXAMPLE/BILL"), ("Online payment to Demo Fund 1234", "Demo Fund"),
     ("Online transfer to Demo Fund REF 991", "Online transfer to Demo Fund"), ("Card Kingdom 12", "Card Kingdom"), ("\u898b\u672c\u5e97 12", "\u898b\u672c\u5e97"), ("Sample Mart Aug 14", "Sample Mart"),
+    ("AplPay 7 EXAMPLE HARBOR", "7 EXAMPLE HARBOR"), ("AplPay 12 HARBOR DELI", "12 HARBOR DELI"), ("7 HARBOR EXAMPLE", "7 HARBOR EXAMPLE"), ("Purchase 12 HARBOR EXAMPLE", "HARBOR EXAMPLE"), ("4417 HARBOR EXAMPLE", "HARBOR EXAMPLE"),
+    ("EXAMPLE CAFE SPRINGFIELD", "EXAMPLE CAFE SPRINGFIELD"), ("AplPay EXAMPLE CAFE SPRINGFIELD", "EXAMPLE CAFE SPRINGFIELD"), ("Demopay 4417", "Demopay"),
+    ("Pl*Exampleproperty Web Pmts 9Xr449 Web ID: 1", "Pl*Exampleproperty Web Pmts"), ("Pl*Exampleproperty Web Pmts Qfdx99 Web ID: 1", "Pl*Exampleproperty Web Pmts"), ("Pl*Exampleproperty Web Pmts X4rt9q Web ID: 1", "Pl*Exampleproperty Web Pmts"),
+    ("Studio54 Example", "Studio54 Example"), ("Sample B2B Tools", "Sample B2B Tools"),
+    ("EXAMPLE TRIP HTTPS://HELP.EXAMPLE.CO", "EXAMPLE TRIP"), ("EXAMPLE TRIP HTTPS://HELP.EXAMPLE.COCA", "EXAMPLE TRIP"), ("AplPay Example Trip help.example.com CA", "Example Trip"), ("Example.com order", "Example.com order"),
 ])  # fmt: skip
 def test_the_name_of_the_shop(text, name):
     assert names([text]) == {text: name}
@@ -37,6 +42,9 @@ def test_the_lines_of_the_user_show_what_a_place_is():
     # A word after the number of a store is a place too. "Books" is the end of many shops, but it says what they sell.
     found = names(["Demo Noodle Bar 12 OGDEN", "Specimen Taxi 14 OGDEN", "Sample Studio OGDEN", "Sample Studio 7", "Amber Books", "Cedar Books", "Orchid Books", "Amber Garden", "Cedar Garden", "Orchid Garden"])
     assert found["Sample Studio OGDEN"] == found["Sample Studio 7"] == "Sample Studio" and found["Amber Books"] == "Amber Books" and found["Orchid Garden"] == "Orchid Garden"
+    # The short name of a state is a place too, if 3 shops have it.
+    found = names([*(f"{e} NY" for e in ends), "Sample Studio NY", "Sample Studio"])
+    assert found["Sample Studio NY"] == "Sample Studio"
     # 2 shops are not enough to know that a word is a place.
     alone = ["Demo Studio North", "Demo Studio South", "Sample Books North", "Sample Books South"]
     assert names(alone) == {t: t for t in alone}
@@ -111,3 +119,38 @@ def test_a_long_list_is_short(two, capsys):
     systems(two)
     [group] = json.loads(run(capsys, "review"))["not_clear"]
     assert group["times"] == 40 and len(group["texts"]) == 7 and group["texts"][-1] == "and 34 more"
+
+
+def test_a_code_that_changes_each_time_is_no_name():
+    texts = ["Example Labs Ab-Txgekdn", "Example Labs Ab-Qrvwoxz", "Example Labs Ab-Hhplmzi", "Sample Studio Garden", "Sample Studio Window", "Sample Studio Orange"]
+    found = names(texts)
+    assert {found[t] for t in texts[:3]} == {"Example Labs"} and [found[t] for t in texts[3:]] == texts[3:]
+    assert names(texts[:2]) == {t: t for t in texts[:2]}  # 2 times can be 2 names.
+
+
+def test_words_that_the_card_adds_to_each_shop():
+    """6 shops end with the same words, so these words are not a name. "Car wash" says what a shop sells."""
+    shops = ["Example Foods", "Sample Lantern", "Harbor Diner", "Demo Fable", "Orchid House", "Amber Lane"]
+    texts = [f"{s} paid with my phone" for s in shops]
+    assert list(names(texts).values()) == shops
+    assert names(texts[:5]) == {t: t for t in texts[:5]}
+    washes = [f"{s} car wash" for s in shops]
+    assert names(washes) == {t: t for t in washes}
+
+
+def test_a_name_that_the_bank_prints_2_times():
+    assert names(["HARBOR DINER HARBOR DINER SHELBY EX", "Example Example Foods", "New New Garden Demo"]) == {
+        "HARBOR DINER HARBOR DINER SHELBY EX": "HARBOR DINER", "Example Example Foods": "Example Example Foods", "New New Garden Demo": "New New Garden Demo"}  # fmt: skip
+
+
+def test_1_rule_for_a_delivery_service(two, capsys):
+    keep(two, "everyday", "2031-06-01", "2031-06-30", 100_000, [
+        ("2031-06-02", "DEMODASH *FABLE HOUSE", -1_000), ("2031-06-03", "DEMODASH *ORCHID", -2_000), ("2031-06-04", "DEMODASH *AMBER LANE", -3_000), ("2031-06-05", "DEMOPAY *CEDAR", -100)])  # fmt: skip
+    approve(two)
+    systems(two)
+    [start] = json.loads(run(capsys, "review"))["same_start"]
+    assert (start["text"], start["shops"]) == ("DEMODASH *", 3) and "60.00" in start["sum"]
+    run(capsys, "rule", '{"DEMODASH *": "Eating out"}')
+    systems(two)
+    left = json.loads(run(capsys, "review"))
+    assert [g["text"] for g in left["not_clear"]] == ["CEDAR"] and "same_start" not in left

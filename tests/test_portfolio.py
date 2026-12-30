@@ -144,3 +144,22 @@ def test_the_page_of_the_demo(demo_once):
         assert text in page
 
 
+
+
+def test_the_title_of_the_chart_says_what_it_shows(fund):
+    may_and_june(fund)
+    page = dashboard.Page(fund)
+    assert "Value and money put in" in dashboard._portfolio(page, "2031-06")
+    setup_flow.add_accounts(fund, "investment", [{"name": "Coins", "source": "manual", "balance": {"amount": "10.00", "date": "2031-05-31"}}])
+    approve(fund)
+    systems(fund)
+    html = dashboard._portfolio(dashboard.Page(fund), "2031-06")
+    assert "Value by month" in html and "money put in</h3>" not in html
+
+
+@pytest.mark.parametrize(("end", "percent", "color"), [(997, "\u22120.3%", "--bad"), (1_270, "+27%", "--good"), (1_000, ">0%", "--good")])
+def test_a_small_loss_is_not_0_percent(fund, end, percent, color):
+    may_and_june(fund, ends=(1_000, end))
+    page = dashboard.Page(fund)
+    html = dashboard._portfolio(page, "2031-06")
+    assert percent in html and f"var({color})" in html.split("Put in")[1].split("In percent")[0]

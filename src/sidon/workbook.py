@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 from collections import defaultdict
+from copy import copy
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -18,7 +19,7 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE, Cell
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from . import interview, money, year
+from . import design, interview, money, year
 from .dashboard import Page
 from .home import Home, SidonError, is_liability
 from .months import day_name, name, shift
@@ -29,7 +30,9 @@ TABS = ("Balances", "One-Time Expenses", "Cash Flow", "Recurring Expenses", "Sum
 LONG = ("Transactions", "Ledger")
 #: Form 14 of a spreadsheet: the program shows a date as the computer of the user writes dates.
 DATE = "mm-dd-yy"
-HEAD, HEAD_FILL = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="1F4E79")
+BRAND, ON_BRAND = design.excel("--fill"), design.excel("--on-fill")
+HEAD, HEAD_FILL, HEAD_PLACE = Font(bold=True, color=ON_BRAND), PatternFill("solid", fgColor=BRAND), Alignment(wrap_text=True, vertical="top")
+LEFT = Alignment(horizontal="left")
 
 
 def put(cell: Cell, value: Any) -> None:
@@ -68,14 +71,18 @@ def write(home: Home) -> Path:
 
     def fill(tab: str, header: list[str], rows: list[list[Any]], amounts: set[int]) -> None:
         sheet = sheets[tab]
+        day: Cell | None = None
         for n, row in enumerate([header, *rows], 1):
             for column, x in enumerate(row, 1):
                 cell = sheet.cell(n, column)
                 put(cell, x)
                 if n == 1:
-                    cell.font, cell.fill, cell.alignment = HEAD, HEAD_FILL, Alignment(wrap_text=True, vertical="top")
+                    cell.font, cell.fill, cell.alignment = HEAD, HEAD_FILL, HEAD_PLACE
                 elif isinstance(x, date):
-                    cell.number_format, cell.alignment = DATE, Alignment(horizontal="left")
+                    # A copy of the look of the first date. To set the same look again for each of 10,000 dates takes much longer.
+                    if day is None:
+                        cell.number_format, cell.alignment, day = DATE, LEFT, cell
+                    cell._style = copy(day._style)
                 elif column in amounts:
                     cell.number_format = number
         for column in range(1, len(header) + 1):

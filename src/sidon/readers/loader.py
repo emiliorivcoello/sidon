@@ -16,6 +16,7 @@ from .. import money
 from ..home import Home, SidonError, read_json
 from . import csv_reader, pdf_reader
 from .base import ReadError, Statement
+from .numbers import numbers
 
 TYPES = {"csv": csv_reader, "pdf-text": pdf_reader, "pdf-columns": pdf_reader}
 #: These hold a list. One text alone means a list with one text.
@@ -25,7 +26,7 @@ LISTS = ("detect", "ignore", "date_formats", "period_formats")
 OPTIONS = {"id", "account", "type", "detect", "date_formats", "month_names", "decimal", "amount_means", "balance_means", "cr_means", "shares_file", "hints", "columns"}
 CSV_ONLY = {"types", "skip_rows", "header", "delimiter", "encoding", "ignore"}
 PDF_ONLY = {"period", "period_formats", "days", "opening", "closing", "line", "sections", "start_after", "stop_at", "text_continues", "sign_from_balance", "holdings",
-            "date_once_per_day", "row_tolerance", "totals"}  # fmt: skip
+            "date_once_per_day", "row_tolerance", "totals", "near", "number", "money_out", "only"}  # fmt: skip
 
 
 def load_readers(home: Home) -> dict[str, dict[str, Any]]:
@@ -62,6 +63,10 @@ def find_readers(home: Home, path: Path, account: str | None = None) -> list[dic
     kind = "pdf" if path.suffix.lower() == ".pdf" else "csv"
 
     @cache
+    def printed() -> list[str]:
+        return numbers([" ".join(r.split()) for r in "\n".join(pdf_reader.page_texts(path)).splitlines()], 99)
+
+    @cache
     def text(encoding: str | None) -> str:
         try:
             return " ".join(head(path, encoding).split())
@@ -71,9 +76,16 @@ def find_readers(home: Home, path: Path, account: str | None = None) -> list[dic
     def fits(spec: dict[str, Any]) -> bool:
         wanted = [" ".join(str(d).split()) for d in spec.get("detect") or []]
         return (any(wanted) and spec["type"].split("-")[0] in (kind, "python") and account in (None, spec["account"])
-                and all(d in text(spec.get("encoding")) for d in wanted))  # fmt: skip
+                and all(d in text(spec.get("encoding")) for d in wanted) and (kind != "pdf" or not spec.get("number") or any(n.endswith(str(spec["number"])) for n in printed())))  # fmt: skip
 
     found = [spec for spec in load_readers(home).values() if fits(spec)]
+    # 2 accounts can have the same last 4 digits. Then the reader that knows more digits of this number is right.
+    marks = [str(s.get("number") or "") for s in found]
+    found = [s for s, mark in zip(found, marks, strict=True) if not any(mark and other != mark and other.endswith(mark) for other in marks)]
+    if kind == "csv" and len(found) > 1:
+        # A bank can have a short and a long form, and the short names of the columns start the long ones. The exact row counts.
+        rows = {" ".join(r.split()) for r in head(path).splitlines()[:40]}
+        found = [s for s in found if any(" ".join(str(d).split()) in rows for d in s["detect"])] or found
     if not found:
         head(path)  # It raises an error with the cause when nobody can read the file, such as a scan.
     if len(found) > 1 and all(s.get("shares_file") for s in found) and len({s["account"] for s in found}) == len(found):

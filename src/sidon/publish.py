@@ -12,7 +12,7 @@ import re
 import shutil
 from pathlib import Path
 
-from . import NOTICE, SOURCE, crypt, dashboard, guard, passcode
+from . import NOTICE, SOURCE, app, crypt, dashboard, design, guard, passcode
 from .home import Home, SidonError, repo_root, write_text
 
 ASSETS = Path(__file__).parent / "assets"
@@ -30,7 +30,7 @@ def lock(html: str, digits: str, code: str) -> str:
         "SALT": base64.b64encode(salt).decode(), "ROUNDS": str(crypt.ITERATIONS),
         "DATA": base64.b64encode(data).decode(), "DIGITS": str(passcode.DIGITS),
         "CODE_LENGTH": str(passcode.CODE_LENGTH), "CODE_LETTERS": passcode.CODE_LETTERS,
-        "MARK": dashboard.MARK, "NOTICE": NOTICE, "SOURCE": SOURCE, "TOUCH": (ASSETS / "touch.js").read_text(encoding="utf-8"),
+        "MARK": dashboard.MARK, "DESIGN": design.css(), "THEME": design.theme().strip(), "NOTICE": NOTICE, "SOURCE": SOURCE, "TOUCH": (ASSETS / "touch.js").read_text(encoding="utf-8"),
     }.items():  # fmt: skip
         page = page.replace("{{" + key + "}}", value)
     scripts = sorted({*re.findall(r"<script>(.*?)</script>", page, re.S), *re.findall(r"<script>(.*?)</script>", html, re.S)})
@@ -51,7 +51,7 @@ def publish(home: Home, target: Path | None = None) -> Path:
     if not home.dashboard.exists():
         raise SidonError("There is no dashboard yet. Run `sidon refresh`.")
     digits, code = passcode.get(home)
-    html = home.dashboard.read_text(encoding="utf-8")
+    html = app.without_card(home.dashboard.read_text(encoding="utf-8"))
     page = lock(html, digits, code)
     if unlock(page, digits, code) != html:
         raise SidonError("The locked page does not open again. Nothing was published.")
@@ -70,7 +70,7 @@ def publish(home: Home, target: Path | None = None) -> Path:
     write_text(docs / ".nojekyll", "")
     write_text(docs / "manifest.json", json.dumps({
         "id": "./", "name": "Sidon", "short_name": "Sidon", "start_url": "./", "scope": "./", "display": "standalone",
-        "background_color": "#f2f2f7", "theme_color": "#f2f2f7",
+        "background_color": design.values()["--bg"], "theme_color": design.values()["--bg"],
         "icons": [{"src": f"icon-{n}.png", "sizes": f"{n}x{n}", "type": "image/png", "purpose": use} for use in ("any", "maskable") for n in (192, 512)],
     }, indent=1) + "\n")  # fmt: skip
     for icon in ("icon-180.png", "icon-192.png", "icon-512.png"):

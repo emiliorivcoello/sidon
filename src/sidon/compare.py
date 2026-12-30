@@ -13,7 +13,7 @@ from typing import Any
 
 from . import money
 from .home import MARKET_KINDS, Home, SidonError, is_liability, read_json, write_json
-from .months import between, day_name, day_shift, days_apart, last_day, name, of, shift
+from .months import between, day_name, day_shift, days_apart, name, of, shift
 
 SAME, TIMING, MISSING, ERROR = "same", "timing", "missing data", "error"
 #: 2 files can show the same line with different dates: the purchase and the posting.
@@ -66,7 +66,7 @@ def _item(key: str, month: str, why: str, amount: int, text: str, **more: Any) -
 def chain(statements: list[dict[str, Any]], account: str) -> list[dict[str, Any]]:
     """The statements with printed balances of one account, in order, without overlaps."""
     out: list[dict[str, Any]] = []
-    mine = [s for s in statements if s["account"] == account and s["opening"] is not None and s["closing"] is not None]
+    mine = [s for s in statements if s["account"] == account and s["opening"] is not None and s["closing"] is not None and not s.get("typed_balance")]
     for s in sorted(mine, key=lambda s: (s["end"], s["start"]), reverse=True):
         if not out or s["end"] < out[-1]["start"]:
             out.append(s)
@@ -136,11 +136,7 @@ def balance_items(home: Home, accounts: dict[str, Any], statements: list[dict[st
     out = []
     show = lambda v: money.show(v, home.currency, True)  # noqa: E731
     for account_id, account in accounts.items():
-        lines = _lines(statements, account_id)
-        steps = _steps(account, statements, lines)
-        # The halves of moves that no statement of this account shows. `line_items` checks that both systems have them.
-        lines += [{"booked": x["booked"], "change": -x["flow"] if is_liability(account) else x["flow"]}
-                  for i, x in tracker["lines"].items() if i.endswith("+half") and x["account"] == account_id and i in books["lines"]]  # fmt: skip
+        steps = _steps(account, statements, _lines(statements, account_id))
         open_since: tuple[int, str] | None = None
         for month in sorted(tracker["balances"]):
             seen = tracker["balances"][month].get(account_id)
@@ -154,30 +150,22 @@ def balance_items(home: Home, accounts: dict[str, Any], statements: list[dict[st
             diff = have - seen["amount"]
             if not diff:
                 continue
-            later = sum(x["change"] for x in lines if seen["date"] < x["booked"] <= last_day(month))
-            # The last balance of a file can be from the middle of its last day. The next file has the rest of that day.
-            evening = {_rest_of_day(lines, s, s["end"]) for s in statements if s["account"] == account_id and s["end"] == seen["date"]}
             past = [k for k in steps if k["start"] <= seen["date"]]
             lost = -sum(k["amount"] for k in past)
             when = f"at the end of {name(month)}"
-            if diff - later - lost not in {0, *evening}:
-                rest = diff - later - lost
+            if diff != lost:
+                rest = diff - lost
                 # The same amount one month later is the same problem, not a new one.
                 more = {"cause": open_since[1]} if open_since and open_since[0] == rest else {}
                 out.append(_item(key, month, ERROR, diff, f"{account['name']}: the systems differ by {show(diff)} {when}. {show(rest)} of it has no explanation.",
                                  account=account_id, fix="Check the statements of this month against the reader.", **more))  # fmt: skip
                 open_since = (rest, more.get("cause", key))
-            elif lost:
+            else:
                 bad = [k for k in past if not k["missing"]]
                 cause = f"break-{account_id}-{(bad or past)[0]['start']}"
                 why = "2 statements do not join" if bad else "a statement is missing"
-                rest = f" The other {show(diff - lost)} is timing: these lines came after the last printed balance, from {day_name(seen['date'])}." if diff != lost else ""
-                part = f"{show(lost)} of it is there because {why}.{rest}" if rest else f"The reason: {why}."
-                out.append(_item(key, month, ERROR if bad else MISSING, diff, f"{account['name']}: the ledger differs by {show(diff)} {when}. {part}",
+                out.append(_item(key, month, ERROR if bad else MISSING, diff, f"{account['name']}: the ledger differs by {show(diff)} {when}. The reason: {why}.",
                                  account=account_id, cause=cause))  # fmt: skip
-            else:
-                out.append(_item(key, month, TIMING, diff, f"{account['name']}: the last printed balance is from {day_name(seen['date'])}. "
-                                 f"Lines after it add {show(diff)} by the end of {name(month)}.", account=account_id))  # fmt: skip
     return out
 
 
@@ -325,21 +313,21 @@ def growth_items(home: Home, accounts: dict[str, Any], tracker: dict[str, Any], 
 
 
 def change_items(home: Home, accounts: dict[str, Any], tracker: dict[str, Any], books: dict[str, Any]) -> list[dict[str, Any]]:
-    """Why the net worth changed. The tracker stops at the last printed balance and the ledger at the end of
-    the month. So the lines between these 2 days, and nothing else, can make a difference."""
+    """Why the net worth changed. Only a line or a balance that is not the same in both systems can make a difference."""
     out = []
     for i, x in sorted(tracker["lines"].items()):
         y = books["lines"].get(i)
         if y and x["category"] == y["category"] and x["alone"] != y["alone"]:
             out.append(_item(f"half-{i}", x["month"], ERROR, x["flow"], f"{day_name(x['date'])}, {x['text']}, {money.show(x['flow'], home.currency)}: only the {'ledger' if x['alone'] else 'tracker'} finds the other half of this transfer.",
                              fix="Look first at the other differences with this amount. If there is none, report this as a problem in Sidon, without real data."))  # fmt: skip
+    amount = lambda row, i: row.get(i, {"amount": 0})["amount"]  # noqa: E731
     market = {i: -1 if is_liability(a) else 1 for i, a in accounts.items() if a["kind"] in MARKET_KINDS}
     for month, seen in sorted(tracker["changes"].items()):
         first, last = tracker["balances"][shift(month, -1)], tracker["balances"][month]
-        ours = [x for x in tracker["lines"].values() if x["category"] != "Duplicate" and first[x["account"]]["date"] < x["booked"] <= last[x["account"]]["date"]]
+        ours = [x for x in tracker["lines"].values() if x["category"] != "Duplicate" and of(x["booked"]) == month]
         theirs = [x for x in books["lines"].values() if of(x["booked"]) == month]
         start, end = _ledger(books, shift(month, -1)), _ledger(books, month)
-        told = Counter(one_side=0, value=sum(side * (end[i] - start[i] - last[i]["amount"] + first[i]["amount"]) for i, side in market.items()))
+        told = Counter(one_side=0, value=sum(side * (end.get(i, 0) - start.get(i, 0) - amount(last, i) + amount(first, i)) for i, side in market.items()))
         for way, lines in ((1, theirs), (-1, ours)):
             told["one_side"] += way * sum(x["flow"] for x in lines if x["alone"])
             told["value"] -= way * sum(x["flow"] for x in lines if x["account"] in market and x["category"] != "Value change")

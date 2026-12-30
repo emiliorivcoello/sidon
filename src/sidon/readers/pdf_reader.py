@@ -19,10 +19,41 @@ from typing import Any
 import pdfplumber
 
 from .. import money
-from ..months import day_shift
+from ..months import day_shift, month_before
 from .base import Line, ReadError, Statement, first_break, hint_of, in_order, printed_ends
 from .csv_reader import balance_sign, column_sign, has_amount, two_columns
 from .dates import parse_date as read_date
+
+#: Some banks hide marks for their own programs in the page: "*end*details". On the page, such a mark can touch the next date.
+MARK = r"(\*(?:start|begin|end)\*[^\W\d]*)[^\S\n]*(?=\d{1,4}[/.-]\d)"
+OPEN_MARK, END_MARK = re.compile(r"(?m)^\*(?:start|begin)\*(?P<name>[^\W\d_][^\d\n]{2,40}?)\s*$"), re.compile(r"(?m)^(?P<mark>\*(?:start|begin|end)\*)(?P<rest>\S.*)$")
+
+
+def _mixed(row: str, names: list[str]) -> tuple[str, str] | None:
+    """The mark and the text below it, if the page mixes their letters: "*end*transac0tion detail3/26" is "*end*transaction
+    detail" on top of "03/26". `names` are the marks that stand alone in another row."""
+    found = END_MARK.match(row)
+    for name in names if found else ():
+        text, extra, n = found["rest"], "", 0  # type: ignore[index]
+        while n < len(name) and text and len(extra) < 3:
+            if text[0] == name[n]:
+                n += 1
+            else:
+                extra += text[0]
+            text = text[1:]
+        if n == len(name) and (extra or text.strip()):
+            return found["mark"] + name, (extra + text).strip()  # type: ignore[index]
+    return None
+
+
+def _clean(texts: list[str]) -> list[str]:
+    """The pages, with each hidden mark in a row of its own."""
+    names = sorted({m["name"] for t in texts for m in OPEN_MARK.finditer(t)}, key=len, reverse=True)
+    out = []
+    for text in texts:
+        rows = [(_mixed(r, names) if names and r.startswith("*") else None) or (r,) for r in text.split("\n")]
+        out.append(re.sub(rf"(?m)^{MARK}", r"\1\n", "\n".join(p for r in rows for p in r)))
+    return out
 
 
 def parse_date(text: str, spec: dict[str, Any], start: str = "", end: str = "", formats: Any = None) -> str:
@@ -43,7 +74,7 @@ def _texts(path: Path, changed: int, size: int) -> list[str]:
     """The search for a reader opens the same file many times, so the text of an unchanged file stays in memory."""
     try:
         with pdfplumber.open(path) as pdf:
-            texts = [page.extract_text() or "" for page in pdf.pages]
+            texts = _clean([page.extract_text() or "" for page in pdf.pages])
     except Exception as exc:
         name = type(exc).__name__
         if "Password" in name or "password" in str(exc).lower():
@@ -71,8 +102,17 @@ def _words(path: Path, changed: int, size: int, tolerance: float) -> list[list[d
                     rows[-1].append(word)
                 else:
                     rows.append([word])
-            out += [sorted(row, key=lambda w: w["x0"]) for row in rows]
+            out += [part for row in rows for part in _without_mark(sorted(row, key=lambda w: w["x0"]))]
     return out
+
+
+def _without_mark(row: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    """The mark and the rest of the row, as 2 rows. The first word can hold both."""
+    first = row[0]
+    if mark := re.match(MARK, first["text"]):
+        left = first["x0"] + (first["x1"] - first["x0"]) * mark.end() / len(first["text"])
+        return [[first | {"text": mark[1], "x1": left}], [first | {"text": first["text"][mark.end() :], "x0": left}, *row[1:]]]
+    return [row[:1], row[1:]] if len(row) > 1 and re.match(MARK, f"{first['text']} {row[1]['text']}") else [row]
 
 
 def read(path: Path, spec: dict[str, Any], currency: str) -> Statement:
@@ -82,12 +122,14 @@ def read(path: Path, spec: dict[str, Any], currency: str) -> Statement:
     closing = _printed(text, spec, "closing", currency)
     found = _column_lines(path, spec, currency, start, end) if spec["type"] == "pdf-columns" else _text_lines(text, spec, currency)
     lines = _lines(found, spec, currency, start, end)
+    if spec.get("only"):  # The table has purchases of shares too, and only the new money counts.
+        lines = [x for x in lines if x.hint == spec["only"]]
     if first_break(lines, opening):
         lines = in_order(lines, opening)
     if day := first_break(lines, opening):
         raise ReadError(f"The printed balance does not follow the amounts at {day}. A line is missing or a sign is wrong.")
     first, last = printed_ends(lines)
-    statement = Statement(start, end, lines, first if opening is None else opening, last if closing is None else closing)
+    statement = Statement(start, end, lines, first if opening is None else opening, last if closing is None else closing, guess=spec.get("days") == "month")
     if not lines:
         statement.notes.append("The statement has no lines.")
     if spec.get("holdings"):
@@ -112,8 +154,14 @@ def _period(text: str, spec: dict[str, Any]) -> tuple[str, str]:
     found = re.search(spec["period"], text)
     if not found:
         raise ReadError("The statement period is not where the reader looks for it.")
-    formats = spec.get("period_formats")
-    end = parse_date(found["end"], spec, formats=formats)
+    formats, near = spec.get("period_formats"), ""
+    if spec.get("near"):  # "21 Mar - 20 Apr" has no year. Another date of the file shows it.
+        if not (other := re.search(spec["near"], text)):
+            raise ReadError("The date that shows the year is not where the reader looks for it.")
+        near = parse_date(other["date"], spec, formats=formats)
+    end = parse_date(found["end"], spec, near, near, formats)
+    if spec.get("days") == "month":  # Some bills print only their own date. They cover the month before it.
+        return day_shift(month_before(end), 1), end
     if spec.get("days"):  # Some cards print only the last day, and how many days the period has.
         count = re.search(spec["days"], text)
         if not count:
@@ -243,6 +291,8 @@ def _lines(found: list[Found], spec: dict[str, Any], currency: str, start: str, 
         elif spec.get("amount_means") == "opposite":
             value = -value
         text = " ".join((parts.get("text") or "").split())
+        if spec.get("money_out") and re.search(spec["money_out"], text, re.I):  # "Withdrawals 50.00" goes out, also without a minus.
+            value = -abs(value)
         hint = hint_of(text, spec, section.get("hint", ""))
         if parts.get("date"):
             day = parse_date(parts["date"], spec, start, end)

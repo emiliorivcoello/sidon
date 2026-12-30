@@ -449,3 +449,36 @@ def test_an_option_that_does_nothing_is_refused(two):
     add_reader(two, "everyday", **{"account": "everyday", "type": "csv", "detect": ["Date,Text"], "columns": COLUMNS, "date_formats": ["%Y-%m-%d"], "sections": []})
     with pytest.raises(ReadError, match="an option that does nothing for the type csv: sections"):
         read_with(two, path, load_readers(two)["everyday"])
+
+
+def test_installments_in_a_file_without_a_balance(tmp_path):
+    text = "Date,Description,Amount\n2031-06-01,Example Phone,600.00\n2031-06-20,MONTHLY INSTALLMENT 1 OF 24,25.00\n"
+    found = " ".join(draft(tmp_path, text, liability=True)["unsure"])
+    assert "'MONTHLY INSTALLMENT 1 OF 24'" in found and '"ignore"' in found and "at the time of the download" in found
+    assert "ignore" not in " ".join(draft(tmp_path, text)["unsure"])
+
+
+def test_the_payments_of_a_card_show_the_signs(tmp_path):
+    """No column has the balance, but a payment makes the debt smaller."""
+    rows = "Date,Description,Amount\n2031-06-02,Example Foods,{a}20.00\n2031-06-03,ONLINE PAYMENT - THANK YOU,{b}50.00\n2031-06-04,Sample Studio,{a}7.00\n2031-06-05,Demo Books,{a}8.00\n"
+    path = tmp_path / "card.csv"
+    for a, b, means in (("", "-", "change"), ("-", "", "opposite")):
+        path.write_text(rows.format(a=a, b=b), encoding="utf-8")
+        spec = csv_reader.draft(path, True)
+        assert spec["amount_means"] == means and not any("positive or a negative" in q for q in spec["unsure"])
+        assert [x.change for x in csv_reader.read(path, spec, "USD").lines] == [2_000, -5_000, 700, 800]
+        assert any("positive or a negative" in q for q in csv_reader.draft(path, False)["unsure"])  # On a bank account, it can be a payment to the user.
+    path.write_text(rows.format(a="", b=""), encoding="utf-8")  # 1 sign for all, so nothing is certain.
+    assert any("positive or a negative" in q for q in csv_reader.draft(path, True)["unsure"])
+
+
+def test_the_words_of_a_card_show_the_direction(tmp_path):
+    path = tmp_path / "card.csv"
+    text = "Date,Description,Type,Amount (USD)\n2031-06-02,Example Foods,PURCHASE,20.00\n2031-06-03,Autopay,PAYMENT,50.00\n2031-06-04,Interest,INTEREST,1.25\n"
+    path.write_text(text, encoding="utf-8")
+    spec = csv_reader.draft(path, True)
+    assert spec["columns"]["amount"] == "Amount (USD)" and spec["types"] == {"PURCHASE": "up", "PAYMENT": "down payment", "INTEREST": "up interest"}
+    assert [(x.change, x.hint) for x in csv_reader.read(path, spec, "USD").lines] == [(2_000, ""), (-5_000, "payment"), (125, "interest")]
+    path.write_text(text.replace("INTEREST", "ADJUSTMENT"), encoding="utf-8")  # This word can go both ways.
+    spec = csv_reader.draft(path, True)
+    assert "types" not in spec and any("ADJUSTMENT" in q for q in spec["unsure"])

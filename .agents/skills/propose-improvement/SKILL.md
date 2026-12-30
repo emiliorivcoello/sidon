@@ -27,7 +27,7 @@ public project. It never happens in the folder where the user has data.
 ## Send a report
 
 1. Write the text: the version (`./sidon --version`), what happened, what the user expected, and a small invented example. Use the demo to show it, if that is
-   possible.
+   possible. The form asks if an AI helped. Say it: you wrote the text from what the user told you.
 2. Look for names, banks, amounts, dates, account ids and file names of the user. Remove all of them. Show the text to the user and ask for a clear yes.
 3. Give the user the link: https://github.com/emiliorivcoello/sidon/issues/new/choose. The user chooses a form, pastes the text and sends it. Do not send it for the user.
 
@@ -61,7 +61,8 @@ git config user.email "LOGIN@users.noreply.github.com"
 2. Use only invented names, dates and amounts, such as "Example Harbor Bank" and a year like 2031.
 3. Add a test that fails without the change and passes with it. Never make another test weaker.
 4. The 2 systems stay independent. If a number changes, both must calculate it in their own way.
-5. Write the change in `CHANGELOG.md` under `## Next`, with the line `**Numbers:**`.
+5. If the change is on a screen, read `DESIGN.md` first. Use its values and its parts.
+6. Write the change in `CHANGELOG.md` under `## Next`, with the line `**Numbers:**`.
 
 ### Check it
 
@@ -96,7 +97,9 @@ The scan cannot find everything. Read the full change yourself with `git diff or
 1. Tell the user in plain words: what changes, which files, which checks passed, and that the change and the GitHub name become public. Ask: "May I send it?"
    **Wait for a clear yes.**
 2. Write the text of the proposal from `.github/pull_request_template.md`, in plain words for a person who does not read code. Write it in a file outside both folders. Look for
-   private data in it too: `tools/scan_private.py --words LIST --text FILE`.
+   private data in it too: `tools/scan_private.py --words LIST --text FILE`. Under "Did you use AI? Where and how?", name each part that you made: the idea, the code, the
+   tests, the texts, the pictures and the text of the proposal. Say what you did in each one. Then ask the user: "What did you read or try yourself?" Write only that under
+   "Checked by a person". Never write that a person checked something if you do not know it.
 3. Send it:
    ```
    git push -u origin HEAD

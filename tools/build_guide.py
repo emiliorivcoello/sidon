@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from PIL import Image  # noqa: E402
 
-from sidon import demo, publish, runs  # noqa: E402
+from sidon import demo, design, publish, runs  # noqa: E402
 from sidon.home import Home, read_json, write_json  # noqa: E402
 
 SOURCE, GUIDE, DEMO = ROOT / "tools" / "guide", ROOT / "guide", ROOT / "demo"
@@ -37,11 +37,12 @@ SEALED = re.compile(r'data-salt="[^"]+"|(?<=">)[A-Za-z0-9+/=]{1000,}(?=</script>
 
 
 def render(**job: object) -> None:
+    job |= {"design": design.css(), "foot": design.values()["--text3"]}
     subprocess.run(["node", str(SOURCE / "render.js")], input=json.dumps(job, default=str), text=True, check=True)
 
 
 def examples(home: Home) -> dict[str, str]:
-    """What Sidon really says about the 3 kinds of difference. `home` is a demo that nobody needs after this."""
+    """What Sidon really says about 2 kinds of difference. `home` is a demo that nobody needs after this."""
     def ask(why: str, place: int) -> str:
         runs.run_both(home, "refresh")
         items = read_json(home.data / "comparison.json")["items"]
@@ -50,9 +51,8 @@ def examples(home: Home) -> dict[str, str]:
     path = home.data / "statements.json"
     records = read_json(path)
     cards = sorted((k for k, r in records.items() if r["account"] == "juniper-card"), key=lambda k: records[k]["end"])
-    out = {"timing": ask("timing", -1)}
     write_json(path, {k: r for k, r in records.items() if k != cards[-3]})
-    out["missing"] = ask("missing data", 0)
+    out = {"missing": ask("missing data", 0)}
     wrong = records[cards[-2]]  # Its balances are 70.00 too high now, as if a reader made a mistake.
     wrong |= {"opening": wrong["opening"] + 7000, "closing": wrong["closing"] + 7000, "printed": {d: v + 7000 for d, v in wrong["printed"].items()}}
     write_json(path, records)
@@ -101,7 +101,7 @@ def tour(folder: Path, end: str) -> None:
         with Image.open(path) as found:
             colors.paste(found.convert("RGB"), (n % 4 * PHONE[0], n // 4 * PHONE[1]))
     for n in range(24):
-        colors.paste(tuple(round(240 + (brand - 240) * (n + 1) / 24) for brand in (93, 26, 139)), (PHONE[0] + n * 40, PHONE[1], PHONE[0] + n * 40 + 40, PHONE[1] * 2))
+        colors.paste(tuple(round(240 + (brand - 240) * (n + 1) / 24) for brand in bytes.fromhex(design.excel("--brand"))), (PHONE[0] + n * 40, PHONE[1], PHONE[0] + n * 40 + 40, PHONE[1] * 2))
     shared_colors = few(colors, 200)
     frames = []
     for path, _ in parts:
@@ -142,7 +142,7 @@ def page(name: str, said: dict[str, str]) -> str:
     text = (SOURCE / f"{name}.html").read_text(encoding="utf-8")
     logo = (ASSETS / "logo-white.svg").read_text(encoding="utf-8").replace("<svg ", '<svg class="logo" ').strip()
     icon = base64.b64encode((ASSETS / "mark.svg").read_bytes()).decode()
-    text = text.replace("{{css}}", (SOURCE / "style.css").read_text(encoding="utf-8").strip()).replace("{{logo}}", logo).replace("{{icon}}", icon)
+    text = text.replace("{{css}}", design.css() + "\n" + (SOURCE / "style.css").read_text(encoding="utf-8").strip()).replace("{{logo}}", logo).replace("{{icon}}", icon)
     text = re.sub(r"\{\{picture ([\w-]+)\|([^}]+)\}\}", lambda m: picture(m[1], m[2]), text)
     names = re.findall(r"\{\{(?:phone|screen) ([\w-]+)", text) + ["icon"] * ("{{app}}" in text)
     text = re.sub(r"\{\{phone ([\w-]+)\|([^}]+)\}\}", lambda m: screen(m[1], m[2]), text)
@@ -158,13 +158,13 @@ def main() -> None:
     (GUIDE / "images").mkdir(parents=True, exist_ok=True)
     said = make_demo()
     with tempfile.TemporaryDirectory() as temp:
-        for design in DESIGNS:
-            (Path(temp) / design).mkdir()
+        for mode in DESIGNS:
+            (Path(temp) / mode).mkdir()
         render(pictures=temp, dashboard=DEMO / "dashboard.html", locked=DEMO / "locked.html", passcode=PASSCODE, code=CODE, phone=PHONE)
         render(poster=temp)
-        for design, end in DESIGNS.items():
-            small(Path(temp) / design, end)
-            tour(Path(temp) / design, end)
+        for mode, end in DESIGNS.items():
+            small(Path(temp) / mode, end)
+            tour(Path(temp) / mode, end)
     for name in PAGES:
         (GUIDE / f"{name}.html").write_text(page(name, said), encoding="utf-8")
     render(papers=[{"html": GUIDE / f"{n}.html", "pdf": GUIDE / f"{n}.pdf", "title": t} for n, t in PAGES.items()])

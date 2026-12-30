@@ -50,7 +50,7 @@ Examples of the form, in the order of the questions:
 | `about:everyday-account:institution` | 1 detail | `./sidon setup answer "Example Harbor Bank"` |
 | `investment` | | `./sidon setup answer '[{"name": "Investments", "institution": "Sample Meadow Invest", "balance": "18200.00"}]'` |
 | `retirement` | | `./sidon setup answer '[]'` |
-| `property` | No statements, so the user tells the value | `./sidon setup answer '[{"name": "Home", "source": "manual", "type": "home", "balance": "265000.00"}]'` |
+| `property` | No statements, so the user tells the value. If it is from another day, add `"date": "2031-01-31"` | `./sidon setup answer '[{"name": "Home", "source": "manual", "type": "home", "balance": "265000.00"}]'` |
 | `crypto` | | `./sidon setup answer '[]'` |
 | `other-asset` | | `./sidon setup answer '[]'` |
 | `card` | Step 3. What the user owes | `./sidon setup answer '[{"name": "Juniper card"}]'` |
@@ -104,8 +104,8 @@ Then work through the groups. `next` says what to do:
 Then run `./sidon read`. Each file must have the status `added` or `known`. For a `problem`, use the skill `statement-reader`.
 
 - A CSV file does not say which days it covers. Ask for the dates of the download, and read this file alone and first:
-  `./sidon read my/inbox/FILE --period 2031-06-01 2031-06-30`. If it has no column with the balance, ask for the balance on the last day too, and add
-  `--balance 1234.56 2031-06-30`.
+  `./sidon read my/inbox/FILE --period 2031-06-01 2031-06-30`. If it has no column with the balance, ask which balance the bank showed at the time of
+  the download too, and add `--balance 1234.56 2031-06-30`.
 - To leave a file out: `./sidon setup answer '{"leave_out": ["old.pdf"]}'`.
 - A file went to the wrong account: `./sidon statements` shows the ids. `./sidon statements --take-back ID` puts the file in the inbox again.
 
@@ -162,7 +162,7 @@ Show the list: the name, the amount in `shown`, the date, and "you owe" for a de
 1. Run `./sidon refresh`. `tracker`, `books` and `comparison` must all say `done`.
 2. Look at the categories before you show the page. Sidon chooses many of them itself. Follow "Categories" in the skill `monthly-update` for the rest.
 3. Look at the differences. `TIMING` is normal. For `ERROR`, use the skill `reconcile`.
-4. Run `./sidon close YYYY-MM` for the newest complete month. From then on, Sidon warns when a later month is not closed.
+4. Run `./sidon close YYYY-MM` for the newest complete month. It asks about the state of each account first. Follow "Close the month" in the skill `monthly-update`. From then on, Sidon warns when a later month is not closed.
 5. Write the first notes for the tab **Analysis**. Follow "Notes for the month" in the skill `monthly-update`.
 6. Show the result:
    - On a computer, open `my/dashboard.html` in the browser.
@@ -174,9 +174,14 @@ Show the list: the name, the amount in `shown`, the date, and "you owe" for a de
 
 ### The phone and the computer
 
-Ask: "Do you want your dashboard as a web page, with an icon on your phone and your computer? The page is locked, and there is a free way." If the answer is
-yes, go on with the skill `publish`. It leads the user through each step: GitHub Pro or the free way, the web page, the icon or the bookmark on each phone and
-computer, and Face ID or the fingerprint. If the answer is no, say that it is possible later.
+Sidon is much better to use as an app: 1 tap on an icon opens it. So recommend it, and let the user decide. The end of the setup and `./sidon status` have `suggest`
+with the question in `ask`. If you can show a picture, show `guide/images/poster.png` first: it has the page on a computer and on 2 phones, with fake data.
+
+| The user says | What you do |
+|---|---|
+| Yes | `./sidon setup app yes`. Go on with the skill `publish`. It leads the user through each step: the web page, the icon on each phone and computer, and Face ID or the fingerprint |
+| Later | `./sidon setup app later`. Sidon suggests it 1 more time, after the next closed month |
+| No | `./sidon setup app no`. Do not ask again. Say that it is always possible later |
 
 At the end, say what comes next: "Next month, open the folder Sidon in your AI assistant and say: Run the monthly update."
 
@@ -195,6 +200,7 @@ At the end, say what comes next: "Next month, open the folder Sidon in your AI a
 | Interest rate, `limit`, `payment`, `due_day`, `ends`, `institution`, `type` | `./sidon account juniper-card rate 19.9` |
 | The statement is right, and the typed value is old | `./sidon account juniper-card limit statement` |
 | The user closed the account. Its history stays | `./sidon account juniper-card closed 2031-05-31` |
+| The account was not open before its first balance. Then it counts as 0 in the months before. A loan that starts at 0 needs no answer | `./sidon account juniper-card new yes` |
 | The account is in Sidon by mistake and has no statements | `./sidon account juniper-card remove` |
 | The account has no statements any more | `./sidon account juniper-card source manual` |
 | Wrong starting balance, or older statements came | `./sidon account juniper-card start again`. Then `./sidon setup` shows the new balance to approve |

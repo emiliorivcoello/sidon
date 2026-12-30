@@ -34,6 +34,12 @@ WORDS = {
     "type": "type", "institution": "bank or company", "balance": "balance", "limit": "credit limit", "rate": "interest rate",
     "payment": "monthly payment", "due_day": "payment day", "ends": "end date", "number": "last digits of the number",
 }  # fmt: skip
+#: The types that Sidon shows, and other words that mean one of them.
+TYPES = {
+    "bank": (("checking", "savings", "cash"), "current|saving|money market|deposit|certificate"),
+    "property": (("home", "land", "car", "other"), "house|apartment|flat|condo|vehicle|van|truck|boat|motorcycle|jewelry|art"),
+    "loan": (("car", "studies", "personal", "other"), "auto|vehicle|student|study|education|school|home|family|consolidation|medical|business|boat|debt"),
+}  # fmt: skip
 #: Sidon needs these before the first statement, to know which file belongs to which account. A statement often prints the rest.
 FIRST = ("type", "institution")
 FROM_FILE = {"statement", "the statement", "from the statement"}
@@ -167,6 +173,14 @@ def no_number(text: str) -> str:
     return text
 
 
+def check_type(kind: str, given: str | None) -> None:
+    """A type such as "Example/City" is a mistake, and nobody sees it later. So Sidon refuses it and shows the types."""
+    if given and kind in TYPES:
+        shown, more = TYPES[kind]
+        if not re.search(rf"\b(?:{'|'.join(shown)}|{more})", given, re.I):
+            raise SidonError(f"{given!r} is not a type of {kind if kind != 'bank' else 'bank account'}. Types: {', '.join(shown)}.")
+
+
 def _rate(value: Any) -> str:
     text = str(value).replace("%", "").replace(",", ".").strip()
     try:
@@ -221,6 +235,7 @@ def checked(home: Home, given: dict[str, Any]) -> dict[str, Any]:
 
 def keep(home: Home, account_id: str, ready: dict[str, Any]) -> None:
     account = home.account(account_id)
+    check_type(account["kind"], ready.get("type"))
     details, unknown, source = dict(account.get("details", {})), set(account.get("unknown", [])), account["source"]
     if account["kind"] == "bank" and "cash" in str(ready.get("type") or "").casefold():
         source = "manual"  # No bank sends a statement for cash.
