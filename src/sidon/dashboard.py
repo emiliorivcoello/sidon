@@ -186,16 +186,11 @@ def render(home: Home, demo: bool = False) -> str:
     shown = [t for t in TABS if t[0] != "portfolio" or any(a["kind"] in PORTFOLIO_KINDS and a.get("opening") for a in page.accounts.values())]
     if page.months:
         tabs = "".join(f'<button type="button" data-pick-tab="{k}" aria-pressed="{"true" if k == "overview" else "false"}"><svg viewBox="0 0 24 24" aria-hidden="true">{icon}</svg>{v}</button>' for k, v, icon in shown)
-        years = {year.months(page, y)[-1]: y for y in year.years(page)}  # The year comes after its last month that is over.
-        pills = "".join(f'<button type="button" data-pick-month="{m}" data-name="{name(m)}" aria-pressed="{"true" if m == latest else "false"}"{" class=part" if m == page.now else ""}>'
-                        f'{name(m, True)[:3]} <span class="yr">{m[:4]}</span></button>'
-                        + (f'<button type="button" class="whole" data-pick-month="{y}" data-name="The year {y}" aria-pressed="false">Year <span class="yr">{y}</span></button>' if (y := years.get(m)) else "")
-                        for m in page.months)  # fmt: skip
-        menu = f'<nav aria-label="Sections"><div style="--tabs:{len(shown)}">{tabs}</div></nav><div class="months" role="group" aria-label="Month">{pills}</div>'
+        menu = f'<nav aria-label="Sections"><div style="--tabs:{len(shown)}">{tabs}</div></nav>{_period(page, year.years(page), {y: year.when(page, y) for y in year.years(page)})}'
         steps = (EYE + '<button type="button" class="step" data-step="-1" aria-label="The month before">&#8249;</button>'
                  '<button type="button" class="step" data-step="1" aria-label="The next month">&#8250;</button>')  # fmt: skip
     body = [f'<aside><div class="brand">{logo()}</div>{menu}</aside><header><div class="titles"><h1 id="title">{name(latest) if latest else "Your money"}</h1>'
-            f'<div class="sub">Updated {day_name(home.today())}{" <span class=demo>Demo, fake data</span>" if demo else ""}</div></div>{steps}</header>',
+            f'<div class="sub"><span id="when">Updated {day_name(home.today())}</span>{" <span class=demo>Demo, fake data</span>" if demo else ""}</div></div>{steps}</header>',
             _warnings(runs.warnings(home), page)]  # fmt: skip
     if page.months:
         for tab, title, _ in shown:
@@ -215,6 +210,26 @@ def render(home: Home, demo: bool = False) -> str:
             '<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme:light)">\n<meta name="theme-color" content="#0a0a0b">\n'
             f'<link rel="icon" href="data:image/svg+xml;base64,{base64.b64encode((ASSETS / "mark.svg").read_bytes()).decode()}">\n'
             f"<title>Sidon</title>\n<style>{css}</style>\n<script>{FIRST}</script>\n</head>\n<body>\n<main data-sign=\"{escape(money.SYMBOLS.get(page.currency) or page.currency)}\">{''.join(body)}</main>\n<script>{js}</script>\n<script>{touch}</script>\n</body>\n</html>\n")  # fmt: skip
+
+
+def _period(page: Page, years: list[str], spans: dict[str, str]) -> str:
+    """The switch between months and years, and the buttons of both. In the sidebar, a heading stands above the months of each year."""
+    latest, pills = page.latest(), ""
+    many = page.months[0][:4] != page.months[-1][:4]
+    for n, m in enumerate(page.months):
+        # The buttons are short. If there are 2 years, the first month of each one says which year it is.
+        mark = f' <span class="yr">\u2019{m[2:4]}</span>' if many and (not n or m[5:] == "01") else ""
+        pills += (f'<button type="button" data-pick-month="{m}" data-name="{name(m)}" aria-label="{name(m)}" aria-pressed="{"true" if m == latest else "false"}"{" class=part" if m == page.now else ""}>'
+                  f'{name(m, True)[:3]}{mark}</button>')  # fmt: skip
+        if m == page.months[-1] or m[5:] == "12":
+            pills += f'<span class="head" aria-hidden="true">{m[:4]}</span>'
+    rows = f'<div class="months" role="group" aria-label="Month">{pills}</div>'
+    if not years:
+        return f'<div class="period">{rows}</div>'
+    buttons = "".join(f'<button type="button" data-pick-year="{y}" data-name="{y}" data-when="{spans[y]}" aria-pressed="false">{y}</button>' for y in years)
+    switch = ('<div class="mode" role="group" aria-label="Period"><button type="button" data-pick-mode="month" aria-pressed="true">Month</button>'
+              '<button type="button" data-pick-mode="year" aria-pressed="false">Year</button></div>')  # fmt: skip
+    return f'<div class="period">{switch}{rows}<div class="months" role="group" aria-label="Year" hidden>{buttons}</div></div>'
 
 
 def write(home: Home, demo: bool = False) -> Path:
@@ -483,8 +498,8 @@ def _worth(page: Page, month: str) -> str:
     return f'<div class="grid">{out}{_sheet(page, month, shift(month, -1))}{_debts(page, month)}</div>'
 
 
-def _sheet(page: Page, month: str, since: str) -> str:
-    """Each account with its balance in this month, and the change since another month."""
+def _sheet(page: Page, month: str, since: str, year: bool = False) -> str:
+    """Each account with its balance in this month, and the change since another month. For a year, each account also shows where it began."""
     row, before = page.tracker["balances"].get(month, {}), page.tracker["balances"].get(since, {})
     order = {k: n for n, k in enumerate(ASSET_KINDS)}
     sheet = ""
@@ -500,7 +515,8 @@ def _sheet(page: Page, month: str, since: str) -> str:
             total += seen["amount"]
             change = seen["amount"] - before[i]["amount"] if i in before else 0
             step = f'<small class="{_tone(change, not debt)}">{page.m(change, True)}</small>' if change else ""
-            rows += f'<div class="row"><span>{escape(a["name"])}<small>Balance of {day_name(seen["date"])}</small></span><span>{page.m(seen["amount"])}{step}</span></div>'
+            small = f"Balance of {day_name(seen['date'])}" if not year else f"{page.m(before[i]['amount'])} in {name(since)}" if i in before else f"New since {name(since)}" if since else ""
+            rows += f'<div class="row"><span>{escape(a["name"])}<small>{small}</small></span><span>{page.m(seen["amount"])}{step}</span></div>'
         if rows:
             sheet += f'<div class="{"owe" if debt else "own"}"><div class="bd"><h3>{title}</h3>{page.m(total)}</div>{rows}</div>'
     return f'<div class="card wide"><div class="split">{sheet}</div></div>'

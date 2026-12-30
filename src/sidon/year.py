@@ -37,6 +37,12 @@ def span(shown: list[str]) -> str:
     return f"{name(shown[0]).split()[0]} to {name(shown[-1])}"
 
 
+def when(page: Page, year: str) -> str:
+    """The line under the title: which months this year counts."""
+    shown = months(page, year)
+    return f"{name(shown[0]).split()[0]} to {name(shown[-1]).split()[0]}, {len(shown)} months"
+
+
 def add_up(page: Page, shown: list[str]) -> tuple[int, dict[str, int]]:
     income, spending = 0, defaultdict(int)
     for m in shown:
@@ -75,15 +81,11 @@ def _row(label: str, small: str, value: str) -> str:
 
 
 def _state(page: Page, shown: list[str]) -> str:
-    """What is not in this year yet."""
+    """The months that can still change. What the year counts stands under its title."""
     found = [f"{name(m)} is not complete yet." for m in shown if page.not_complete(m)]
     if len(found) > 3:
         found = [f"{len(found)} months are not complete yet, from {name(next(m for m in shown if page.not_complete(m)))}."]
-    if page.now[:4] == shown[0][:4]:
-        found.append(f"This year is not over. Sidon counts {span(shown)}.")
-    elif len(shown) < 12:
-        found.append(f"Sidon has {len(shown)} months of this year: {span(shown)}.")
-    return f'<div class="note wait"><b>The year {shown[0][:4]}</b>{dashboard._list(found)}</div>' if found else ""
+    return f'<div class="note wait"><b>The year {shown[0][:4]} can still change</b>{dashboard._list(found)}</div>' if found else ""
 
 
 def _overview(page: Page, year: str) -> str:
@@ -96,12 +98,10 @@ def _overview(page: Page, year: str) -> str:
     out = dashboard._card(f"Kept in {year}", dashboard._big(m(kept, True), f'<div class="muted">Income minus spending, {span(shown)}</div>', "good" if kept >= 0 else "bad")
                           + f'<div class="tiles">{tile("Income", m(income), "--up")}{tile("Spending", m(spent), "--down")}{tile("Share kept", share)}</div>', "lead")  # fmt: skip
     out += _net(page, shown, True) + dashboard._card("Income and spending by month", dashboard._bars(page, shown[-1], shown))
-    average = [_row(label, "", m(round(v / count), label == "Kept")) for label, v in (("Income", income), ("Spending", spent), ("Kept", kept))]
-    by_month = sorted(shown, key=lambda x: (page.flow(x)[0] - sum(page.flow(x)[1].values()), x))
-    for label, x in (("The month that kept most", by_month[-1]), ("The month that kept least", by_month[0])):
-        got, went = page.flow(x)
-        average.append(_row(label, name(x), m(got - sum(went.values()), True)))
-    out += dashboard._card("An average month", dashboard._rows(average))
+    each = {x: page.flow(x)[0] - sum(page.flow(x)[1].values()) for x in shown}
+    best, worst = max(shown, key=lambda x: each[x]), min(shown, key=lambda x: each[x])
+    out += dashboard._card("Month by month", f'<p class="muted kept">An average month</p><div class="tiles">{tile("Income", m(round(income / count)))}{tile("Spending", m(round(spent / count)))}{tile("Kept", m(round(kept / count), True))}</div>'
+                           + _kept(page, each) + dashboard._rows([_row("Best month", name(best), m(each[best], True)), _row("Hardest month", name(worst), m(each[worst], True))]))  # fmt: skip
     if old := before(page, shown):
         was_in, was_out = add_up(page, old)
         tone = dashboard._tone
@@ -119,6 +119,31 @@ def _overview(page: Page, year: str) -> str:
     return f'{_state(page, shown)}<div class="grid">{out}</div>'
 
 
+def _kept(page: Page, each: dict[str, int]) -> str:
+    """What the user kept in each month. A month that cost more than it brought goes down."""
+    d = dashboard
+    ticks = d._ticks(min(0, *each.values()), max(1, *each.values()), page.currency)
+    low = d.BASE - 14 * (min(each.values()) < 0)  # The amount under a bar needs space above the name of the month.
+    y = lambda v: low - (low - 22) * (v - ticks[0]) / (ticks[-1] - ticks[0])  # noqa: E731
+    slot = d.W / len(each)
+    out = f'<line class="zero" x1="0" x2="{d.W}" y1="{y(0):.1f}" y2="{y(0):.1f}"/>'
+    for n, (month, v) in enumerate(each.items()):
+        middle, wide = slot * (n + 0.5), min(26, slot - 8)
+        if v:
+            out += d._bar(middle - wide / 2, wide, y(0), y(v), "--up" if v > 0 else "--down")
+        out += f'<text x="{middle:.1f}" y="{y(v) - 6 if v >= 0 else y(v) + 13:.1f}" text-anchor="middle">{_brief(v, page.currency)}</text>'
+        out += f'<text x="{middle:.1f}" y="{d.BASE + 20}" text-anchor="middle">{name(month, True)[:3]}</text>'
+        out += d._hit(f"{name(month)}\nKept {money.show(v, page.currency, True)}", middle - slot / 2, middle + slot / 2, middle)
+    return f'<p class="muted kept">Kept in each month</p><div class="chart bars"><svg viewBox="0 0 {d.W} {d.H}" role="group" aria-label="Kept in each month">{out}</svg></div>'
+
+
+def _brief(units: int, currency: str) -> str:
+    """A short amount over a bar: 2.8K."""
+    value = abs(units) / 10 ** money.decimals(currency)
+    text = next((f"{value / size:.1f}{letter}" if value < size * 100 else f"{value / size:.0f}{letter}" for size, letter in ((1e6, "M"), (1e3, "K")) if value >= size), f"{value:.0f}")
+    return ("\u2212" if units < 0 else "") + text
+
+
 def _net(page: Page, shown: list[str], more: bool = False) -> str:
     worth, first = page.worth(shown[-1]), start(page, shown)
     if worth is None:
@@ -127,7 +152,12 @@ def _net(page: Page, shown: list[str], more: bool = False) -> str:
     chip = "" if old is None else f'<span class="chip {dashboard._tone(worth - old)}">{page.m(worth - old, True)} <span class="lbl">since {name(first or "")}</span></span>'
     if more and _why(page, shown):
         chip += dashboard.TO_WHY
-    return dashboard._card(f"Net worth in {name(shown[-1])}", dashboard._big(page.m(worth), chip), "lead")
+    rows = ""
+    if first and not more:
+        own = [sum(v["amount"] for i, v in page.tracker["balances"][m].items() if is_liability(page.accounts[i]) == debt) for debt in (False, True) for m in (first, shown[-1])]
+        way = lambda a, b: f'<span class="way">{page.m(a)} <span aria-label="to">\u2192</span> {page.m(b)}</span>'  # noqa: E731
+        rows = f'<p class="muted kept">From {name(first)} to {name(shown[-1])}</p>' + dashboard._rows([_row("Net worth", "", way(old or 0, worth)), _row("What you own", "", way(*own[:2])), _row("What you owe", "", way(*own[2:]))])
+    return dashboard._card(f"Net worth in {name(shown[-1])}", dashboard._big(page.m(worth), chip) + rows, "lead")
 
 
 def _spending(page: Page, year: str) -> str:
@@ -140,7 +170,10 @@ def _spending(page: Page, year: str) -> str:
     whole, rows = sum(v for _, v in spending if v > 0), ""
     for n, (category, value) in enumerate(spending):
         shops = sorted(((-sum(x["flow"] for x in own), shop, len(own)) for shop, own in labels.groups([(page.shop(x), x) for x in lines[category]])), key=lambda s: (-s[0], s[1]))
-        items = "".join(f'<li><span>{escape(shop)} <span class="muted">{f"{count} times" if count > 1 else "1 time"}</span></span>{page.m(v)}</li>' for v, shop, count in shops[:10])
+        each = {m: page.flow(m)[1].get(category, 0) for m in shown}
+        top = max(shown, key=lambda m: each[m])
+        items = f'<li><span>The highest month: {name(top)}</span>{page.m(each[top])}</li>' if each[top] > 0 else ""
+        items += "".join(f'<li><span>{escape(shop)} <span class="muted">{f"{count} times" if count > 1 else "1 time"}</span></span>{page.m(v)}</li>' for v, shop, count in shops[:10])
         if len(shops) > 10:
             items += f'<li><span>{len(shops) - 10} more</span>{page.m(sum(v for v, *_ in shops[10:]))}</li>'
         part = f' <span class="muted">{round(100 * value / whole)}%</span>' if value > 0 else ""
@@ -173,7 +206,7 @@ def _worth(page: Page, year: str) -> str:
     first = start(page, shown)
     line = [m for m in (first, *shown) if m] if first and first < shown[0] else shown
     out = _net(page, shown) + dashboard._card("Net worth by month", dashboard._line(page, shown[-1], line)) + _why(page, shown)
-    return f'<div class="grid">{out}{dashboard._sheet(page, shown[-1], first or "")}{dashboard._debts(page, shown[-1])}</div>'
+    return f'<div class="grid">{out}{dashboard._sheet(page, shown[-1], first or "", True)}{dashboard._debts(page, shown[-1])}</div>'
 
 
 def grown(page: Page, shown: list[str]) -> dict[str, dict[str, int]]:

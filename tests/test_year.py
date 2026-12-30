@@ -5,6 +5,8 @@
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
 from collections import defaultdict
 
 import pytest
@@ -42,13 +44,12 @@ def test_the_year_has_only_months_that_are_over(look, monkeypatch):
     page = look("2030-07", "2031-06", "2031-06-20", monkeypatch)
     assert year.years(page) == ["2030", "2031"]
     assert year.months(page, "2031") == between("2031-01", "2031-05") and year.months(page, "2030") == between("2030-07", "2030-12")
-    assert "This year is not over. Sidon counts January to May 2031." in year._overview(page, "2031")
-    assert "Sidon has 6 months of this year: July to December 2030." in year._overview(page, "2030")
+    assert year.when(page, "2031") == "January to May, 5 months" and year.when(page, "2030") == "July to December, 6 months"
 
 
 def test_a_year_with_1_month_that_is_over_has_no_page(look, monkeypatch):
     page = look("2031-01", "2031-02", "2031-02-20", monkeypatch)
-    assert year.years(page) == [] and 'class="whole"' not in dashboard.render(page.home)
+    assert year.years(page) == [] and 'data-pick-year="' not in dashboard.render(page.home) and 'class="mode"' not in dashboard.render(page.home)
 
 
 def test_the_same_months_of_the_year_before(look, monkeypatch):
@@ -95,7 +96,7 @@ def test_the_largest_purchases_and_the_shops(look, monkeypatch):
     bought = year.purchases(page, year.months(page, "2031"))
     assert (page.shop(bought[0]), bought[0]["flow"], bought[0]["date"]) == ("Specimen Rail Travel", -99_000, "2031-04-20")
     seen = year._spending(page, "2031")
-    assert "Travel, 20 Apr 2031" in seen and "6 times" in seen and f"{page.m(40_250)} each month" in seen
+    assert "Travel, 20 Apr 2031" in seen and "6 times" in seen and f"{page.m(40_250)} each month" in seen and f"The highest month: April 2031</span>{page.m(99_000)}" in seen
 
 
 def test_claude_can_read_a_year(look, monkeypatch, capsys):
@@ -120,5 +121,48 @@ def test_the_years_in_the_workbook(look, monkeypatch):
 def test_the_page_has_a_button_for_the_year(look, monkeypatch):
     page = look("2030-07", "2031-06", "2031-07-05", monkeypatch)
     seen = dashboard.render(page.home)
-    assert seen.index('data-pick-month="2030-12"') < seen.index('data-pick-month="2030"') < seen.index('data-pick-month="2031-01"')
-    assert seen.count('data-month="2031"') == seen.count('data-pick-tab="') == 4 and 'data-name="The year 2031" aria-pressed="false"' in seen
+    assert seen.count('data-month="2031"') == seen.count('data-pick-tab="') == 4 and 'data-pick-year="2031" data-name="2031" data-when="January to June, 6 months"' in seen
+    # The first button of each year says the year, and the sidebar has a heading for it.
+    assert "Jul <span class=\"yr\">\u201930</span>" in seen and "Jan <span class=\"yr\">\u201931</span>" in seen and seen.count('class="yr"') == 2
+    assert seen.index('data-pick-month="2030-12"') < seen.index('<span class="head" aria-hidden="true">2030</span>') < seen.index('data-pick-month="2031-01"')
+
+
+USE = """
+const { chromium } = require('playwright');
+(async () => {
+  const browser = await chromium.launch(), out = {}, p = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await p.goto('file://' + process.argv[1]);
+  await p.waitForSelector('.opening', { state: 'detached' });
+  const now = async () => [await p.textContent('#title'), await p.textContent('#when'), await p.$$eval('[data-tab]:not([hidden]) > [data-month]:not([hidden])', x => x.map(e => e.dataset.month).join())];
+  const swipe = (x, y, by, at = 'main') => p.evaluate(([x, y, by, at]) => {
+    const target = document.querySelector(at), touch = d => [new Touch({ identifier: 1, target, clientX: x + d, clientY: y })];
+    target.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: touch(0) }));
+    target.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, touches: touch(by) })); target.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [] }));
+  }, [x, y, by, at]);
+  out.start = await now();
+  await p.tap('[data-pick-mode=year]'); out.year = await now(); out.hidden = await p.locator('[data-pick-month="2031-06"]').isVisible();
+  out.label = await p.getAttribute('[data-step="-1"]', 'aria-label');
+  await p.tap('[data-step="-1"]'); out.before = await now(); out.off = await p.isDisabled('[data-step="-1"]');
+  await p.tap('[data-pick-mode=month]'); out.back = await now();
+  await p.keyboard.press('ArrowRight'); out.key = await now();
+  await swipe(300, 500, -120); out.swipe = await now();
+  await swipe(300, 500, -120, '.period'); await swipe(300, 500, 120, '[data-month]:not([hidden]) .chart'); await swipe(5, 500, 120); await swipe(300, 500, -30); out.same = await now();
+  await swipe(100, 500, 120); out.right = await now();
+  await browser.close();
+  console.log(JSON.stringify(out));
+})();
+"""
+
+
+def test_the_switch_between_months_and_years(look, monkeypatch, tmp_path):
+    if not shutil.which("node") or subprocess.run(["node", "-e", "require('playwright')"], capture_output=True).returncode:
+        pytest.skip("this computer has no browser for tests")
+    page = look("2030-07", "2031-06", "2031-07-05", monkeypatch)
+    done = subprocess.run(["node", "-e", USE, str(dashboard.write(page.home))], capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr
+    out = json.loads(done.stdout)
+    assert out["start"] == ["June 2031", "Updated 5 Jul 2031", "2031-06"]
+    assert out["year"] == ["2031", "January to June, 6 months", "2031"] and out["hidden"] is False and out["label"] == "The year before"
+    assert out["before"] == ["2030", "July to December, 6 months", "2030"] and out["off"] is True
+    assert out["back"] == ["December 2030", "Updated 5 Jul 2031", "2030-12"]  # The last month of the year that was open.
+    assert out["key"][0] == "January 2031" and out["swipe"][0] == out["same"][0] == "February 2031" and out["right"][0] == "January 2031"

@@ -141,7 +141,7 @@ The tab **Analysis** has 2 parts: what Sidon finds by itself, and your notes. Wr
 5. What is missing or not certain.
 
 If December is closed, or the user asks about a year, run `./sidon analysis 2031`. It has the sums of the year, the same months of the year before, the
-largest purchases and the facts of the year. On the dashboard, the button **Year 2031** is next to the last month of that year.
+largest purchases and the facts of the year. On the dashboard, the switch **Month** and **Year** opens it.
 
 Open `my/dashboard.html` for the user on a computer. The spreadsheet is `my/workbook.xlsx`.
 
