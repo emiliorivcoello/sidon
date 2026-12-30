@@ -102,6 +102,8 @@ The newest version is first. Each version says if Sidon calculates any number in
 - A long message on the dashboard is now 1 line that opens, so the numbers stay near the top of the phone. The list of lines that Sidon is not sure about shows the 5
   largest first. The bars of a chart use the full height. If 2 regular bills have the same name, you see the day of each one.
 - The list of your accounts says "Not due yet" for a plan with 1 statement each quarter, until that statement must be there.
+- A rent that leaves your account on 1 March, 31 March, 30 April and 1 June is 1 payment for each month from March to June. Before, the page showed 2 payments in
+  March and none in May.
 
 **Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one. The net worth
 changes in each month in which a statement ends before the last day of the month. The spending grows by the interest of payments that Sidon did not join
