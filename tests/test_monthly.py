@@ -8,9 +8,10 @@ import json
 from argparse import Namespace
 
 import pytest
-from conftest import approve, keep
+from conftest import approve, keep, systems
+from test_readers_forms import make
 
-from sidon import cli, dashboard, intake, monthly, runs, setup_flow
+from sidon import cli, dashboard, intake, monthly, runs, setup_flow, sorting
 from sidon.home import Home, SidonError, read_json, write_json
 
 
@@ -182,3 +183,54 @@ def test_the_dashboard_shows_each_account(card):
     html = dashboard._accounts(page, "2031-04")
     assert "Your accounts in April 2031" in html and html.count("Here") == 1 and html.count("Missing") == 1
     assert read_json(card.data / monthly.FILE) is None
+
+
+BILL = """
+Example Card bill
+Invoice date: {day}
+Previous balance ${a}
+{bought} Demo Noodle Bar $20.00
+New balance ${b}
+"""
+
+
+def bill(home, day_text, bought, a, b):
+    text = BILL.format(day=day_text, bought=bought, a=a, b=b)
+    return make(home.inbox / f"{day_text.replace('/', '-')}.pdf", text)
+
+
+@pytest.mark.parametrize("order", [(0, 1, 2), (2, 1, 0), (1, 2, 0)])
+def test_a_bill_date_that_moves(home, day, order):
+    """Each bill prints only its own date: 29 January, 27 February and 30 March. Between them is no hole, and no day counts 2 times."""
+    home.save("settings", home.settings | {"currency": "USD", "time_zone": "UTC"})
+    setup_flow.add_accounts(home, "card", [{"name": "Example Card", "institution": "Example Card"}])
+    day("2031-04-02")
+    bills = [("01/29/2031", "01/05/2031", "100.00", "120.00"), ("02/27/2031", "02/03/2031", "120.00", "140.00"), ("03/30/2031", "02/28/2031", "140.00", "160.00")]
+    for b in bills:
+        bill(home, *b)
+    [row] = sorting.sort(home)
+    assert row["next"] == "read"
+    for n in order:
+        assert intake.add_file(home, home.inbox / f"{bills[n][0].replace('/', '-')}.pdf")["status"] == "added"
+    kept = sorted((r["start"], r["end"]) for r in intake.store(home).values())
+    assert kept == [("2030-12-30", "2031-01-29"), ("2031-01-30", "2031-02-27"), ("2031-02-28", "2031-03-30")]
+    assert not missing(home) and intake.reread(home) == []
+    approve(home)
+    got = systems(home)
+    assert got.compared["items"] == [] and got.tracker["balances"]["2031-03"]["example-card"]["amount"] == 16_000
+    # The same file again is known, although its first day is another one now.
+    bill(home, *bills[1])
+    assert intake.add_file(home, home.inbox / "02-27-2031.pdf")["status"] == "known"
+    # Without the bill of February, the next one has its own guess again, and Sidon asks for the lost one.
+    key = next(k for k, r in intake.store(home).items() if r["end"] == "2031-02-27")
+    intake.take_back(home, key)
+    assert sorted(r["start"] for r in intake.store(home).values()) == ["2030-12-30", "2031-03-01"] and missing(home, "example-card")
+
+
+def test_typed_dates_of_a_bill_keep_its_rhythm(card):
+    """The user typed the period of a PDF. The bank still sends the next one a month later, and not for the last 3 days of the month."""
+    paper(card, "example-card", "2031-03-21", "2031-04-27")
+    records = intake.store(card)
+    last = list(records)[-1]
+    write_json(card.data / "statements.json", records | {last: records[last] | {"typed_period": ["2031-03-21", "2031-04-27"]}})
+    assert "ask" not in [a for a in monthly.look(card, "2031-04") if a["account"] == "example-card"][0]

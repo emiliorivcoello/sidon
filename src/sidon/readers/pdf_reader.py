@@ -127,7 +127,7 @@ def read(path: Path, spec: dict[str, Any], currency: str) -> Statement:
     if day := first_break(lines, opening):
         raise ReadError(f"The printed balance does not follow the amounts at {day}. A line is missing or a sign is wrong.")
     first, last = printed_ends(lines)
-    statement = Statement(start, end, lines, first if opening is None else opening, last if closing is None else closing)
+    statement = Statement(start, end, lines, first if opening is None else opening, last if closing is None else closing, guess=spec.get("days") == "month")
     if not lines:
         statement.notes.append("The statement has no lines.")
     if spec.get("holdings"):

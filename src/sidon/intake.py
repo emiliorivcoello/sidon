@@ -15,7 +15,7 @@ from typing import Any
 
 from . import interview, money, monthly, printed
 from .home import MARKET_KINDS, Home, SidonError, is_liability, read_json, write_json
-from .months import day_name, day_shift
+from .months import day_name, day_shift, days_apart
 from .readers import ReadError, find_readers, load_readers, moves, pdf_reader, read_with
 from .readers.base import Line, Statement, to_json
 from .readers.numbers import differ, numbers
@@ -178,8 +178,21 @@ def with_period(statement: Statement, start: str, end: str) -> Statement:
         raise SidonError("The period starts after it ends. Give the start date first.")
     if days and (min(days) < start or max(days) > end):
         raise SidonError(f"The file has lines outside {start} to {end}. Its lines go from {min(days)} to {max(days)}.")
-    statement.start, statement.end = start, end
+    statement.start, statement.end, statement.guess = start, end, False
     return statement
+
+
+#: So many days, a bank can send a bill earlier or later than 1 month after the last one.
+MOVES = 7
+
+
+def _join(records: dict[str, Any], account_id: str) -> None:
+    """A bill that prints only its last day starts on the day after the bill before it."""
+    mine = sorted((r for r in records.values() if r["account"] == account_id), key=lambda r: r["end"])
+    for before, r in zip([None, *mine], mine, strict=False):
+        if guess := r.get("guess"):
+            begins = day_shift(before["end"], 1) if before else guess
+            r["start"] = begins if begins <= r["end"] and days_apart(begins, guess) <= MOVES else guess
 
 
 def add_file(home: Home, path: Path, account_id: str | None = None, balance: tuple[int, str] | None = None,
@@ -244,6 +257,7 @@ def _keep(home: Home, path: Path, key: str, spec: dict[str, Any], account: dict[
         shutil.copy2(path, kept)
     record["file"] = kept.relative_to(home.path).as_posix()
     records[key] = record
+    _join(records, account["id"])
     write_json(home.data / "statements.json", records)
     interview.refill(home, account["id"])
     return {"file": path.name, "status": "added", "account": account["id"], "start": record["start"],
@@ -307,8 +321,8 @@ def _full(home: Home, path: Path, spec: dict[str, Any], balance: Any = None, per
 
 
 def _same(a: dict[str, Any], b: dict[str, Any]) -> bool:
-    keys = ("account", "start", "end", "opening", "closing")
-    return all(a[k] == b[k] for k in keys) and [x["id"] for x in a["lines"]] == [x["id"] for x in b["lines"]]
+    keys = ("account", "end", "opening", "closing")
+    return (a.get("guess") or a["start"]) == (b.get("guess") or b["start"]) and all(a[k] == b[k] for k in keys) and [x["id"] for x in a["lines"]] == [x["id"] for x in b["lines"]]
 
 
 def note_problem(home: Home, name: str, text: str) -> None:
@@ -394,6 +408,8 @@ def take_back(home: Home, key: str) -> str:
             names.append(free(home.inbox / record["name"]).name)
             shutil.copy2(kept, home.inbox / names[0])
         kept.unlink(missing_ok=True)
+    for account_id in owners:
+        _join(records, account_id)
     write_json(home.data / "statements.json", records)
     for account_id in owners:
         interview.refill(home, account_id)

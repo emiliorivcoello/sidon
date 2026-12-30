@@ -45,8 +45,8 @@ def silent(home: Home, account_id: str) -> str:
 
 
 def _chosen(record: dict[str, Any]) -> bool:
-    """The user chose the dates of this file, so it has no rhythm."""
-    return bool(record.get("typed_period") or record.get("typed_balance") or not str(record.get("name", "")).lower().endswith(".pdf"))
+    """The user chose the dates of this file, so it has no rhythm. A PDF of the bank keeps its rhythm, also if the user typed its dates."""
+    return bool(record.get("typed_balance") or not str(record.get("name", "")).lower().endswith(".pdf"))
 
 
 def rhythm(records: list[dict[str, Any]]) -> int:
@@ -78,7 +78,7 @@ def absent(records: list[dict[str, Any]], until: str) -> list[tuple[str, str]]:
             reach = end
         if r["end"] >= reach:
             reach, before = r["end"], r
-    chosen = bool(before.get("typed_period") or before.get("typed_balance"))
+    chosen = _chosen(before) and bool(before.get("typed_period") or before.get("typed_balance"))
     while (end := _next(reach, months, chosen)) <= until:
         out.append((day_shift(reach, 1), end))
         reach = end

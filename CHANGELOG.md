@@ -91,6 +91,9 @@ The newest version is first. Each version says if Sidon calculates any number in
 - If 2 of your accounts at 1 bank have the same last 4 digits, Sidon keeps them apart. It then keeps as many more digits as it takes to tell the 2 accounts apart.
   Before, the second loan at 1 lender could go into the first one, without a warning.
 - Sidon refuses a statement if another one of the same account has the same days and other balances. Then 1 of the 2 files belongs to another account.
+- Some bills print only their own date. If this date moves by some days, Sidon starts each bill on the day after the bill before it. Before, 2 bills could overlap,
+  and Sidon said that they do not join.
+- If you type the dates of a PDF, the monthly check still expects the next one a month later, and not at the end of the month.
 
 **Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one. The net worth
 changes in each month in which a statement ends before the last day of the month. The spending grows by the interest of payments that Sidon did not join
