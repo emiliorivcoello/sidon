@@ -66,6 +66,8 @@ Sidon gives each line a category: first with the rules of the user, then with ge
   - To an account that is not in Sidon: ask if the user wants to add it.
 - "only the other side looks like a transfer" means that 2 accounts show the same amount, but only 1 of the 2 texts says that it is a transfer. Sidon counts it
   as one. Ask the user: "Did 100.00 go from Everyday to Savings on 4 June?" If not, save a rule with the correct category for that line.
+- The money of a new loan is a `Transfer`, not income. Sidon joins it with the loan if the loan is an account in Sidon. If the user took a loan and has no
+  account for it, add the loan first (skill `setup`).
 - A loan payment can have 2 lines. The first line lowers the debt and is a `Transfer`. The second line ends with "interest, escrow and fees" and is spending.
   Sidon makes them when the bank shows the payment, and the loan shows how much the debt fell: on its statement, or between 2 balances that the user typed.
   - If a payment of a loan says "other side not seen", ask the user for the balance of the loan on a day after the payment. If the text of the bank does not

@@ -2,6 +2,13 @@
 
 The newest version is first. Each version says if Sidon calculates any number in a new way.
 
+## Next
+
+- The money of a new loan is not income. Sidon joins the deposit with the loan, also when the first statement of the loan opens with the
+  whole debt. If a new loan pays back an old loan or a card, that is not spending. Only the part that the lender keeps is a cost.
+
+**Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one.
+
 ## 0.2.0
 
 - The pictures on the front page and in the guide show the dark or the light design. Your device chooses, as in Sidon itself.

@@ -521,7 +521,8 @@ def _ledger(page: Page, month: str) -> str:
         sums["Net worth" if group in ("Assets", "Liabilities") else account if group in ("Equity", "Suspense") else group] -= by_month.get(month, 0)
     if month not in page.ledger["balances"] or not sums:
         return ""
-    parts = (("Starting balances", "What you had minus what you owed on the first day of each account", "Equity:Opening balances"), ("Income", "Since the start", "Income"),
+    parts = (("Starting balances", "What you had minus what you owed on the first day of each account", "Equity:Opening balances"),
+             ("Money of new loans", "You got it, and the starting balance of the loan has the debt", "Equity:Money of new loans"), ("Income", "Since the start", "Income"),
              ("Spending", "Since the start", "Expenses"), ("Change in value", "Of your investments and property", "Equity:Change in value"),
              ("Transfers with only 1 side", "No other account shows them", "Suspense:Only 1 side"),
              ("Transfers on the way", "1 account shows them in this month, and the other one in the next month", "Suspense:Transfers"))  # fmt: skip

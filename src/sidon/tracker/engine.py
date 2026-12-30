@@ -12,6 +12,7 @@ from ..home import MARKET_KINDS, PORTFOLIO_KINDS, Home, is_liability, read_json,
 from ..months import between, day_shift, days_apart, last_day, of
 from .change import changes
 from .halves import HALF, add_halves
+from .lenders import firsts, is_lent, loan_money, take_loans
 from .loans import BORROWED, NO_COST, in_text, split_payments
 
 TRANSFER_WORDS = re.compile(
@@ -154,12 +155,17 @@ def sort_lines(lines: list[dict[str, Any]], accounts: dict[str, Any], rules: dic
     paired = match_transfers(lines, accounts, guesses)
     costs = {**rules, "text": [r for r in rules["text"] if r["category"] not in NO_COST]}
     add_halves(lines, accounts, paired, statements, says_transfer)
-    falls = split_payments(lines, accounts, paired, {s["account"] for s in statements}, typed, lambda x: rules["lines"].get(x["id"]) or rule_for(x["text"], costs).get("category"))
+    chosen = lambda x: rules["lines"].get(x["id"]) or rule_for(x["text"], costs).get("category")  # noqa: E731
+    falls = split_payments(lines, accounts, paired, {s["account"] for s in statements}, typed, chosen)
+    take_loans(lines, accounts, paired, guesses, chosen)
+    starts = firsts(lines, accounts)
     for line in unsure:
         if line["category"]:
             continue
-        debt, guess = is_liability(accounts[line["account"]]), guesses.get(line["text"], "")
-        if says_transfer(line) or (line["flow"] > 0 and accounts[line["account"]]["kind"] in BORROWED):
+        account, guess = accounts[line["account"]], guesses.get(line["text"], "")
+        debt = is_liability(account)
+        borrowed = is_lent(line, account, line["id"] in starts) or (line["flow"] > 0 and (account["kind"] in BORROWED or (not debt and loan_money(line["text"]))))
+        if says_transfer(line) or borrowed:
             line["category"] = "Transfer"
             line["flags"].append("other side not seen")
         elif line["flow"] > 0 and not debt and not sent_back(line):
