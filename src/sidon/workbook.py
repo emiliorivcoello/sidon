@@ -18,7 +18,7 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE, Cell
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from . import interview, money, year
+from . import design, interview, money, year
 from .dashboard import Page
 from .home import Home, SidonError, is_liability
 from .months import day_name, name, shift
@@ -29,7 +29,8 @@ TABS = ("Balances", "One-Time Expenses", "Cash Flow", "Recurring Expenses", "Sum
 LONG = ("Transactions", "Ledger")
 #: Form 14 of a spreadsheet: the program shows a date as the computer of the user writes dates.
 DATE = "mm-dd-yy"
-HEAD, HEAD_FILL, HEAD_PLACE = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="1F4E79"), Alignment(wrap_text=True, vertical="top")
+BRAND, ON_BRAND = design.excel("--fill"), design.excel("--on-fill")
+HEAD, HEAD_FILL, HEAD_PLACE = Font(bold=True, color=ON_BRAND), PatternFill("solid", fgColor=BRAND), Alignment(wrap_text=True, vertical="top")
 LEFT = Alignment(horizontal="left")
 
 

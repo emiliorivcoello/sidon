@@ -19,6 +19,7 @@ from . import (
     app,
     closed,
     compare,
+    design,
     forecast,
     intake,
     interview,
@@ -234,9 +235,8 @@ def render(home: Home, demo: bool = False) -> str:
     return (f'<!DOCTYPE html>\n<!-- {NOTICE} -->\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="generator" content="{PLAIN_MARK}">\n'
             '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
             '<meta name="robots" content="noindex">\n<meta name="referrer" content="no-referrer">\n'
-            '<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme:light)">\n<meta name="theme-color" content="#0a0a0b">\n'
-            f'<link rel="icon" href="data:image/svg+xml;base64,{base64.b64encode((ASSETS / "mark.svg").read_bytes()).decode()}">\n'
-            f"<title>Sidon</title>\n<style>{css}</style>\n<script>{FIRST}</script>\n</head>\n<body>\n<main data-sign=\"{escape(money.SYMBOLS.get(page.currency) or page.currency)}\">{''.join(body)}</main>\n<script>{js}</script>\n<script>{touch}</script>\n</body>\n</html>\n")  # fmt: skip
+            f'{design.theme()}<link rel="icon" href="data:image/svg+xml;base64,{base64.b64encode((ASSETS / "mark.svg").read_bytes()).decode()}">\n'
+            f"<title>Sidon</title>\n<style>{design.css()}\n{css}</style>\n<script>{FIRST}</script>\n</head>\n<body>\n<main data-sign=\"{escape(money.SYMBOLS.get(page.currency) or page.currency)}\">{''.join(body)}</main>\n<script>{js}</script>\n<script>{touch}</script>\n</body>\n</html>\n")  # fmt: skip
 
 
 def _period(page: Page, years: list[str], spans: dict[str, str]) -> str:
@@ -518,7 +518,7 @@ def _donut(values: list[int], total: str, label: str = "The parts of the spendin
     if not values:
         return ""
     parts = [*values[:9], sum(values[9:])] if len(values) > 9 else values
-    around, start, out = 546.6, 0.0, '<circle cx="100" cy="100" r="87" style="stroke:rgb(var(--ink)/.07)"/>'
+    around, start, out = 546.6, 0.0, '<circle cx="100" cy="100" r="87" style="stroke:var(--wash2)"/>'
     for n, value in enumerate(parts):
         long = around * value / sum(values)
         gap = 2 if len(parts) > 1 else 0
@@ -586,7 +586,7 @@ def _portfolio(page: Page, month: str) -> str:
     inside = _big(page.m(p["value"]), chip)
     if p["growth"] is not None:
         part = ("\u2212" if p["growth_percent"] < 0 else "+" if p["growth_percent"] else "") + f"{abs(p['growth_percent'])}%"
-        inside += f'<div class="tiles">{_tile("Put in", page.m(p["put_in"]), "--put")}{_tile("Growth", page.m(p["growth"], True), "--mint")}{_tile("In percent", part)}</div>'
+        inside += f'<div class="tiles">{_tile("Put in", page.m(p["put_in"]), "--put")}{_tile("Growth", page.m(p["growth"], True), "--good")}{_tile("In percent", part)}</div>'
         inside += f'<p class="muted">Money that you put in is not growth. Sidon counts from your first value, on {day_name(since)}. That value counts as money that you put in.</p>'
     out = _card("Your investments", inside, "lead") + _card("Value and money put in", _two_lines(page, month))
     rows = ""
@@ -791,12 +791,12 @@ def _two_lines(page: Page, month: str, only: list[str] | None = None) -> str:
         return '<p class="muted">The lines appear after 2 months with a value.</p>'
     # A typed value has no money put in, so with such an account the 2 lines are not about the same accounts.
     whole = all(v["growth"] is not None for m, *_ in data for v in page.tracker["portfolio"][m].values())
-    legend = '<div class="legend"><span><i style="background:var(--mint)"></i>Value</span><span><i style="background:var(--put)"></i>Money put in</span></div>' if whole else ""
+    legend = '<div class="legend"><span><i style="background:var(--good)"></i>Value</span><span><i style="background:var(--put)"></i>Money put in</span></div>' if whole else ""
     return legend + _curve(page, f"folio-{month}{len(only or [])}", [(m, v) for m, v, _ in data], "Value of the investments by month", [p for *_, p in data] if whole else None)
 
 
 def _curve(page: Page, fade: str, data: list[tuple[str, int]], label: str, under: list[int] | None = None,
-           tips: list[str] | None = None, colors: tuple[str, str] = ("--mint", "--put")) -> str:  # fmt: skip
+           tips: list[str] | None = None, colors: tuple[str, str] = ("--good", "--put")) -> str:  # fmt: skip
     """`tips` has a text of its own for each month. A line with such a text is a sum, so its scale starts at zero."""
     values = [w for _, w in data]
     ends = values + (under or []) + ([0] if tips else [])

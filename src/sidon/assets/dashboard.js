@@ -222,7 +222,7 @@
     var alone = "translateX(40.8%)", soft = "cubic-bezier(.4,0,.2,1)", time = { duration: 1500, fill: "both" };
     plays = [
       move.animate([{ transform: alone, offset: 0 }, { transform: alone, offset: 0.4, easing: soft }, { transform: "none", offset: 0.62 }, { transform: "none", offset: 0.7, easing: soft }, { transform: there, offset: 0.94 }, { transform: there, offset: 1 }], time),
-      full.animate([{ clipPath: "inset(0 100% 0 0)", offset: 0, easing: "cubic-bezier(.45,0,.4,1)" }, { clipPath: "inset(0 81% 0 0)", offset: 0.4, easing: soft }, { clipPath: "inset(0 0% 0 0)", offset: 0.62 }, { clipPath: "inset(0 0% 0 0)", offset: 1 }], time),
+      full.animate([{ clipPath: "inset(0 100% 0 0)", offset: 0, easing: "cubic-bezier(.4,0,.2,1)" }, { clipPath: "inset(0 81% 0 0)", offset: 0.4, easing: soft }, { clipPath: "inset(0 0% 0 0)", offset: 0.62 }, { clipPath: "inset(0 0% 0 0)", offset: 1 }], time),
       doc.querySelector("main").animate([{ opacity: 0, offset: 0 }, { opacity: 0, offset: 0.82 }, { opacity: 1, offset: 1 }], time)
     ];
     plays[0].onfinish = end;

@@ -77,6 +77,10 @@ The newest version is first. Each version says if Sidon calculates any number in
 - Sidon knows more general words, such as "convenience", "salon", "laundry" and "lodging". A rented car is travel, and not housing.
 - If the bank prints a new code after the same name each time, or prints the name 2 times, it is 1 shop. For a delivery service with many restaurants, your assistant
   sees that 1 rule can be enough for all of them.
+- Sidon has 1 written design now, in `DESIGN.md`. The dashboard, the lock screen, the guide and the workbook take every color, size of text, corner and space from
+  1 file. Before, there were 4 lists. There are 9 sizes of text and not more than 20. The titles in the workbook have the purple of Sidon.
+- Every text is easier to read, in light and in dark. Small red, green and gray text on a dark card was too faint. The first category and the eighth one are easier to
+  see on a white card. A test measures the colors behind each text in a real browser, on a phone and on a computer.
 
 **Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one. The net worth
 changes in each month in which a statement ends before the last day of the month. The spending grows by the interest of payments that Sidon did not join

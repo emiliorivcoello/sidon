@@ -72,7 +72,7 @@ jobs:
         run: call sidon.cmd --version && call sidon.cmd demo
 
   browser:
-    name: Lock page in a browser
+    name: Lock page and design in a browser
     if: github.event_name == 'workflow_dispatch' || github.event.repository.is_template || github.event.repository.visibility == 'public'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -90,12 +90,12 @@ jobs:
       - run: python -m pip install -e ".[dev]"
       - name: Install the browser
         run: npm install --global playwright@1.66.1 && playwright install --with-deps chromium
-      - name: Test the lock page
+      - name: Test the lock page and the design of each screen
         # Without a browser, the test skips itself. The second line fails first, so that this cannot hide here.
         run: |
           export NODE_PATH="$(npm root --global)"
           node -e "require('fs').accessSync(require('playwright').chromium.executablePath())"
-          python -m pytest -q tests/test_lock_page.py tests/test_opening.py tests/test_face.py tests/test_dashboard.py
+          python -m pytest -q tests/test_lock_page.py tests/test_opening.py tests/test_face.py tests/test_dashboard.py tests/test_design.py
 
   # One result for all parts. The rule for the main branch needs only this name.
   tests:

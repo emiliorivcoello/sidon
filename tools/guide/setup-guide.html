@@ -12,7 +12,7 @@
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-<g id="mark" fill="#fff"><polygon points="18,18 40,18 102,58 80,58"/><polygon points="18,102 40,102 102,62 80,62"/><rect x="18" y="54" width="90" height="12"/></g>
+<g id="mark" style="fill:var(--on-fill)"><polygon points="18,18 40,18 102,58 80,58"/><polygon points="18,102 40,102 102,62 80,62"/><rect x="18" y="54" width="90" height="12"/></g>
 {{shared}}
 </defs></svg>
 <main>
@@ -101,7 +101,7 @@
 <div class="panel"><h4>Your private copy on GitHub</h4><p>If you want one. It has a sealed copy of your data, and the locked page if you publish it. <span class="chip">Sealed</span></p></div>
 <div class="panel"><h4>Your phone</h4><p>It loads the locked page and opens it with your 2 codes or with Face ID. <span class="chip">Sealed</span></p></div>
 </div></figure>
-<ul style="margin-top:14px">
+<ul style="margin-top:12px">
 <li><b>1 file is outside the folder.</b> Your passcode and your setup code are in <code>~/.config/sidon</code> on your computer, so they never get into the copy on GitHub.</li>
 <li><b>Programs.</b> Sidon installs its parts in its own folder. If your computer has no new Python, the assistant also installs the free program uv in your home folder.</li>
 <li><b>The internet.</b> Sidon uses it only to install its parts, to get a new version and to save to your private copy.</li>
@@ -197,7 +197,7 @@
 <figure role="img" aria-label="Drawing of the form for a new repository. Everything is filled in. The name is my-sidon and the choice is Private.">
 <div class="win"><div class="bar"><i></i><i></i><i></i><span>github.com/new</span></div><div class="in">
 <div><div class="lab">Repository name</div><div class="field">my-sidon</div></div>
-<div><div class="radio"><i></i>Public <span class="small">Everybody can see it</span></div><div class="line"><span class="n">3</span><div class="radio on hot" style="border-radius:6px;padding:3px 8px"><i></i><b>Private</b> <span class="small">Only you can see it</span></div></div></div>
+<div><div class="radio"><i></i>Public <span class="small">Everybody can see it</span></div><div class="line"><span class="n">3</span><div class="radio on hot" style="border-radius:var(--r-small);padding:4px 8px"><i></i><b>Private</b> <span class="small">Only you can see it</span></div></div></div>
 <div class="line"><span class="push n">4</span><span class="btn main hot">Create repository</span></div>
 </div></div><figcaption>Simplified drawing.</figcaption></figure>
 </div>
@@ -228,7 +228,7 @@
 <div>
 <figure role="img" aria-label="Drawing of 2 windows. Your window shows your copy with the word Private. The private window shows 404.">
 <div class="win"><div class="bar"><i></i><i></i><i></i><span>github.com/your-name/my-sidon</span></div><div class="in"><div class="line"><b>your-name/my-sidon</b><span class="pillx hot">Private</span><span class="n">1</span></div></div></div>
-<div class="win dark" style="margin-top:10px"><div class="bar"><i></i><i></i><i></i><span>github.com/your-name/my-sidon</span><b style="font-size:11px">Private window</b></div><div class="in" style="text-align:center;padding:16px"><div class="big">404</div><div>This page does not exist, or you cannot see it. <span class="n">5</span></div></div></div>
+<div class="win dark" style="margin-top:8px"><div class="bar"><i></i><i></i><i></i><span>github.com/your-name/my-sidon</span><b style="font-size:var(--t-tiny)">Private window</b></div><div class="in" style="text-align:center;padding:16px"><div class="big">404</div><div>This page does not exist, or you cannot see it. <span class="n">5</span></div></div></div>
 <figcaption>Simplified drawing. Above: your window. Below: what other people see.</figcaption></figure>
 </div>
 </div>
@@ -275,7 +275,7 @@
 <figure role="img" aria-label="Drawing of the GitHub page that gives an assistant access. Only select repositories is chosen, with my-sidon.">
 <div class="win"><div class="bar"><i></i><i></i><i></i><span>github.com</span></div><div class="in">
 <b>Install the app of your assistant</b>
-<div><div class="radio"><i></i>All repositories</div><div class="line"><span class="n">4</span><div class="radio on hot" style="border-radius:6px;padding:3px 8px"><i></i><b>Only select repositories</b></div></div></div>
+<div><div class="radio"><i></i>All repositories</div><div class="line"><span class="n">4</span><div class="radio on hot" style="border-radius:var(--r-small);padding:4px 8px"><i></i><b>Only select repositories</b></div></div></div>
 <div class="line"><span class="n">5</span><div class="field hot" style="flex:1">your-name/my-sidon</div></div>
 <div class="line"><span class="n push">6</span><span class="btn main hot">Install</span></div>
 </div></div><figcaption>Simplified drawing.</figcaption></figure>
@@ -294,7 +294,7 @@
 <figure role="img" aria-label="Drawing of an assistant in the browser. The repository my-sidon is chosen, and the internet access of the environment is on.">
 <div class="win"><div class="bar"><i></i><i></i><i></i><span>Your AI assistant in the browser</span></div><div class="in">
 <div><div class="lab">Repository</div><div class="line"><span class="n">8</span><span class="pillx hot">your-name/my-sidon</span></div></div>
-<div><div class="lab">Environment</div><div class="line"><span class="n">10</span><div class="radio on hot" style="border-radius:6px;padding:3px 8px"><i></i><b>Internet access: on</b></div></div></div>
+<div><div class="lab">Environment</div><div class="line"><span class="n">10</span><div class="radio on hot" style="border-radius:var(--r-small);padding:4px 8px"><i></i><b>Internet access: on</b></div></div></div>
 <div class="field area">Write a message</div>
 </div></div><figcaption>Simplified drawing.</figcaption></figure>
 </div>
@@ -362,9 +362,9 @@
 <p>The order and the names of the files do not matter. A folder or a ZIP file is good too.</p>
 <div class="two">
 <div><span class="way">On your computer</span>
-<ol class="do" style="margin-top:10px"><li>Say <b>Open the folder for my statements.</b> The assistant opens it: <code>inbox</code>, in the folder <code>my</code> of Sidon.</li><li>Put all your statement files in this folder.</li><li>Say <b>I added my statements.</b></li></ol></div>
+<ol class="do" style="margin-top:8px"><li>Say <b>Open the folder for my statements.</b> The assistant opens it: <code>inbox</code>, in the folder <code>my</code> of Sidon.</li><li>Put all your statement files in this folder.</li><li>Say <b>I added my statements.</b></li></ol></div>
 <div><span class="way b">In the browser</span>
-<ol class="do" style="margin-top:10px"><li>Press <b>+</b> next to the message box.</li><li>Choose all your statement files.</li><li>Type <b>Read my statements.</b></li><li>Send the message.</li></ol></div>
+<ol class="do" style="margin-top:8px"><li>Press <b>+</b> next to the message box.</li><li>Choose all your statement files.</li><li>Type <b>Read my statements.</b></li><li>Send the message.</li></ol></div>
 </div>
 
 <div class="part wide">
@@ -443,7 +443,7 @@
 <figure role="img" aria-label="Drawing of the settings of an environment. The field Environment variables holds 2 lines.">
 <div class="win"><div class="bar"><i></i><i></i><i></i><span>Your AI assistant in the browser</span></div><div class="in">
 <div class="line"><span class="n">3</span><b>Settings of the environment</b></div>
-<div><div class="line" style="margin-bottom:6px"><span class="n">4</span><span class="lab">Environment variables</span></div><div class="line" style="flex-wrap:nowrap"><span class="n">5</span><div class="field hot" style="flex:1;font:11.5px/1.6 ui-monospace,Menlo,Consolas,monospace">SIDON_PASSCODE=<b>your-10-digits</b><br>SIDON_SETUP_CODE=abcdef-ghjkmn-pqrstu-vwxyz2</div></div></div>
+<div><div class="line" style="margin-bottom:6px"><span class="n">4</span><span class="lab">Environment variables</span></div><div class="line" style="flex-wrap:nowrap"><span class="n">5</span><div class="field hot" style="flex:1;font:var(--t-tiny)/1.6 var(--mono)">SIDON_PASSCODE=<b>your-10-digits</b><br>SIDON_SETUP_CODE=abcdef-ghjkmn-pqrstu-vwxyz2</div></div></div>
 <div class="line"><span class="n push">7</span><span class="btn main hot">Save</span></div>
 </div></div><figcaption>Simplified drawing. The setup code here is only an example.</figcaption></figure>
 <p class="small" style="margin-top:12px">Is there a choice between <b>variables</b> and <b>secrets</b>? Choose variables. In some assistants, a secret reaches only the start of the environment, and then Sidon cannot read it.</p>
@@ -550,9 +550,9 @@
 <div>
 <figure role="img" aria-label="Drawing of the Pages settings on GitHub: Source is Deploy from a branch, Branch is main, the folder is /docs or / (root), and the button is Save.">
 <div class="win"><div class="bar"><i></i><i></i><i></i><span>github.com/your-name/my-page/settings/pages</span></div><div class="in">
-<div class="line"><span class="small">Code</span><span class="small">Pull requests</span><span class="n">2</span><b class="hot" style="border-radius:5px;padding:1px 6px">Settings</b></div>
+<div class="line"><span class="small">Code</span><span class="small">Pull requests</span><span class="n">2</span><b class="hot" style="border-radius:var(--r-small);padding:1px 6px">Settings</b></div>
 <div class="side" style="grid-template-columns:78px 1fr"><ul><li>General</li><li>Branches</li><li class="on hot">Pages <span class="n">3</span></li></ul>
-<div style="display:grid;gap:10px"><div><div class="lab">Source</div><div class="line"><span class="g"><span class="n">4</span><span class="btn hot">Deploy from a branch &#9662;</span></span></div></div>
+<div style="display:grid;gap:8px"><div><div class="lab">Source</div><div class="line"><span class="g"><span class="n">4</span><span class="btn hot">Deploy from a branch &#9662;</span></span></div></div>
 <div><div class="lab">Branch</div><div class="line"><span class="g"><span class="n">5</span><span class="btn hot">main &#9662;</span></span><span class="g"><span class="n">6</span><span class="btn hot">/docs &#9662;</span></span></div></div><div class="line"><span class="n">7</span><span class="btn main hot">Save</span></div></div></div>
 </div></div><figcaption>Simplified drawing.</figcaption></figure>
 </div>
@@ -560,7 +560,7 @@
 <div class="part">
 <div>
 <div class="box ok" style="margin-top:0"><b>&#10003; It worked when</b><p>You open the address of your page and see the lock screen. Then your setup code and your passcode open your dashboard.</p></div>
-<p style="margin-top:14px">Do you want to try this first with fake data? Open the <a href="https://github.com/emiliorivcoello/sidon/tree/main/demo">Sidon demo</a>. The passcode of the demo is on that page.</p>
+<p style="margin-top:12px">Do you want to try this first with fake data? Open the <a href="https://github.com/emiliorivcoello/sidon/tree/main/demo">Sidon demo</a>. The passcode of the demo is on that page.</p>
 </div>
 <div class="phones">
 <figure class="phone">{{phone phone-lock|The lock screen of Sidon with a keypad and 10 dots}}<figcaption>The lock screen</figcaption></figure>
@@ -609,7 +609,7 @@
 <figure class="tap">{{phone phone-lock|The lock screen of Sidon with a keypad and 10 dots}}<figcaption><span class="n">3</span><span>Type your 10-digit passcode.</span></figcaption></figure>
 <figure class="tap">{{phone phone-overview|The open dashboard on a phone with fake data}}<figcaption><span class="n">4</span><span>You see your dashboard on the full screen.</span></figcaption></figure>
 </div>
-<p class="small" style="margin-top:10px">Pictures 2 to 4 are real pictures of the demo. The others are simplified drawings.</p>
+<p class="small" style="margin-top:8px">Pictures 2 to 4 are real pictures of the demo. The others are simplified drawings.</p>
 </div>
 
 <h3 class="gap">Open it with Face ID, and hide the amounts</h3>
@@ -704,9 +704,9 @@
 <h3>The check of the 2 systems</h3>
 <p>Sidon calculates your numbers 2 times, with 2 different methods. Then it compares them. You see 1 of these results:</p>
 <div class="stack3">
-<div class="panel"><span class="chip">The systems agree</span> <span class="chip">Timing only</span><p style="margin:7px 0 0">All is good. You do nothing. Timing means that 2 files show the same purchase with different dates.</p></div>
-<div class="panel"><span class="chip w">A statement is missing</span><p style="margin:7px 0 0">Add the statement that the page names. Then say <b>Read my statements.</b></p></div>
-<div class="panel"><span class="chip e">Open difference</span><p style="margin:7px 0 0">The assistant shows the line and asks you what is correct. Sidon never makes the numbers equal by itself.</p></div>
+<div class="panel"><span class="chip">The systems agree</span> <span class="chip">Timing only</span><p style="margin:8px 0 0">All is good. You do nothing. Timing means that 2 files show the same purchase with different dates.</p></div>
+<div class="panel"><span class="chip w">A statement is missing</span><p style="margin:8px 0 0">Add the statement that the page names. Then say <b>Read my statements.</b></p></div>
+<div class="panel"><span class="chip e">Open difference</span><p style="margin:8px 0 0">The assistant shows the line and asks you what is correct. Sidon never makes the numbers equal by itself.</p></div>
 </div>
 </div>
 <div class="phones">
@@ -733,8 +733,8 @@
 <figure role="img" aria-label="Drawing of your copy. The update changes the program files. It never changes the folders my, vault and docs.">
 <svg class="d" viewBox="0 0 400 250" aria-hidden="true">
 <rect class="bb" x="2" y="2" width="396" height="246" rx="18"/><text class="t" x="20" y="28">Your copy</text>
-<rect class="bt" x="18" y="42" width="172" height="190" rx="14"/><text class="t" x="34" y="68">The program</text><text class="s" x="34" y="90">Sidon&#8217;s own files</text><text class="s" x="34" y="108">that are on a list</text><text class="t" x="34" y="208" style="fill:var(--brand)">The update changes</text><text class="t" x="34" y="223" style="fill:var(--brand)">only these files</text>
-<circle cx="104" cy="152" r="21" class="bp"/><path d="M95 152a9 9 0 1 1 3 6.700M95 163v-6h6" fill="none" stroke="#fff" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/>
+<rect class="bt" x="18" y="42" width="172" height="190" rx="14"/><text class="t" x="34" y="68">The program</text><text class="s" x="34" y="90">Sidon&#8217;s own files</text><text class="s" x="34" y="108">that are on a list</text><text class="t" x="34" y="208" style="fill:var(--active)">The update changes</text><text class="t" x="34" y="223" style="fill:var(--active)">only these files</text>
+<circle cx="104" cy="152" r="21" class="bp"/><path d="M95 152a9 9 0 1 1 3 6.700M95 163v-6h6" fill="none" style="stroke:var(--on-fill)" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/>
 <rect class="bg" x="208" y="42" width="174" height="190" rx="14"/><text class="t" x="224" y="68">Your data</text>
 <text class="t" x="224" y="94">my</text><text class="s" x="268" y="94">your folder</text><text class="t" x="224" y="118">vault</text><text class="s" x="268" y="118">the sealed copy</text><text class="t" x="224" y="142">docs</text><text class="s" x="268" y="142">the locked page</text>
 <text class="t good" x="224" y="208">The update never</text><text class="t good" x="224" y="223">changes these</text>

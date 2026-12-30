@@ -12,7 +12,7 @@
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-<marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#77777f"/></marker>
+<marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--text3)"/></marker>
 <g id="lock"><rect x="0" y="9" width="20" height="15" rx="4"/><path d="M4.500 10V6.500a5.500 5.500 0 0 1 11 0V10" fill="none" stroke="currentColor" stroke-width="2.600"/></g>
 </defs></svg>
 <main>
@@ -72,7 +72,7 @@
 <div><h3>The reader</h3><p>Each bank has its own layout. Sidon builds a reader for most layouts by itself. The assistant builds the others. Next month, the same reader works again. Your readers stay in your folder.</p></div>
 <div><h3>The check</h3><p>A statement prints a balance at the start and at the end. The lines between them must fill the gap exactly. If 1 line is missing, the totals do not agree, and Sidon refuses the file.</p></div>
 </div>
-<div class="panel" style="margin-top:14px"><h4>Example of the check</h4><div class="scroll"><table><tbody>
+<div class="panel" style="margin-top:12px"><h4>Example of the check</h4><div class="scroll"><table><tbody>
 <tr><td>Balance at the start</td><td class="r">$1,000.00</td></tr>
 <tr><td>Salary</td><td class="r">+$2,500.00</td></tr>
 <tr><td>Rent</td><td class="r">&minus;$900.00</td></tr>
@@ -96,9 +96,9 @@
 <div>
 <h3>Each difference gets 1 of 3 names</h3>
 <p>The texts come from the demo. The numbers are fake.</p>
-<div class="panel" style="margin-top:10px"><span class="chip">Timing</span><p style="margin:8px 0 4px">2 files show the same purchase with different dates: 31 May and 2 June.</p><p class="small" style="margin:0">Both systems are right. Each one counts it 1 time, but in another month. You do nothing.</p></div>
-<div class="panel" style="margin-top:10px"><span class="chip w">Missing data</span><p style="margin:8px 0 4px">{{say missing}}</p><p class="small" style="margin:0">You forgot 1 statement. Add it, and the difference is gone.</p></div>
-<div class="panel" style="margin-top:10px"><span class="chip e">Error</span><p style="margin:8px 0 4px">{{say error}}</p><p class="small" style="margin:0">No day is missing, so timing is not the cause. Something was read or typed in a wrong way. The assistant proposes a repair, and you decide.</p></div>
+<div class="panel" style="margin-top:8px"><span class="chip">Timing</span><p style="margin:8px 0 4px">2 files show the same purchase with different dates: 31 May and 2 June.</p><p class="small" style="margin:0">Both systems are right. Each one counts it 1 time, but in another month. You do nothing.</p></div>
+<div class="panel" style="margin-top:8px"><span class="chip w">Missing data</span><p style="margin:8px 0 4px">{{say missing}}</p><p class="small" style="margin:0">You forgot 1 statement. Add it, and the difference is gone.</p></div>
+<div class="panel" style="margin-top:8px"><span class="chip e">Error</span><p style="margin:8px 0 4px">{{say error}}</p><p class="small" style="margin:0">No day is missing, so timing is not the cause. Something was read or typed in a wrong way. The assistant proposes a repair, and you decide.</p></div>
 </div>
 <div class="phones"><figure class="phone" style="width:228px;max-width:72%">{{picture phone-systems|The check of the 2 systems, with fake data}}<figcaption>The end of the tab <b>Analysis</b>. A real picture of the demo.</figcaption></figure></div>
 </div>
@@ -166,13 +166,13 @@
 <path class="ar" d="M558 152H596" marker-end="url(#arrow)"/>
 <rect class="bb" x="602" y="2" width="196" height="196" rx="18"/><text class="t" x="620" y="28">Your phone</text><text class="s" x="620" y="45">Opens the locked page</text>
 <rect class="bt" x="620" y="60" width="160" height="120" rx="14"/><text class="s" x="636" y="84">The page opens only</text><text class="s" x="636" y="100">on your phone, after</text><text class="s" x="636" y="116">you type the passcode.</text><text class="s" x="636" y="140">The numbers never go</text><text class="s" x="636" y="156">to GitHub unlocked.</text>
-<rect class="bp" x="2" y="214" width="796" height="52" rx="16"/><text class="w t" x="22" y="236">Your 2 codes</text><text class="w" x="22" y="254" style="font-size:12px">The passcode (10 digits) and the setup code (24 characters) stay outside your copy. Keep them in a password manager.</text>
+<rect class="bp" x="2" y="214" width="796" height="52" rx="16"/><text class="w t" x="22" y="236">Your 2 codes</text><text class="w" x="22" y="254" style="font-size:var(--t-small)">The passcode (10 digits) and the setup code (24 characters) stay outside your copy. Keep them in a password manager.</text>
 </svg></div>
 <div class="two">
 <div><h3>Why 2 codes?</h3><p>Everybody with the address can download the locked page. A computer can try all numbers with 10 digits. It cannot try all setup codes: 24 random characters are too many. So the lock uses both codes.</p></div>
 <div><h3>A guard at the door</h3><p>Before each save to GitHub, a check looks at the files. It stops statements, pictures, readable dashboards, card numbers and your 2 codes. Then nothing goes to GitHub.</p></div>
 </div>
-<ul style="margin-top:14px">
+<ul style="margin-top:12px">
 <li><b>Your AI assistant</b> reads your statements and your answers. The chat goes to the company that makes the assistant.</li>
 <li><b>GitHub</b> gets sealed files. Without a GitHub account, it gets nothing. It sees when you save and how big the files are. It sees no name, amount or date.</li>
 <li><b>The Sidon project</b> gets nothing.</li>
@@ -204,7 +204,7 @@
 <tr><td><code>docs</code></td><td>The locked page</td><td><span class="chip">Stays</span></td></tr>
 </tbody></table></div>
 </div>
-<h2 style="margin-top:30px">What Sidon does not do</h2>
+<h2 style="margin-top:32px">What Sidon does not do</h2>
 <div class="three">
 <div class="panel"><h4>No bank login</h4><p>Sidon does not connect to your bank. It never asks for your bank password. You download the statements.</p></div>
 <div class="panel"><h4>No payments</h4><p>Sidon cannot move money. It only reads files that you give it.</p></div>

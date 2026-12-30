@@ -12,63 +12,52 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Sidon">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0a0a0b" media="(prefers-color-scheme: dark)">
+{{THEME}}
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icon-180.png">
 <title>Sidon</title>
 <style>
-/* The same values as the page behind it. The device chooses light or dark. */
-:root{color-scheme:light dark;--bg:#0a0a0b;--text:#f5f5f7;--text2:#c6c6ca;--text3:#b0b0b5;--coral:#ff7a70;--brand:#fff;
---glass:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.07));--lens:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.2));
---edge:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(255,255,255,.07),inset 0 0 0 .5px rgba(255,255,255,.14);--lift:0 14px 34px -10px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.22);
---field:radial-gradient(62vmax 52vmax at 8% -6%,rgba(255,255,255,.15),transparent 70%),radial-gradient(56vmax 50vmax at 104% 26%,rgba(255,255,255,.1),transparent 70%),radial-gradient(64vmax 52vmax at 22% 108%,rgba(255,255,255,.11),transparent 70%);
---gloss:linear-gradient(180deg,#8a43c2,#6a22a0);--glow:rgba(138,67,194,.4);--solid:#1e1e20;--fluid:cubic-bezier(.3,1.32,.5,1)}
-@media (prefers-color-scheme:light){:root{--bg:#f2f2f7;--text:#000;--text2:#3c3c43;--text3:#54545e;--coral:#cc0a1c;--brand:#5d1a8b;
---glass:linear-gradient(180deg,rgba(255,255,255,.86),rgba(255,255,255,.62));--lens:linear-gradient(180deg,#fff,rgba(255,255,255,.9));
---edge:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(255,255,255,.7),inset 0 0 0 .5px rgba(60,60,67,.16);--lift:0 12px 30px -10px rgba(40,48,96,.2),0 1px 3px rgba(40,48,96,.07);
---field:radial-gradient(62vmax 52vmax at 8% -6%,rgba(120,176,255,.5),transparent 70%),radial-gradient(56vmax 50vmax at 104% 26%,rgba(196,170,255,.42),transparent 70%),radial-gradient(64vmax 52vmax at 22% 108%,rgba(140,220,240,.42),transparent 70%);
---gloss:linear-gradient(180deg,#7b35b0,#5d1a8b);--glow:rgba(93,26,139,.32);--solid:#fff}}
+{{DESIGN}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
 html{height:100%;background:var(--bg);-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;min-height:100%;min-height:100dvh;display:flex;align-items:center;justify-content:center;color:var(--text);-webkit-font-smoothing:antialiased;
-font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Segoe UI",system-ui,Roboto,"Helvetica Neue",Arial,sans-serif;
+font:var(--t-text)/1.45 var(--font);
 padding:env(safe-area-inset-top) max(16px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(16px,env(safe-area-inset-left))}
 body::before{content:"";position:fixed;inset:0 0 auto;height:100vh;height:100lvh;z-index:-1;pointer-events:none;background:var(--field)}
 main{text-align:center;width:min(100%,340px);user-select:none;-webkit-user-select:none;touch-action:manipulation}
-h1{font-size:20px;font-weight:600;letter-spacing:-.01em;line-height:1.2;margin:0 0 20px}.mark{position:relative;z-index:1;pointer-events:none;height:40px;width:auto;margin:0 auto 26px;display:block;fill:var(--brand)}
+h1{font-size:var(--t-head);font-weight:600;letter-spacing:-.01em;line-height:1.2;margin:0 0 20px}.mark{position:relative;z-index:1;pointer-events:none;height:40px;width:auto;margin:0 auto 24px;display:block;fill:var(--brand)}
 /* The opening: the mark alone, then the keys. After the passcode, only the mark stays, and it goes to the middle. */
-.wait .mark{opacity:0}.hello .mark{animation:arrive 1s}.hello>div{animation:come 1s}
-@keyframes arrive{0%{opacity:0;transform:translateY(var(--drop)) scale(1.4)}20%,50%{opacity:1;transform:translateY(var(--drop)) scale(1.6);animation-timing-function:cubic-bezier(.3,0,.1,1)}100%{transform:none}}
+.wait .mark{opacity:0}.hello .mark{animation:arrive var(--opening)}.hello>div{animation:come var(--opening)}
+@keyframes arrive{0%{opacity:0;transform:translateY(var(--drop)) scale(1.4)}20%,50%{opacity:1;transform:translateY(var(--drop)) scale(1.6);animation-timing-function:var(--swift)}100%{transform:none}}
 @keyframes come{0%,62%{opacity:0;transform:translateY(12px)}100%{opacity:1;transform:none}}
-.leave>div{opacity:0;transition:opacity .16s}.leave .mark{opacity:.2;transition:transform .24s cubic-bezier(.4,0,.2,1) .06s,opacity .24s .06s}
-.dots{display:flex;justify-content:center;gap:12px;height:13px;margin-bottom:14px}
-.dots i{width:13px;height:13px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--text3);transition:transform .22s var(--fluid)}.dots i.on{background:var(--text);box-shadow:none;transform:scale(1.08)}
-#say{min-height:42px;font-size:14px;font-weight:500;margin:0 0 8px;color:var(--text2)}#codesay{min-height:42px;color:var(--coral);font-size:14px;font-weight:500}#code>p,#offer>p{margin:0 0 16px;color:var(--text2)}.face{display:block;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}#offer .face{width:64px;height:64px;margin:0 auto 18px;color:var(--brand)}#offer h1{margin:0 0 12px}#offer>#offersay{margin:10px 0 0;min-height:21px}#code>#codesay{margin:12px 0 0}
-.pad{display:grid;grid-template-columns:repeat(3,76px);gap:16px 24px;justify-content:center;transition:opacity .2s}
+.leave>div{opacity:0;transition:opacity var(--move)}.leave .mark{opacity:.2;transition:transform var(--move) var(--swift) calc(var(--quick)/2),opacity var(--move) calc(var(--quick)/2)}
+.dots{display:flex;justify-content:center;gap:12px;height:13px;margin-bottom:12px}
+.dots i{width:13px;height:13px;border-radius:var(--r-full);box-shadow:inset 0 0 0 1.5px var(--text3);transition:transform var(--move) var(--fluid)}.dots i.on{background:var(--text);box-shadow:none;transform:scale(1.08)}
+#say{min-height:42px;font-size:var(--t-text);font-weight:500;margin:0 0 8px;color:var(--text2)}#codesay{min-height:42px;color:var(--bad);font-size:var(--t-text);font-weight:500}#code>p,#offer>p{margin:0 0 16px;color:var(--text2)}.face{display:block;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}#offer .face{width:64px;height:64px;margin:0 auto 16px;color:var(--brand)}#offer h1{margin:0 0 12px}#offer>#offersay{margin:8px 0 0;min-height:21px}#code>#codesay{margin:12px 0 0}
+.pad{display:grid;grid-template-columns:repeat(3,76px);gap:16px 24px;justify-content:center;transition:opacity var(--move)}
 button{border:0;padding:0;margin:0;background:none;color:inherit;font-family:inherit;cursor:pointer}
-.pad button{width:76px;height:76px;border-radius:50%;background:var(--glass);box-shadow:var(--edge),var(--lift);font-weight:400;font-size:30px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:transform .32s var(--fluid)}
-.pad button small{font-size:9.5px;font-weight:700;letter-spacing:.18em;text-indent:.18em;height:11px;margin-top:3px;color:var(--text2)}
-.pad button:active{transform:scale(1.1);background:var(--lens);transition-duration:.08s}.pad button.text{background:none;box-shadow:none;color:var(--text2);font-size:16px;font-weight:500;white-space:nowrap}.pad .text.off{visibility:hidden}.facekey .face{width:34px;height:34px;color:var(--brand)}
+.pad button{width:76px;height:76px;border-radius:var(--r-full);background:var(--glass);box-shadow:var(--edge),var(--lift);font-weight:400;font-size:var(--t-large);line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:transform var(--glide) var(--fluid)}
+.pad button small{font-size:var(--t-tiny);font-weight:700;letter-spacing:.18em;text-indent:.18em;height:11px;margin-top:4px;color:var(--text2)}
+.pad button:active{transform:scale(1.1);background:var(--lens);transition-duration:var(--quick)}.pad button.text{background:none;box-shadow:none;color:var(--text2);font-size:var(--t-lead);font-weight:500;white-space:nowrap}.pad .text.off{visibility:hidden}.facekey .face{width:34px;height:34px;color:var(--brand)}
 button:focus-visible,textarea:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
-.wrong .dots{animation:shake .4s}@keyframes shake{20%,60%{transform:translateX(-12px)}40%,80%{transform:translateX(12px)}}
+.wrong .dots{animation:shake var(--glide)}@keyframes shake{20%,60%{transform:translateX(-12px)}40%,80%{transform:translateX(12px)}}
 .busy .pad{opacity:.4;pointer-events:none}
-textarea{display:block;width:100%;height:88px;border:0;border-radius:16px;padding:14px 16px;font:17px/1.4 ui-monospace,Menlo,monospace;resize:none;color:var(--text);background:var(--glass);box-shadow:var(--edge),var(--lift)}
-.go{margin-top:16px;width:100%;min-height:50px;border-radius:99px;font-weight:600;font-size:17px;color:#fff;background:var(--gloss);box-shadow:inset 0 1px 0 rgba(255,255,255,.38),0 6px 18px var(--glow);transition:transform .32s var(--fluid)}.go:active{transform:scale(1.03)}
-#code>a{font-size:12px;color:var(--text3)}
+textarea{display:block;width:100%;height:88px;border:0;border-radius:var(--r-medium);padding:12px 16px;font:var(--t-lead)/1.4 var(--mono);resize:none;color:var(--text);background:var(--glass);box-shadow:var(--edge),var(--lift)}
+.go{margin-top:16px;width:100%;min-height:50px;border-radius:var(--r-full);font-weight:600;font-size:var(--t-lead);color:var(--on-fill);background:var(--gloss);box-shadow:var(--shine);transition:transform var(--glide) var(--fluid)}.go:active{transform:scale(1.03)}
+#code>a{font-size:var(--t-small);color:var(--text3)}
 .go.back{margin-top:6px;background:none;box-shadow:none;color:var(--text2);font-weight:500}
-@media (max-height:640px){.mark{height:34px;margin-bottom:18px}h1{margin-bottom:16px}.pad button{width:66px;height:66px;font-size:27px}.pad{grid-template-columns:repeat(3,66px);gap:10px 24px}}
+@media (max-height:640px){.mark{height:34px;margin-bottom:16px}h1{margin-bottom:16px}.pad button{width:66px;height:66px;font-size:var(--t-large)}.pad{grid-template-columns:repeat(3,66px);gap:8px 24px}}
 @media (max-height:500px){.mark{height:26px;margin-bottom:12px}h1{margin-bottom:12px}#say{min-height:22px}}
 /* A phone on its side: the text is left of the keys, and the keys follow the height of the screen. */
 @media (max-height:480px) and (orientation:landscape){main{width:min(100%,600px)}
 .mark{position:fixed;top:16px;left:max(24px,env(safe-area-inset-left));margin:0}
 #keys:not([hidden]){display:grid;grid-template-columns:1fr auto;grid-template-rows:1fr auto auto 1fr;column-gap:32px;align-items:center}
-#keys h1{align-self:end;margin:0 0 16px}#say{align-self:start;margin:0;min-height:0}.pad{--k:min(66px,21vh);grid-area:1/2/5/3;grid-template-columns:repeat(3,var(--k));gap:2vh 22px}
-.pad button{width:var(--k);height:var(--k);font-size:min(27px,10vh)}.pad button small{font-size:min(9px,3vh);height:1.1em;margin-top:0}.pad button.text{font-size:14px}
-#code h1,#code>p{margin:0 0 10px}textarea{height:62px}}
-@media (prefers-color-scheme:light) and (display-mode:standalone){body::after{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0);pointer-events:none;background:linear-gradient(180deg,rgba(40,42,60,.62),rgba(40,42,60,.42))}}
-@media (prefers-reduced-transparency:reduce){body::before{display:none}.pad button:not(.text),textarea{background:var(--solid)}}
+#keys h1{align-self:end;margin:0 0 16px}#say{align-self:start;margin:0;min-height:0}.pad{--k:min(66px,21vh);grid-area:1/2/5/3;grid-template-columns:repeat(3,var(--k));gap:2vh 20px}
+.pad button{width:var(--k);height:var(--k);font-size:min(var(--t-large),10vh)}.pad button small{font-size:min(var(--t-tiny),3vh);height:1.1em;margin-top:0}.pad button.text{font-size:var(--t-text)}
+#code h1,#code>p{margin:0 0 8px}textarea{height:62px}}
+@media (prefers-color-scheme:light) and (display-mode:standalone){body::after{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0);pointer-events:none;background:var(--scrim)}}
+@media (prefers-reduced-transparency:reduce){body::before{display:none}.pad button:not(.text),textarea{background:var(--card)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>

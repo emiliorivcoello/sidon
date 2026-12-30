@@ -297,7 +297,7 @@ def _portfolio(page: Page, year: str) -> str:
     chip = f'<span class="chip {dashboard._tone(total["growth"])}">{page.m(total["growth"], True)} <span class="lbl">growth in {year}</span></span>' if rows else ""
     inside = dashboard._big(page.m(sum(v["value"] for v in row.values())), chip)
     if rows:
-        inside += f'<div class="tiles">{dashboard._tile(f"Put in, {year}", page.m(total["put_in"], True), "--put")}{dashboard._tile(f"Growth, {year}", page.m(total["growth"], True), "--mint")}</div>'
+        inside += f'<div class="tiles">{dashboard._tile(f"Put in, {year}", page.m(total["put_in"], True), "--put")}{dashboard._tile(f"Growth, {year}", page.m(total["growth"], True), "--good")}</div>'
     out = dashboard._card(f"Your investments in {name(shown[-1])}", inside, "lead") + dashboard._card("Value and money put in", dashboard._two_lines(page, shown[-1], shown))
     text = lambda i: f"New money {page.m(rows[i]['put_in'], True)}, growth {page.m(rows[i]['growth'], True)}" if i in rows else "You type this value, so Sidon does not know its growth"  # noqa: E731
     out += dashboard._card(f"By account in {year}", dashboard._rows([_row(page.accounts[i]["name"], text(i), page.m(v["value"])) for i, v in sorted(row.items(), key=lambda x: -x[1]["value"])]), "wide")
