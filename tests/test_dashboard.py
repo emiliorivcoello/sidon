@@ -57,7 +57,8 @@ def opens_on(page):
 
 
 def months(page):
-    return [a["data-pick-month"] for t, a in page.tags if "data-pick-month" in a]
+    """The buttons of the months. A year has a button too, and test_year.py looks at it."""
+    return [a["data-pick-month"] for t, a in page.tags if len(a.get("data-pick-month", "")) == 7]
 
 
 def test_text_from_statements_is_only_text(home):

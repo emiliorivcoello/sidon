@@ -282,6 +282,10 @@ def _tone(change: int, more_is_good: bool = True) -> str:
     return "" if not change else "good" if (change > 0) == more_is_good else "bad"
 
 
+#: This button opens the card with the reasons on the tab Net worth.
+TO_WHY = '<div><button type="button" class="more" data-go="why">Why it changed <span aria-hidden="true">&#8250;</span></button></div>'
+
+
 def _worth_card(page: Page, month: str, more: bool = False) -> str:
     worth, last_month = page.worth(month), shift(month, -1)
     if worth is None:
@@ -290,7 +294,7 @@ def _worth_card(page: Page, month: str, more: bool = False) -> str:
     last = page.worth(last_month) if last_month in page.months else None
     chip = "" if last is None else f'<span class="chip {_tone(worth - last)}">{page.m(worth - last, True)} <span class="lbl">since {name(last_month)}</span></span>'
     if more and page.why(month):
-        chip += '<div><button type="button" class="more" data-go="why">Why it changed <span aria-hidden="true">&#8250;</span></button></div>'
+        chip += TO_WHY
     return _card("Net worth", _big(page.m(worth), chip), "lead")
 
 

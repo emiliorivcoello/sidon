@@ -57,9 +57,11 @@ Claude: read [INSTALL.md](INSTALL.md) and follow it.
   <img align="right" src="guide/images/tour.gif" alt="A tour of the phone page with fake data: the opening with the logo and the passcode, overview, spending, net worth, portfolio, analysis, hidden amounts" width="270">
 </picture>
 
-**Overview.** What you kept this month, and what changed most.
+**Overview.** What you kept this month, what changed most, your regular bills, and a forecast of the next month with an honest range.
 
-**Spending.** Each category and each line in it. Sidon sorts the lines by itself and asks only about the unclear ones.
+**A whole year.** What came in, what went out and what changed, compared with the year before.
+
+**Spending.** Each category, each shop and each line in it. Sidon sorts the lines by itself and asks only about the unclear ones.
 
 **Net worth.** What you own minus what you owe, month by month, and why it changed. Your debts show the interest rate, the limit and the end date.
 

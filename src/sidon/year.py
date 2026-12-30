@@ -95,7 +95,7 @@ def _overview(page: Page, year: str) -> str:
     tile = dashboard._tile
     out = dashboard._card(f"Kept in {year}", dashboard._big(m(kept, True), f'<div class="muted">Income minus spending, {span(shown)}</div>', "good" if kept >= 0 else "bad")
                           + f'<div class="tiles">{tile("Income", m(income), "--up")}{tile("Spending", m(spent), "--down")}{tile("Share kept", share)}</div>', "lead")  # fmt: skip
-    out += _net(page, shown) + dashboard._card("Income and spending by month", dashboard._bars(page, shown[-1], shown))
+    out += _net(page, shown, True) + dashboard._card("Income and spending by month", dashboard._bars(page, shown[-1], shown))
     average = [_row(label, "", m(round(v / count), label == "Kept")) for label, v in (("Income", income), ("Spending", spent), ("Kept", kept))]
     by_month = sorted(shown, key=lambda x: (page.flow(x)[0] - sum(page.flow(x)[1].values()), x))
     for label, x in (("The month that kept most", by_month[-1]), ("The month that kept least", by_month[0])):
@@ -119,12 +119,14 @@ def _overview(page: Page, year: str) -> str:
     return f'{_state(page, shown)}<div class="grid">{out}</div>'
 
 
-def _net(page: Page, shown: list[str]) -> str:
+def _net(page: Page, shown: list[str], more: bool = False) -> str:
     worth, first = page.worth(shown[-1]), start(page, shown)
     if worth is None:
         return dashboard._card("Net worth", f"<p>Not every account has a balance for {name(shown[-1])}, so there is no total.</p>")
     old = page.worth(first) if first else None
     chip = "" if old is None else f'<span class="chip {dashboard._tone(worth - old)}">{page.m(worth - old, True)} <span class="lbl">since {name(first or "")}</span></span>'
+    if more and _why(page, shown):
+        chip += dashboard.TO_WHY
     return dashboard._card(f"Net worth in {name(shown[-1])}", dashboard._big(page.m(worth), chip), "lead")
 
 
