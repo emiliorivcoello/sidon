@@ -16,6 +16,7 @@ from typing import Any
 from . import (
     __version__,
     analysis,
+    app,
     closed,
     compare,
     dashboard,
@@ -95,6 +96,12 @@ def cmd_setup(home: Home, args: argparse.Namespace) -> None:
         if len(args.value) < 2:
             raise SidonError("Give the kind and the list: `sidon setup add card '[{\"name\": \"...\"}]'`.")
         out(setup_flow.add_later(home, args.value[0], value(" ".join(args.value[1:]))))
+    elif args.action == "app":
+        need_home(home)
+        app.save(home, " ".join(args.value))
+        if home.dashboard.exists():
+            dashboard.write(home)
+        out({"yes": "Go on with the skill `publish`.", "later": "Sidon suggests it 1 more time, after the next closed month.", "no": "Sidon does not suggest it again."}[app.said(home)["said"]])
     elif args.action == "again":
         need_home(home)
         out(setup_flow.again(home, " ".join(args.value)))
@@ -461,6 +468,8 @@ def cmd_open(home: Home, args: argparse.Namespace) -> None:
 def cmd_publish(home: Home, args: argparse.Namespace) -> None:
     need_home(home)
     page = publish.publish(home, Path(args.to) if args.to else None)
+    if (page.parent / ".git").exists() or (not args.to and where()[0]["repository"] == "the user's own copy"):
+        app.save(home, "yes")  # The page is on its way to the web, so there is nothing to suggest.
     out(f"The locked page is in {page.parent}. " + ("Commit and push that folder to publish it." if args.to or where()[0]["repository"] != "none" else "To see it, open index.html there."))
 
 
@@ -492,7 +501,7 @@ def cmd_status(home: Home, args: argparse.Namespace) -> None:
          "accounts": [f"{a['id']}: {a['name']} ({a['kind']}, {a['source']})" for a in home.load("accounts")],
          "statements": len(intake.store(home)), "missing": [m["text"] for m in intake.coverage(home)], "not_known": interview.gaps(home), "details": interview.differs(home),
          "closed_months": [c["text"] for c in closed.changes(home)], "warnings": warnings + runs.warnings(home), "passcode": passcode.state(home),
-         "saved_before": vault.exists(), "unsaved_work": not home.blank and vault.unsaved(home)})  # fmt: skip
+         **({"suggest": found} if (found := app.suggestion(home)) else {}), "saved_before": vault.exists(), "unsaved_work": not home.blank and vault.unsaved(home)})  # fmt: skip
 
 
 def cmd_check(home: Home, args: argparse.Namespace) -> None:
@@ -563,8 +572,8 @@ def parser() -> argparse.ArgumentParser:
         return q
 
     q = add("setup", cmd_setup, "Show the next setup question, answer it, or add an account later.")
-    q.add_argument("action", nargs="?", choices=["answer", "add", "again"])
-    q.add_argument("value", nargs="*", help="answer: VALUE. add: KIND LIST. again: income, bills, time_zone or currency.")
+    q.add_argument("action", nargs="?", choices=["answer", "add", "again", "app"])
+    q.add_argument("value", nargs="*", help="answer: VALUE. add: KIND LIST. again: income, bills, time_zone or currency. app: yes, later or no.")
     q = add("account", cmd_account, "Show the accounts with their details, or correct one.")
     q.add_argument("account", nargs="?")
     q.add_argument("field", nargs="?", help=f"{', '.join(f for f in interview.WORDS if f != 'balance')}, name, kind, source, start, new, closed or remove")

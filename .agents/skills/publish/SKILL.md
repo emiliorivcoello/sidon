@@ -13,8 +13,11 @@ of the place. After that, publish with each update without asking.
 
 ## Choose the place
 
-Ask one question: "Do you want your dashboard as a web page, with an icon on your phone and your computer?" An icon needs a web address, so option 1 is
-not enough for it.
+Ask one question: "Do you want your dashboard as a web page, with an icon on your phone and your computer?" Recommend it: it is the best way to use Sidon. But it is the choice of
+the user. An icon needs a web address, so option 1 is not enough for it.
+
+Do as much as you can yourself. If `gh auth status` says that you are signed in to GitHub as the user, you can make the second repository and turn on Pages
+with the commands below. Then the user only says yes, opens the address and adds the icon.
 
 | Option | For whom | Cost |
 |---|---|---|
@@ -40,7 +43,8 @@ Then:
 2. `git add docs`. Then run the guard: `python3 src/sidon/guard.py --staged`. It must print nothing.
 3. `git commit -m "Save data"`, and push. The page must be on the main branch (see "End of every work step" in `AGENTS.md`).
 4. The user opens the repository on GitHub: **Settings**, then **Pages**. Under **Branch**, choose `main` and the folder `/docs`. Press **Save**.
-   If GitHub asks for an upgrade, the plan is not a paid one. Use option 3.
+   Or run `gh api -X POST repos/ACCOUNT/REPOSITORY/pages -f "source[branch]=main" -f "source[path]=/docs"`. If GitHub asks for an upgrade, the plan is not a paid
+   one. Use option 3.
 5. After some minutes, the same page shows the address. It looks like `https://ACCOUNT.github.io/REPOSITORY/`.
 
 **Option 3.**
@@ -50,8 +54,9 @@ Then:
 3. `./sidon refresh`, then `./sidon publish --to ../my-page`. Sidon locks the page, opens it again as a test, and runs the guard on it. It refuses a folder that holds
    other files.
 4. `git -C ../my-page branch -M main`, `git -C ../my-page add -A`, `git -C ../my-page commit -m "Update the page"`, and `git -C ../my-page push -u origin HEAD`.
-5. The user opens the second repository on GitHub: **Settings**, **Pages**, branch `main`, folder `/ (root)`, **Save**.
-6. After some minutes, the same page shows the address.
+5. Turn on Pages: `gh api -X POST repos/ACCOUNT/NAME/pages -f "source[branch]=main" -f "source[path]=/"`. If that does not work, the user opens the second
+   repository on GitHub: **Settings**, **Pages**, branch `main`, folder `/ (root)`, **Save**.
+6. After some minutes, `gh api repos/ACCOUNT/NAME/pages --jq .html_url` or the same page on GitHub shows the address. Open it to see if the keypad is there.
 
 Never make the repository with `vault/` public. Never copy `my/dashboard.html` to a place that is published.
 

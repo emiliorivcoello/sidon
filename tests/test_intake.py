@@ -312,7 +312,8 @@ def test_coverage_of_each_account(bank):
     assert old["type"] == "old" and "5 statements are not there, from 1 Feb 2031 to about 30 Jun 2031" in old["text"]
     bank.update_account("everyday", closed=True)
     bank.update_account("card", source="manual")
-    assert [(m["account"], m["type"]) for m in intake.coverage(bank)] == [("card", "no-balance")]
+    # The closed account still has a balance, so it counts in the net worth. Sidon asks where the money went.
+    assert [(m["account"], m["type"]) for m in intake.coverage(bank)] == [("everyday", "closed"), ("card", "no-balance")]
 
 
 @pytest.mark.parametrize("start, says", [

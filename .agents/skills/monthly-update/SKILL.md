@@ -166,5 +166,7 @@ Open `my/dashboard.html` for the user on a computer. The spreadsheet is `my/work
 
 ## 8. Finish
 
+If `./sidon status` has `suggest`, ask its question now, 1 time, and do what `how` says. It is about an icon for Sidon on the phone and the computer.
+
 Do the steps in "End of every work step" in `AGENTS.md`: refresh, publish if the user has a page, save, and commit and push if there is a repository. In a
 cloud session, tell the user about the merge.

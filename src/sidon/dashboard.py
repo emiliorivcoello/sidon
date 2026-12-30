@@ -16,6 +16,7 @@ from . import (
     SOURCE,
     __version__,
     analysis,
+    app,
     closed,
     compare,
     forecast,
@@ -224,6 +225,7 @@ def render(home: Home, demo: bool = False) -> str:
     else:
         body.append('<div class="card"><h3>No numbers</h3><p>The last run gave no result. The warning above says why.</p></div>' if page.starts else
                     '<div class="card"><h3>No data yet</h3><p>Finish the setup to see your first month.</p></div>')  # fmt: skip
+    body.append("" if demo else app.card(home))
     body.append(f"<footer>Sidon {__version__}. All numbers come from your statements and your own answers.<br>"
                 f'<a href="{SOURCE}" target="_blank" rel="noopener noreferrer">Source code and license</a></footer>')
     css, js, touch = ((ASSETS / f).read_text(encoding="utf-8") for f in ("dashboard.css", "dashboard.js", "touch.js"))

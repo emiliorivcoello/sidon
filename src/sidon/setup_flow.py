@@ -11,7 +11,7 @@ import re
 from typing import Any
 from zoneinfo import available_timezones
 
-from . import intake, interview, money, passcode, plausible
+from . import app, intake, interview, money, passcode, plausible
 from .home import (
     ASSET_KINDS,
     LIABILITY_KINDS,
@@ -138,7 +138,8 @@ def question(home: Home) -> dict[str, Any]:
         state = home.load("setup")
         state["answers"]["finished"] = True
         home.save("setup", state)
-    return {"id": "done", "step": 8, "step_name": STEPS[8], "of": 8, "ask": "The setup is complete.", "answer_form": ""}
+    more = {"suggest": found} if (found := app.suggestion(home)) else {}
+    return {"id": "done", "step": 8, "step_name": STEPS[8], "of": 8, "ask": "The setup is complete.", "answer_form": "", **more}
 
 
 def _about(home: Home, account: dict[str, Any], first: bool) -> dict[str, Any]:

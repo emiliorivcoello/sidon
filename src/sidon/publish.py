@@ -12,7 +12,7 @@ import re
 import shutil
 from pathlib import Path
 
-from . import NOTICE, SOURCE, crypt, dashboard, guard, passcode
+from . import NOTICE, SOURCE, app, crypt, dashboard, guard, passcode
 from .home import Home, SidonError, repo_root, write_text
 
 ASSETS = Path(__file__).parent / "assets"
@@ -51,7 +51,7 @@ def publish(home: Home, target: Path | None = None) -> Path:
     if not home.dashboard.exists():
         raise SidonError("There is no dashboard yet. Run `sidon refresh`.")
     digits, code = passcode.get(home)
-    html = home.dashboard.read_text(encoding="utf-8")
+    html = app.without_card(home.dashboard.read_text(encoding="utf-8"))
     page = lock(html, digits, code)
     if unlock(page, digits, code) != html:
         raise SidonError("The locked page does not open again. Nothing was published.")
