@@ -2,6 +2,35 @@
 
 The newest version is first. Each version says if Sidon calculates any number in a new way.
 
+## Next
+
+- The money of a new loan is not income. Sidon joins the deposit with the loan, also when the first statement of the loan opens with the
+  whole debt. If a new loan pays back an old loan or a card, that is not spending. Only the part that the lender keeps is a cost.
+- Sidon remembers what a month looked like when you closed it. If a late statement, a new rule or a corrected balance changes it, the dashboard
+  says which month changed, by how much, and which lines are new. The message stays until you close the month again.
+- Many statements print a summary: the total of the payments, the purchases, the fees and the interest. Sidon compares it with the lines. So it finds a
+  purchase and its refund that are both missing. Before, the balances agreed and nobody saw it.
+- When you type a balance, Sidon compares it with the last one. If it has an extra digit or a wrong minus sign, or if it belongs to another account,
+  Claude asks you first and saves nothing.
+- You can divide 1 line into parts, such as 60.00 for food and the rest for a gift. Each part has its own category, and both systems count each part.
+  Say to Claude: "Divide the 100.00 of Example Foods on 5 June".
+- The dashboard shows 1 name for each shop, without the number of the store, the town or the code of a payment service. The purchases in the same shop are
+  together, with their sum. Open the shop to see each line as the bank prints it. You can choose another name. The workbook has the names too.
+- Sidon finds the bills that you did not name, also if the amount changes each month, as for electricity. It looks at the days between 2 payments. So a
+  bill on 1 May and 31 May is right, and a cafe that you visit each month is not a bill. It says when a bill costs more, and when one did not come.
+- A switch goes from **Month** to **Year**, on the phone and on the computer. Then the buttons, the arrows, the arrow keys and a finger that moves to the
+  side go from month to month, or from year to year.
+- You can look at a whole year. Income, spending and what you kept are added up from the first month, as sums and as lines that go from month to month. The
+  same is true for your regular bills, and for each debt: what you paid, how much of it was interest, escrow and fees, and how much the debt went down.
+  There is also an average month, each category with its shops, the largest purchases, and why your net worth changed. Sidon compares the year with the
+  same months of the year before, if it has them. The workbook has a new tab, Years. Claude can read a year too.
+- In the workbook, a payment for a loan without its own statement now shows the loan as the other account.
+- Sidon says what the next month will probably cost: your regular bills, and the average of everything else. The range shows how wrong this can be. Sidon
+  measures it on your own months: it does the same calculation for each month that is over, only with what it knew before. A bill that comes 1 time
+  a year is in the right month. When you close a month, Sidon saves the forecast for the next one, and later the dashboard says if it was right.
+
+**Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one.
+
 ## 0.2.0
 
 - The pictures on the front page and in the guide show the dark or the light design. Your device chooses, as in Sidon itself.

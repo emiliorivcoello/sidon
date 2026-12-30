@@ -73,7 +73,7 @@ def _world() -> dict[str, list[tuple[str, str, int]]]:
     for n, m in enumerate(MONTHS):
         bank += [(f"{m}-01", "Sample Studio Salary", 420_000), (f"{m}-03", f"{HOUSE} payment", -118_000),
                  (f"{m}-07", "Demo Power and Water", -(9_200 + dice.randrange(3_600))), (f"{m}-10", "Demo Fiber", -4_500),
-                 (f"{m}-12", "Transfer to savings", -35_000), (f"{m}-15", f"Transfer to {FUND}", -20_000), (f"{m}-21", "Corner Market Sample", -(3_100 + dice.randrange(2_400)))]  # fmt: skip
+                 (f"{m}-12", "Transfer to savings", -35_000), (f"{m}-15", f"Transfer to {FUND}", -20_000), (f"{m}-{(20, 25, 19, 27, 22, 18)[n]}", "Corner Market Sample", -(3_100 + dice.randrange(2_400)))]  # fmt: skip
         save += [(f"{m}-12", "Transfer from everyday", 35_000), (last_day(m), "Interest earned", 2_100 + 90 * n)]
         interest = owed * 4 // 1200
         owed += interest - 118_000
@@ -81,8 +81,10 @@ def _world() -> dict[str, list[tuple[str, str, int]]]:
     for m in between("2030-12", "2031-07"):
         for text, low, high, times in (("Example Foods", 4_200, 9_800, 4), ("Demo Noodle Bar", 1_800, 5_600, 3), ("Sample Bakery", 450, 1_300, 3),
                                        ("City Transit Demo", 3_000, 3_001, 1), ("Fuel Stop Sample", 3_400, 5_200, 1), ("Sample Mobile", 2_900, 2_901, 1)):  # fmt: skip
-            for _ in range(times):
-                card.append((f"{m}-{dice.randrange(1, 28):02d}", text, dice.randrange(low, high)))
+            for n in range(times):
+                # A bank prints a shop in different ways. The dashboard shows 1 name.
+                printed = ("Example Foods #0042 SPRINGFIELD", "EX *Example Foods")[n % 2] if text == "Example Foods" else text
+                card.append((f"{m}-{dice.randrange(1, 28):02d}", printed, dice.randrange(low, high)))
         text, low, high = dice.choice([("Example Outfitters", 6_000, 14_000), ("Sample Home Goods", 3_500, 12_000), ("Demo Cinema", 1_800, 3_600)])
         card.append((f"{m}-{dice.randrange(1, 28):02d}", text, dice.randrange(low, high)))
     card += [("2031-02-08", "Demo Dental Studio", 18_500), ("2031-04-11", "Specimen Rail Travel", 26_400), ("2031-04-24", "Example Outfitters refund", -4_800),
@@ -218,7 +220,7 @@ ANSWERS: list[Any] = [
     "America/Denver",
     [{"name": "Sample Studio Salary", "amount": "4200.00", "every": "month"}],
     [{"name": "Home loan", "amount": "1180.00", "day": 3, "match": HOUSE}, {"name": "Power and water", "amount": "110.00", "day": 7, "match": "Demo Power and Water"},
-     {"name": "Internet", "amount": "45.00", "day": 10, "match": "Demo Fiber"}, {"name": "Mobile phone", "amount": "29.00", "day": 15, "match": "Sample Mobile"}],
+     {"name": "Mobile phone", "amount": "29.00", "day": 15, "match": "Sample Mobile"}],
 ]  # fmt: skip
 
 
@@ -267,6 +269,7 @@ def build(folder: Path) -> Path:
         setup_flow.answer(home, "approve")
         runs.run_both(home, "refresh")
         for month in MONTHS:
+            os.environ["SIDON_TODAY"] = f"{shift(month, 1)}-20"  # As a user does it: each close is some days after the month.
             runs.run_both(home, "close", month)
         page = dashboard.Page(home)
         for month in MONTHS[-2:]:

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 the owner of https://github.com/emiliorivcoello/sidon and the contributors
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The workbook: the user's numbers in a spreadsheet with 11 tabs.
+"""The workbook: the user's numbers in a spreadsheet with 12 tabs.
 
 Sidon calculates every number and writes it as a plain value, so no office program is necessary.
 The workbook is a copy for the user. Sidon writes it again on each run and never reads it."""
@@ -18,13 +18,13 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE, Cell
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from . import interview, money
+from . import interview, money, year
 from .dashboard import Page
 from .home import Home, SidonError, is_liability
 from .months import day_name, name, shift
 from .setup_flow import EVERY
 
-TABS = ("Balances", "One-Time Expenses", "Cash Flow", "Recurring Expenses", "Summary", "Net Worth Changes", "Accounts", "Portfolio", "Transactions", "Ledger", "Trial Balance")
+TABS = ("Balances", "One-Time Expenses", "Cash Flow", "Recurring Expenses", "Summary", "Net Worth Changes", "Years", "Accounts", "Portfolio", "Transactions", "Ledger", "Trial Balance")
 #: These tabs have a row for each transaction, so they have buttons to sort and to filter.
 LONG = ("Transactions", "Ledger")
 #: Form 14 of a spreadsheet: the program shows a date as the computer of the user writes dates.
@@ -115,6 +115,23 @@ def write(home: Home) -> Path:
     fill("Net Worth Changes", ["Month", "Net worth before", "Kept", "Change in value", "Transfers with only 1 side", "Different dates", "No line explains it", "Change", "Net worth"],
          rows, set(range(2, 10)))  # fmt: skip
 
+    # Only months that are over. The year before has the same months, or it stays blank.
+    rows = []
+    for y in year.years(page):
+        shown = year.months(page, y)
+        (income, spending), old = year.add_up(page, shown), year.before(page, shown)
+        was_in, was_out = year.add_up(page, old) if old else (None, {})
+        spent, was = sum(spending.values()), sum(was_out.values()) if old else None
+        sums = [("Income", income, was_in), ("Spending", spent, was), ("Kept", income - spent, was_in - was if was_in is not None and was is not None else None)]
+        sums += [(f"Spending: {c}", v, was_out.get(c, 0) if old else None) for c, v in sorted(spending.items(), key=lambda i: (-i[1], i[0]))]
+        owed, owed_then = year.debts(page, shown), {d["name"]: d for d in year.debts(page, old)} if old else {}
+        sums += [(f"{what}: {d['name']}", d[key], owed_then.get(d["name"], {}).get(key, 0) if old else None) for d in owed for what, key in (("Paid for the debt", "paid"), ("Interest, escrow and fees", "cost"))]
+        rows += [[y, year.span(shown), what, value(now), value(round(now / len(shown))), value(before)] for what, now, before in sums]
+        first = year.start(page, shown)
+        rows += [[y, year.span(shown), what, value(v), None, None] for what, v in ((f"Net worth in {name(first)}" if first else "", page.worth(first) if first else None),
+                                                                                (f"Net worth in {name(shown[-1])}", page.worth(shown[-1]))) if v is not None]  # fmt: skip
+    fill("Years", ["Year", "Months", "What", "Amount", "Average month", "Same months a year before"], rows, {4, 5, 6})
+
     matches = [b["match"].upper() for b in plans["bills"]]
     spent_on: dict[tuple[str, str], int] = defaultdict(int)
     for x in tracker["lines"].values():
@@ -142,9 +159,9 @@ def write(home: Home) -> Path:
 
     # Every transaction, the newest first. For income and spending, the date decides the month. For a balance, the day on the statement decides.
     called = {a["id"]: a["name"] for a in accounts}
-    rows = [[date.fromisoformat(x["date"]), called[x["account"]], x["text"], x["category"], value(x["flow"]), called.get(x.get("other")), date.fromisoformat(x["booked"]),
+    rows = [[date.fromisoformat(x["date"]), called[x["account"]], x["text"], page.shop(x), x["category"], value(x["flow"]), called.get(x.get("other")), date.fromisoformat(x["booked"]),
              ", ".join(x["flags"]) or None] for x in sorted(tracker["lines"].values(), key=lambda x: (x["date"], x["account"]), reverse=True)]  # fmt: skip
-    fill("Transactions", ["Date", "Account", "Text", "Category", "Amount", "Other account", "Day on the statement", "Question"], rows, {5})
+    fill("Transactions", ["Date", "Account", "Text", "Shop", "Category", "Amount", "Other account", "Day on the statement", "Question"], rows, {6})
 
     # The other system in its own words: each entry says where the money came from and where it went.
     ledger, by_account = page.ledger, page.ledger.get("accounts", {})

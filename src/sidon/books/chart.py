@@ -11,6 +11,7 @@ from ..home import LIABILITY_KINDS, MARKET_KINDS, PORTFOLIO_KINDS
 
 OPENING = "Equity:Opening balances"
 VALUE = "Equity:Change in value"
+LENT = "Equity:Money of new loans"  # The debt itself is in the starting balance of the loan.
 CLEARING = "Suspense:Transfers"
 ONE_SIDE = "Suspense:Only 1 side"  # The part of the transfers that no other account shows. Only the report uses it.
 INCOME = "Income:All"

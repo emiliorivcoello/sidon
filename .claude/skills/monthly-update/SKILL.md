@@ -36,6 +36,8 @@ A file went to the wrong account? `./sidon statements` shows the ids. `./sidon s
 ## 3. Save the balances of the manual accounts
 
 `./sidon balance home 265000.00 2031-06-30`. Use the id of the account. For a debt, give the amount that the user owes, without a minus sign.
+If the balance looks strange, for example 10 times larger than the last one, Sidon saves nothing and gives you a question. Ask the user. Add `--sure` to the
+command only when the user says that the balance is right.
 
 ## 4. Categories
 
@@ -55,6 +57,13 @@ Sidon gives each line a category: first with the rules of the user, then with ge
 
 - A rule fits every line with this text, in the past and in the future. Use the part of the text that stays the same each month. The longest rule wins.
 - For one line only, and not for every line with this text: `./sidon review --lines` shows the ids. Then run `./sidon rule --line 0123456789abcdef Travel`.
+- The dashboard shows 1 name for each shop, and the text of the bank below it. If a name is not good, or if 2 names are the same shop, choose the name:
+  `./sidon name "EXMPL FDS" "Example Foods"`. The first text is a part of what the bank prints. This changes no number and no category. `./sidon name` lists
+  the names, and `--off` takes one away.
+- 1 line can be 2 things, such as food and a gift in the same shop, or a dinner that a friend pays back in part. `./sidon split "Example Foods"` shows the lines
+  with this text and their ids. Then divide 1 line: `./sidon split 0123456789abcdef '{"Groceries": "60.00", "Family": "rest"}'`. With a note, use a list:
+  `./sidon split 0123456789abcdef '[{"category": "Groceries", "amount": "60.00"}, {"category": "Family", "amount": "rest", "note": "Gift"}]'`. A part can also
+  go to an own account: `"account": "savings"`. `./sidon split 0123456789abcdef --off` makes it 1 line again.
 - `./sidon category` lists the categories. If the user wants a new one: `./sidon category add Pets`.
 - `Income` is money that the user receives. `Transfer` is a move between own accounts or a payment of an own debt. It is not spending.
   `Value change` is for investments. Money that the user puts in an investment is a `Transfer`.
@@ -66,6 +75,8 @@ Sidon gives each line a category: first with the rules of the user, then with ge
   - To an account that is not in Sidon: ask if the user wants to add it.
 - "only the other side looks like a transfer" means that 2 accounts show the same amount, but only 1 of the 2 texts says that it is a transfer. Sidon counts it
   as one. Ask the user: "Did 100.00 go from Everyday to Savings on 4 June?" If not, save a rule with the correct category for that line.
+- The money of a new loan is a `Transfer`, not income. Sidon joins it with the loan if the loan is an account in Sidon. If the user took a loan and has no
+  account for it, add the loan first (skill `setup`).
 - A loan payment can have 2 lines. The first line lowers the debt and is a `Transfer`. The second line ends with "interest, escrow and fees" and is spending.
   Sidon makes them when the bank shows the payment, and the loan shows how much the debt fell: on its statement, or between 2 balances that the user typed.
   - If a payment of a loan says "other side not seen", ask the user for the balance of the loan on a day after the payment. If the text of the bank does not
@@ -82,10 +93,16 @@ Run `./sidon close 2031-06`. Then read the answer:
 - `differences`: `TIMING` is normal and needs one sentence. `MISSING DATA` needs a file. `ERROR` needs the skill `reconcile`.
 - `details` is there only if the newest statement prints another limit, rate or payment than the user typed. Read it to the user. If the statement is
   right, run the command that it shows.
+- `closed_months` is there if a month that the user closed before is not the same now. A text with "Expected" is about lines that were still missing at that
+  close, such as the rest of a card period. For another text, tell the user what changed and ask if it is right. When it is right, add `--changed` to the
+  close: `./sidon close 2031-06 --changed`. If it is not right, find the statement, the rule or the balance that changed it.
 - `open` must be empty. Do not call a month finished while a difference is open.
 
 If `facts` in `./sidon analysis 2031-06` says that money left and no other account shows it, ask the user where it went. A payment gets a category
 with `./sidon rule`. For an account of the user that Sidon does not know yet, use the skill `setup`.
+
+If a fact says that something looks like a regular bill, ask the user if it is one. When it is, add it to the list: `./sidon setup again bills`, and give
+the complete list with the new bill. If a fact says that a bill did not come, ask the user before you say more. The bill can be paid from another account.
 
 ## 6. Notes for the month
 
@@ -113,13 +130,18 @@ The tab **Analysis** has 2 parts: what Sidon finds by itself, and your notes. Wr
 
 ## 7. Explain the result
 
-`./sidon analysis 2031-06` has every number that you need. Use at most 6 short sentences:
+`./sidon analysis 2031-06` has every number that you need. Use at most 7 short sentences:
 
 1. What came in, what went out, and what was kept.
 2. The 2 or 3 categories that changed most.
 3. The net worth and its change. `why_net_worth_changed` has the parts of the change. Name the largest one that is not `kept`.
    If there are investments: what the user put in, and the growth.
-4. What is missing or not certain.
+4. The forecast. `forecast_of_this_month` says if the spending was inside the range. `forecast_for_next_month` has the amount, the range and the bills
+   that must come. Say the range, not only the amount. If the forecast is not there, Sidon needs 4 complete months, or a statement is missing.
+5. What is missing or not certain.
+
+If December is closed, or the user asks about a year, run `./sidon analysis 2031`. It has the sums of the year, the same months of the year before, what the user paid for each debt and bill, the
+largest purchases and the facts of the year. On the dashboard, the switch **Month** and **Year** opens it.
 
 Open `my/dashboard.html` for the user on a computer. The spreadsheet is `my/workbook.xlsx`.
 

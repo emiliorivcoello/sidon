@@ -58,7 +58,7 @@ FILE = "FILE"
 #: Each command before the setup: exit code, and a part of the text that tells what to do.
 BEFORE = [
     (["read"], 2, "sidon setup"), (["read", FILE], 2, "sidon setup"), (["reader", "look", FILE], 2, "sidon setup"), (["reader", "draft", FILE], 2, "sidon setup"),
-    (["reader", "test", FILE], 2, "sidon setup"), (["balance", "x", "1", "2031-01-01"], 2, "sidon setup"), (["refresh"], 2, "sidon setup"), (["close", "2031-06"], 2, "sidon setup"),
+    (["reader", "test", FILE], 2, "sidon setup"), (["balance", "x", "1", "2031-01-01"], 2, "sidon setup"), (["refresh"], 2, "sidon setup"), (["split", "x"], 2, "sidon setup"), (["name"], 2, "sidon setup"), (["close", "2031-06"], 2, "sidon setup"),
     (["review"], 2, "sidon setup"), (["analysis"], 2, "sidon setup"), (["rule", "Sample", "Other"], 2, "sidon setup"), (["differences"], 2, "sidon setup"), (["save"], 2, "sidon setup"), (["publish"], 2, "sidon setup"),
     (["check"], 2, "sidon setup"), (["open"], 2, "no saved data"), (["setup", "add", "card", '["Card"]'], 2, "sidon setup"),
     (["passcode", "change"], 2, "passcode"), (["passcode", "link", "https://example.com"], 2, "no passcode"),
@@ -98,7 +98,7 @@ def test_setup_makes_a_blank_workbook_with_11_tabs(run, tmp_path):
     home = Home()
     assert home.path == tmp_path / "my" and home.exists
     book = load_workbook(home.workbook)
-    assert book.sheetnames == ["Balances", "One-Time Expenses", "Cash Flow", "Recurring Expenses", "Summary", "Net Worth Changes", "Accounts", "Portfolio", "Transactions", "Ledger", "Trial Balance"]
+    assert book.sheetnames == ["Balances", "One-Time Expenses", "Cash Flow", "Recurring Expenses", "Summary", "Net Worth Changes", "Years", "Accounts", "Portfolio", "Transactions", "Ledger", "Trial Balance"]
     assert all(sheet.max_row == 1 and sheet["A1"].value for sheet in book)
 
 

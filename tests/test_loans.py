@@ -9,7 +9,7 @@ import random
 import pytest
 from conftest import approve, keep, systems
 
-from sidon import analysis, guess, setup_flow
+from sidon import analysis, guess, setup_flow, year
 from sidon.dashboard import Page
 
 FEES = "Fees and interest"
@@ -165,7 +165,7 @@ def test_random_loans(home, seed):
     dice = random.Random(seed)
     home.save("settings", home.settings | {"currency": "USD", "time_zone": "UTC"})
     setup_flow.add_accounts(home, "bank", [{"name": "Everyday"}])
-    lines, truth = {m: [] for m in ("04", "05", "06")}, dict.fromkeys(("04", "05", "06"), 0)
+    lines, truth, debts = {m: [] for m in ("04", "05", "06")}, dict.fromkeys(("04", "05", "06"), 0), {}
     for n in range(dice.randint(1, 3)):
         [loan] = setup_flow.add_accounts(home, dice.choice(["loan", "mortgage", "other-debt"]), [{"name": f"Debt {'ABC'[n]}"}])
         owed, own, sheets = dice.randrange(500_000, 9_000_000), dice.random() < 0.5, []
@@ -174,6 +174,8 @@ def test_random_loans(home, seed):
             cost, principal, day = dice.randrange(0, 50_000), dice.randrange(1, 90_000), dice.randint(1, 25)
             rows.append((f"2031-{month}-{day:02d}", f"Debt {'ABC'[n]} payment", -cost - principal))
             truth[month] += cost
+            old = debts.get(f"Debt {'ABC'[n]}", (0, 0, 0))
+            debts[f"Debt {'ABC'[n]}"] = (old[0] + cost + principal, old[1] + cost, old[2] + principal)
             last = f"2031-{month}-{31 if month == '05' else 30}"
             sheets.append((f"2031-{month}-01", last, owed, [(last if dice.random() < 0.5 else f"2031-{month}-{day + 2:02d}", "Principal", -principal, "", "payment")]))
             owed -= principal
@@ -192,3 +194,5 @@ def test_random_loans(home, seed):
         assert result.tracker["months"].get(f"2031-{month}", {"spending": {}})["spending"].get(FEES, 0) == cost
     for why in result.tracker["changes"].values():
         assert (why["change"], why["one_side"], why["no_reason"]) == (why["kept"], 0, 0)
+    # The year adds up each debt: what the user paid, the part that was a cost, and what the debt lost.
+    assert {d["name"]: (d["paid"], d["cost"], d["fell"]) for d in year.debts(Page(home), ["2031-04", "2031-05", "2031-06"])} == debts

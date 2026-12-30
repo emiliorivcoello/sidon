@@ -57,7 +57,8 @@ def opens_on(page):
 
 
 def months(page):
-    return [a["data-pick-month"] for t, a in page.tags if "data-pick-month" in a]
+    """The buttons of the months. A year has a button too, and test_year.py looks at it."""
+    return [a["data-pick-month"] for t, a in page.tags if len(a.get("data-pick-month", "")) == 7]
 
 
 def test_text_from_statements_is_only_text(home):
@@ -223,12 +224,15 @@ LOOK = """
 const { chromium } = require('playwright');
 (async () => {
   const out = [], browser = await chromium.launch();
-  for (const page of process.argv.slice(1)) for (const [size, width, height] of [['phone', 320, 568], ['tablet', 800, 1100], ['desktop', 1280, 900]]) for (const mode of ['light', 'dark']) {
+  await Promise.all(process.argv.slice(1).map(async page => { for (const [size, width, height] of [['phone', 320, 568], ['tablet', 800, 1100], ['desktop', 1280, 900]]) for (const mode of ['light', 'dark']) {
     const p = await browser.newPage({ viewport: { width, height }, colorScheme: mode });
     const say = x => out.push([page.split('/').at(-2), size, mode, x].join(' '));
     p.on('console', m => say('console ' + m.text())); p.on('pageerror', e => say('error ' + e)); p.on('dialog', d => { say('dialog'); d.dismiss(); });
     p.on('request', r => { if (!/^(file|data):/.test(r.url())) say('request ' + r.url()); });
     await p.goto('file://' + page);
+    // The year has the same tabs. It does not need another look in the other colors.
+    for (const period of mode === 'dark' && await p.$('[data-pick-mode=year]') ? ['year', 'month'] : ['month']) {
+    if (await p.$('[data-pick-mode]')) await p.click(`[data-pick-mode=${period}]`);
     for (const tab of await p.$$eval('[data-pick-tab]', x => x.map(b => b.dataset.pickTab))) {
       await p.click(`[data-pick-tab=${tab}]`);
       (await p.evaluate(() => {
@@ -241,13 +245,14 @@ const { chromium } = require('playwright');
           if (r.width && (r.left < b.left - 1 || r.right > b.right + 1)) bad.push('out of its box: ' + e.tagName + ' ' + e.textContent.slice(0, 30));
           if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible') bad.push('cut off: ' + e.textContent.slice(0, 30));
         });
-        document.querySelectorAll('[data-month]:not([hidden]) .row, [data-month]:not([hidden]) .cat, [data-month]:not([hidden]) .bd, [data-month]:not([hidden]) .items li').forEach(e => {
+        document.querySelectorAll('[data-month]:not([hidden]) .row, [data-month]:not([hidden]) .cat, [data-month]:not([hidden]) .bd, [data-month]:not([hidden]) .items li:not(:has(> .shop)), [data-month]:not([hidden]) .shop summary').forEach(e => {
           if (!e.getClientRects().length) return;
           const parts = [...e.children].map(c => c.getBoundingClientRect());
           if (parts.length < 2 || parts.some((a, i) => i && parts[i - 1].right > a.left + 1)) bad.push('2 texts overlap: ' + e.textContent.slice(0, 30));
         });
         return bad;
-      })).slice(0, 5).forEach(x => say(tab + ' ' + x));
+      })).slice(0, 5).forEach(x => say(period + ' ' + tab + ' ' + x));
+    }
     }
     const picks = await p.$$('[data-pick-month]');
     await picks[0].click();
@@ -256,7 +261,7 @@ const { chromium } = require('playwright');
     await p.hover('[data-tab=overview] [data-month]:not([hidden]) .hit');
     if (!(await p.textContent('#tip')).includes('Income')) say('no tip');
     await p.close();
-  }
+  } }));
   await browser.close();
   console.log(JSON.stringify(out));
 })();

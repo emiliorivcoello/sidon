@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 the owner of https://github.com/emiliorivcoello/sidon and the contributors
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The workbook: 11 tabs with plain values, and never a formula."""
+"""The workbook: 12 tabs with plain values, and never a formula."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from openpyxl import load_workbook
 from sidon import dashboard, interview, runs, setup_flow, workbook
 from sidon.home import Home, SidonError
 
-TABS = ["Balances", "One-Time Expenses", "Cash Flow", "Recurring Expenses", "Summary", "Net Worth Changes", "Accounts", "Portfolio", "Transactions", "Ledger", "Trial Balance"]
+TABS = ["Balances", "One-Time Expenses", "Cash Flow", "Recurring Expenses", "Summary", "Net Worth Changes", "Years", "Accounts", "Portfolio", "Transactions", "Ledger", "Trial Balance"]
 
 
 def tables(home):
@@ -109,7 +109,7 @@ def test_text_never_becomes_a_formula(home, bad):
     found = tables(home)
     text = bad.replace("\x07", "")  # A spreadsheet cannot hold a control character.
     assert found["Balances"][0][1] == found["One-Time Expenses"][1][1] == found["Recurring Expenses"][1][0] == text
-    assert found["Transactions"][1][1] == found["Transactions"][1][3] == found["Trial Balance"][1][0] == text and found["Ledger"][2][3] == f"Spending: {text}"
+    assert found["Transactions"][1][1] == found["Transactions"][1][4] == found["Trial Balance"][1][0] == text and found["Ledger"][2][3] == f"Spending: {text}"
     assert no_formula(home)
     if bad[0] in "=+-@":  # The program shows it as text also after the user edits the cell.
         assert load_workbook(home.workbook)["Balances"]["B1"].quotePrefix

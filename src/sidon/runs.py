@@ -13,7 +13,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
-from . import __version__, compare, guess
+from . import __version__, closed, compare, guess, split
 from .home import Home, SidonError
 from .months import check, days_apart, last_day, name, of, shift
 
@@ -67,8 +67,9 @@ def _hide_old_results(home: Home) -> None:
         home.dashboard.unlink(missing_ok=True)
 
 
-def run_both(home: Home, kind: str, month: str | None = None) -> dict[str, Any]:
-    """`kind` is "refresh" or "close". The run is recorded before it starts and after it ends."""
+def run_both(home: Home, kind: str, month: str | None = None, changed: bool = False) -> dict[str, Any]:
+    """`kind` is "refresh" or "close". The run is recorded before it starts and after it ends.
+    `changed`: the user also says yes to each closed month that is not the same any more."""
     if month:
         check(month)
     if not any(a.get("opening") for a in home.load("accounts")):
@@ -107,7 +108,19 @@ def run_both(home: Home, kind: str, month: str | None = None) -> dict[str, Any]:
         state["comparison"] = "skipped"
     row = base | {"state": "finished", "systems": state, "errors": errors, **summary}
     _record(home, row)
+    if all(v == "done" for v in state.values()):
+        # A month that somebody closed with an older version of Sidon has no picture yet. It gets one now.
+        again = {month} - {None} | ({c["month"] for c in closed.changes(home)} if changed else set()) | (_closed(log(home)) - set(closed.read(home)))
+        closed.remember(home, sorted(again))
+        if month:
+            from . import forecast  # It reads the page, and the page imports this module.
+
+            forecast.remember(home, month)
     return row
+
+
+def _closed(rows: list[dict[str, Any]]) -> set[str]:
+    return {r["month"] for r in rows if r["kind"] == "close" and r["state"] == "finished" and all(v == "done" for v in r["systems"].values())}
 
 
 def warnings(home: Home) -> list[str]:
@@ -128,8 +141,9 @@ def warnings(home: Home) -> list[str]:
         out += last.get("tests", [])
         if last["inputs"] != fingerprint(home):
             out.append("Data changed after the last run of the 2 systems. Run a refresh.")
-    finished = {r["month"] for r in rows if r["kind"] == "close" and r["state"] == "finished"
-                and all(v == "done" for v in r["systems"].values())}  # fmt: skip
+        else:
+            out += split.lost(home)
+    finished = _closed(rows)
     tried = {r["month"] for r in rows if r["kind"] == "close"}
     out += [f"The close of {name(m)} did not finish." for m in sorted(tried - finished)]
     due, month = [], min(finished | {of(rows[0]["time"])})

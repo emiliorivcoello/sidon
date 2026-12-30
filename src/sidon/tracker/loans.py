@@ -125,9 +125,14 @@ def _typed_falls(opening: dict[str, Any], typed: list[dict[str, Any]], payments:
 
 def _split(lines: list[dict[str, Any]], accounts: dict[str, Any], partner: dict[str, str], x: dict[str, Any], part: int, loan: str, choices: Any) -> None:
     """Leave the part that lowers the debt in the line of the payment, and put the rest in a new line."""
-    cost, side = x["flow"] + part, -1 if is_liability(accounts[x["account"]]) else 1
     partner.setdefault(x["id"], loan)
     x["category"] = "Transfer"
+    charge(lines, accounts, partner, x, part, loan, choices)
+
+
+def charge(lines: list[dict[str, Any]], accounts: dict[str, Any], partner: dict[str, str], x: dict[str, Any], part: int, loan: str, choices: Any) -> None:
+    """Keep `part` in this line. The rest of its money is a cost, in a line of its own."""
+    cost, side = x["flow"] + part, -1 if is_liability(accounts[x["account"]]) else 1
     if cost:
         more = {**x, "id": x["id"] + COST, "text": x["text"] + COST_TEXT, "flow": cost, "change": side * cost, "flags": [], "loan": loan}
         chosen = choices(more)

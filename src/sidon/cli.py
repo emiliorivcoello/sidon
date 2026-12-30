@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -15,11 +16,13 @@ from typing import Any
 from . import (
     __version__,
     analysis,
+    closed,
     compare,
     dashboard,
     guess,
     intake,
     interview,
+    labels,
     migrate,
     money,
     passcode,
@@ -28,9 +31,11 @@ from . import (
     setup_flow,
     shops,
     sorting,
+    split,
     update,
     vault,
     workbook,
+    year,
 )
 from .home import BLANK, Home, SidonError, read_json, repo_root, write_json
 from .months import check as month_check
@@ -186,11 +191,13 @@ def cmd_refresh(home: Home, args: argparse.Namespace) -> None:
         if month >= home.today()[:7]:
             raise SidonError(f"{month_name(month)} has not ended yet.")
     intake.look_again(home)
-    row = runs.run_both(home, args.command, month)
+    row = runs.run_both(home, args.command, month, getattr(args, "changed", False))
     make(home)
     result = {"run": row["run"], "systems": row["systems"], "errors": row["errors"], "status": row.get("status"),
               "warnings": runs.warnings(home), "missing": [m["text"] for m in intake.coverage(home)],
               "dashboard": str(home.dashboard), "workbook": str(home.workbook)}  # fmt: skip
+    if months := closed.changes(home):
+        result["closed_months"] = [("Expected: " if c["late"] else "") + c["text"] for c in months]
     if changed := interview.differs(home):
         result["details"] = changed
     if row["systems"]["comparison"] == "done":
@@ -259,6 +266,33 @@ def cmd_rule(home: Home, args: argparse.Namespace) -> None:
     out(f"Saved: {said}.{many} Run `sidon refresh` to use it.")
 
 
+def cmd_split(home: Home, args: argparse.Namespace) -> None:
+    """Divide 1 line into parts. Without parts, it shows the lines with a text and their ids."""
+    need_home(home)
+    if args.off:
+        out(f"{split.undo(home, args.line)} is 1 line again. Run `sidon refresh` to use it.")
+    elif args.parts:
+        out(f"Saved: {split.save(home, args.line, value(args.parts))}. Run `sidon refresh` to use it.")
+    else:
+        found = split.find(home, args.line)
+        out("\n".join([*found[:20], *([f"and {len(found) - 20} more. Use a longer text."] if len(found) > 20 else [])]) or f"No line has the text {args.line!r}.")
+
+
+def cmd_name(home: Home, args: argparse.Namespace) -> None:
+    """The name that the dashboard shows for a shop. It changes no number and no category."""
+    need_home(home)
+    if args.off:
+        labels.remove(home, args.text or "")
+        out(f"Taken away: the name for {args.text!r}. Run `sidon refresh` to use it.")
+    elif args.text and args.name:
+        labels.save(home, args.text, args.name)
+        out(f"Saved: a text with {args.text!r} shows as {args.name!r}. Run `sidon refresh` to use it.")
+    elif args.text:
+        raise SidonError('Give the text and the name: `sidon name "EXMPL FDS" "Example Foods"`.')
+    else:
+        out({r["match"]: r["name"] for r in home.load("rules").get("names", [])})
+
+
 def cmd_category(home: Home, args: argparse.Namespace) -> None:
     need_home(home)
     settings = home.settings
@@ -272,7 +306,7 @@ def cmd_category(home: Home, args: argparse.Namespace) -> None:
             rules = home.load("rules")
             if name not in settings["categories"]:
                 raise SidonError(f"There is no category {name!r}.")
-            if name in [*(r["category"] for r in rules["text"]), *rules["lines"].values()]:
+            if name in [*(r["category"] for r in rules["text"]), *rules["lines"].values(), *(p["category"] for s in rules.get("splits", {}).values() for p in s["parts"])]:
                 raise SidonError(f"A rule still uses {name}. Change that rule first.")
         settings["categories"] = [*settings["categories"], name] if args.action == "add" else [c for c in settings["categories"] if c != name]
         home.save("settings", settings)
@@ -284,6 +318,13 @@ def cmd_analysis(home: Home, args: argparse.Namespace) -> None:
     need_home(home)
     page = dashboard.Page(home)
     over = [m for m in page.months if m < page.now]
+    if args.month and re.fullmatch(r"\d{4}", args.month):
+        if args.notes is not None:
+            raise SidonError("Notes are for a month. Give the month as YYYY-MM.")
+        if args.month not in year.years(page):
+            raise SidonError(f"Sidon shows a year when {year.LEAST} of its months are over. It has {len(year.months(page, args.month))} for {args.month}.")
+        out(year.readable(page, args.month))
+        return
     month = month_check(args.month) if args.month else over[-1] if over else ""
     if month not in page.months:
         raise SidonError(f"Sidon has no numbers for {month_name(month)}." if month else "No month is over yet.")
@@ -312,7 +353,7 @@ def cmd_differences(home: Home, args: argparse.Namespace) -> None:
 
 def cmd_balance(home: Home, args: argparse.Namespace) -> None:
     need_home(home)
-    setup_flow.type_balance(home, args.account, args.amount, args.date)
+    setup_flow.type_balance(home, args.account, args.amount, args.date, args.sure)
     out("Saved. Run `sidon refresh` to use it.")
 
 
@@ -442,7 +483,7 @@ def cmd_status(home: Home, args: argparse.Namespace) -> None:
     out({"version": __version__, **place, "started": True, "setup": "done" if step["id"] == "done" else step,
          "accounts": [f"{a['id']}: {a['name']} ({a['kind']}, {a['source']})" for a in home.load("accounts")],
          "statements": len(intake.store(home)), "missing": [m["text"] for m in intake.coverage(home)], "not_known": interview.gaps(home), "details": interview.differs(home),
-         "warnings": warnings + runs.warnings(home), "passcode": passcode.state(home),
+         "closed_months": [c["text"] for c in closed.changes(home)], "warnings": warnings + runs.warnings(home), "passcode": passcode.state(home),
          "saved_before": vault.exists(), "unsaved_work": not home.blank and vault.unsaved(home)})  # fmt: skip
 
 
@@ -545,18 +586,28 @@ def parser() -> argparse.ArgumentParser:
     q = add("balance", cmd_balance, "Type a balance for an account without statements.")
     for item in ("account", "amount", "date"):
         q.add_argument(item)
+    q.add_argument("--sure", action="store_true", help="the user said that this strange balance is right")
     add("refresh", cmd_refresh, "Run both systems, compare them, and make the dashboard and the workbook.")
     q = add("close", cmd_refresh, "Close a month: the same as refresh, with a record for the month.")
     q.add_argument("month", help="YYYY-MM")
+    q.add_argument("--changed", action="store_true", help="also close again each closed month that changed, after the user said yes")
     q = add("review", cmd_review, "List the texts that are not clear, and the categories that Sidon guessed.")
     q.add_argument("--lines", action="store_true", help="show each line with its id")
-    q = add("analysis", cmd_analysis, "Show the numbers of a month as text, or save the notes of Claude about it.")
-    q.add_argument("month", nargs="?", metavar="YYYY-MM", help="the last month that is over, if you leave it out")
+    q = add("analysis", cmd_analysis, "Show the numbers of a month or of a year as text, or save the notes of Claude about it.")
+    q.add_argument("month", nargs="?", metavar="YYYY-MM", help="the last month that is over, if you leave it out. A year, such as 2031, shows the whole year")
     q.add_argument("--notes", metavar="JSON", help="a list of notes, each with kind, title and text. [] takes them away")
     q = add("rule", cmd_rule, "Save a rule: every line with this text gets this category. Or many rules at once.")
     q.add_argument("rule", nargs="+", metavar="TEXT CATEGORY", help="or a JSON object with many")
     q.add_argument("--account", metavar="ID", help="give no category: this is money that goes to or comes from this account of the user")
     q.add_argument("--line", action="store_true", help="the text is the id of 1 line, and only that line gets the category")
+    q = add("split", cmd_split, "Divide 1 line into parts, such as food and a gift. With a text alone, it lists the lines and their ids.")
+    q.add_argument("line", metavar="ID or TEXT")
+    q.add_argument("parts", nargs="?", metavar="JSON", help='such as \'{"Groceries": "60.00", "Family": "rest"}\'')
+    q.add_argument("--off", action="store_true", help="take the parts away")
+    q = add("name", cmd_name, "Choose the name that the dashboard shows for a shop, or list the names.")
+    q.add_argument("text", nargs="?", help="a part of the text that the bank prints")
+    q.add_argument("name", nargs="?")
+    q.add_argument("--off", action="store_true", help="take the name away")
     q = add("category", cmd_category, "List the categories, add one, or remove one.")
     q.add_argument("action", nargs="?", choices=["add", "remove"])
     q.add_argument("name", nargs="?")

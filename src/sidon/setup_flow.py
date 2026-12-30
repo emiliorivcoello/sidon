@@ -12,7 +12,7 @@ import re
 from typing import Any
 from zoneinfo import available_timezones
 
-from . import intake, interview, money, passcode
+from . import intake, interview, money, passcode, plausible
 from .home import ASSET_KINDS, LIABILITY_KINDS, MARKET_KINDS, Home, SidonError, is_liability
 from .months import between, day_name, day_shift, of
 from .months import name as month_name
@@ -263,12 +263,15 @@ def day(home: Home, value: Any) -> str:
     return out
 
 
-def type_balance(home: Home, account_id: str, value: Any, on: Any) -> None:
-    """A balance that the user types, for an account without statements."""
+def type_balance(home: Home, account_id: str, value: Any, on: Any, sure: bool = False) -> None:
+    """A balance that the user types, for an account without statements. `sure`: the user said yes to a strange one."""
     account = home.account(account_id)
     if account["source"] != "manual":
         raise SidonError(f"{account['name']} uses statements, so its balance comes from them. Add a newer statement.")
-    interview.save_balance(home, account_id, amount(home, value), day(home, on))
+    typed, date = amount(home, value), day(home, on)
+    if not sure and (question := plausible.doubt(home, account, typed, date)):
+        raise SidonError(f"Sidon saved nothing yet. Ask the user: {question} If it is right, run the same command again with `--sure`.")
+    interview.save_balance(home, account_id, typed, date)
 
 
 def _money_list(home: Home, items: Any, bill: bool) -> list[dict[str, Any]]:

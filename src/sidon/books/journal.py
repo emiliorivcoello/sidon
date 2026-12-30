@@ -15,7 +15,9 @@ from . import chart
 from .change import changes
 from .entry import Entry, Posting
 from .halves import land
+from .lenders import borrow, from_a_loan, opening_lines, raises_debt
 from .loans import COST_LINE, COST_WORDS, NOT_A_COST, pay_lenders, plain
+from .parts import pieces
 
 WINDOW = 5
 LONG_WINDOW = 10  # for a slow bank, and only when the texts leave no doubt
@@ -46,7 +48,9 @@ def run(home: Home) -> dict[str, Any]:
         own = [e for e in entries if e.postings[0].account == real.ledger]
         entries += revalue(real, own, [b for b in balances if b["account"] == real.id], by_account[real.id])
     about_costs = {"lines": rulings["lines"], "text": [r for r in rulings["text"] if r["category"] not in NOT_A_COST]}
-    pay_lenders(entries, accounts, {i for i, sheets in by_account.items() if sheets}, lambda line, text: ruling(line, text, about_costs))
+    ruled = lambda line, text: ruling(line, text, about_costs)  # noqa: E731
+    pay_lenders(entries, accounts, {i for i, sheets in by_account.items() if sheets}, ruled)
+    borrow(entries, accounts, first_ideas, ruled)
     settle(entries, accounts, first_ideas)
     entries.sort(key=lambda e: (e.day, e.booked, e.line, e.text))
     result = report(entries, accounts)
@@ -72,7 +76,7 @@ def post_account(real: chart.Real, statements: list[dict[str, Any]], rulings: di
         taken += _missing(s, done, taken)
         done.append(s)
     taken.sort(key=lambda t: t[0])
-    entries = [post_line(real, line, booked, s, rulings) for booked, line, s in _own_ids(real, taken) if booked > real.opening_day]
+    entries = [post_line(real, piece, booked, s, own) for booked, line, s in _own_ids(real, taken) if booked > real.opening_day for piece, own in pieces(line, rulings)]
     return [e for e in entries if e.kind != "duplicate"]
 
 
@@ -288,12 +292,14 @@ def _from_a_shop(text: str) -> bool:
 def settle(entries: list[Entry], accounts: dict[str, chart.Real], first_ideas: dict[str, str]) -> None:
     """Give each entry that is still open its final account, with a flag if nothing says what it is."""
     owner = {r.ledger: r for r in accounts.values()}
+    starts = opening_lines(entries, accounts)
     for e in entries:
         if e.kind != "open":
             continue
         real, units = owner[e.postings[0].account], e.postings[0].units
         waiting = e.postings[1].account
-        if _says_move(e.text) or (real.loan and units > 0):
+        borrowed = raises_debt(e, real, starts) or (units > 0 and (real.loan or (not real.debt and from_a_loan(e.text))))
+        if _says_move(e.text) or borrowed:
             e.move(waiting, chart.CLEARING)
             e.kind = "move"
             e.flags.append("other side not seen")
@@ -365,7 +371,7 @@ def report(entries: list[Entry], accounts: dict[str, chart.Real]) -> dict[str, A
         if e.postings[0].account in owner and e.postings[1].account not in (chart.CLEARING, chart.OPENING):
             grown[owner[e.postings[0].account]][of(e.booked)] += e.postings[0].units
     growth = {i: dict(zip(months, accumulate(by_month.values()), strict=True)) for i, by_month in grown.items()}
-    names = {chart.CLEARING: "Transfer", chart.VALUE: "Value change", chart.INCOME: "Income"}
+    names = {chart.CLEARING: "Transfer", chart.LENT: "Transfer", chart.VALUE: "Value change", chart.INCOME: "Income"}
     lines = {}
     for e in entries:
         for n, p in enumerate(e.postings[1:] if e.line else ()):  # The third posting is the cost of a loan payment.

@@ -5,31 +5,77 @@
   var doc = document, root = doc.documentElement;
   root.classList.add("js");
   var all = function (s, e) { return Array.prototype.slice.call((e || doc).querySelectorAll(s)); };
-  var months = all("[data-pick-month]"), tabs = all("[data-pick-tab]"), steps = all("[data-step]");
-  var bar = doc.querySelector(".months"), row = doc.querySelector("nav div"), title = doc.getElementById("title");
-  var at = Math.max(0, months.findIndex(function (b) { return b.getAttribute("aria-pressed") === "true"; })), tab = 0;
+  // The page shows a month or a year. Each of the 2 lists keeps its place.
+  var lists = { month: all("[data-pick-month]"), year: all("[data-pick-year]") }, modes = all("[data-pick-mode]"), mode = "month", tabs = all("[data-pick-tab]"), steps = all("[data-step]");
+  var row = doc.querySelector("nav div"), title = doc.getElementById("title"), when = doc.getElementById("when"), updated = when && when.textContent;
+  var at = { month: Math.max(0, lists.month.findIndex(function (b) { return b.getAttribute("aria-pressed") === "true"; })), year: lists.year.length - 1 }, tab = 0;
+  var still = matchMedia("(prefers-reduced-motion:reduce)");
 
+  function yearOf(b) { return (b.dataset.pickMonth || b.dataset.pickYear).slice(0, 4); }
   function show() {
-    if (!months.length) return;
-    var pick = months[at];
-    all("[data-month]").forEach(function (e) { e.hidden = e.dataset.month !== pick.dataset.pickMonth; });
+    if (!lists.month.length) return;
+    var pick = lists[mode][at[mode]], key = pick.dataset.pickMonth || pick.dataset.pickYear;
+    all("[data-month]").forEach(function (e) { e.hidden = e.dataset.month !== key; });
     all("[data-tab]").forEach(function (e) { e.hidden = e.dataset.tab !== tabs[tab].dataset.pickTab; });
-    months.forEach(function (b, n) { b.setAttribute("aria-pressed", n === at); });
+    ["month", "year"].forEach(function (m) {
+      lists[m].forEach(function (b, n) { b.setAttribute("aria-pressed", n === at[m]); });
+      if (lists[m].length) lists[m][0].parentNode.hidden = m !== mode;
+    });
+    modes.forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.pickMode === mode); });
     tabs.forEach(function (b, n) { b.setAttribute("aria-pressed", n === tab); });
     title.textContent = pick.dataset.name;
-    steps[0].disabled = !at; steps[1].disabled = at === months.length - 1;
+    if (when) when.textContent = pick.dataset.when || updated;
+    steps[0].disabled = !at[mode]; steps[1].disabled = at[mode] === lists[mode].length - 1;
+    steps[0].setAttribute("aria-label", "The " + mode + " before"); steps[1].setAttribute("aria-label", "The next " + mode);
     row.style.setProperty("--tab-i", tab);
     hide();
   }
-  function toMonth(n) {
-    at = n; show();
-    var b = months[n];
-    bar.scrollTo({ left: b.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2, behavior: "smooth" });
+  function center(smooth) {
+    var b = lists[mode][at[mode]], bar = b.parentNode;
+    bar.scrollTo({ left: b.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2, behavior: smooth ? "smooth" : "auto" });
+  }
+  // A new period comes from the side on which it lies.
+  function enter(way) {
+    if (still.matches || !doc.body.animate) return;
+    all("section:not([hidden])").forEach(function (e) {
+      e.animate([{ opacity: 0, transform: way ? "translateX(" + way * 28 + "px)" : "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.7,.2,1)" });
+    });
+  }
+  function toPeriod(n) {
+    if (n < 0 || n >= lists[mode].length) return;
+    var way = Math.sign(n - at[mode]);
+    at[mode] = n; show(); center(true);
+    if (way) enter(way);
+  }
+  // From a month to its year, and from another year to its last month.
+  function toMode(m) {
+    if (m === mode || !lists[m].length) return;
+    var y = yearOf(lists[mode][at[mode]]);
+    if (yearOf(lists[m][at[m]]) !== y) lists[m].forEach(function (b, n) { if (yearOf(b) === y && !b.classList.contains("part")) at[m] = n; });
+    mode = m; show(); center(); enter(0);
   }
   function toTab(n) { tab = n; show(); scrollTo(0, 0); }
-  months.forEach(function (b, n) { b.addEventListener("click", function () { toMonth(n); }); });
+  ["month", "year"].forEach(function (m) { lists[m].forEach(function (b, n) { b.addEventListener("click", function () { toPeriod(n); }); }); });
+  modes.forEach(function (b) { b.addEventListener("click", function () { toMode(b.dataset.pickMode); }); });
   tabs.forEach(function (b, n) { b.addEventListener("click", function () { toTab(n); }); });
-  steps.forEach(function (b, n) { b.addEventListener("click", function () { toMonth(at + (n ? 1 : -1)); }); });
+  steps.forEach(function (b, n) { b.addEventListener("click", function () { toPeriod(at[mode] + (n ? 1 : -1)); }); });
+  doc.addEventListener("keydown", function (e) {
+    if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && /^Arrow(Left|Right)$/.test(e.key)) toPeriod(at[mode] + (e.key === "ArrowLeft" ? -1 : 1));
+  });
+  // A finger that moves to the side goes to the next period. In a chart, in the pills and in the tab bar, it has other work.
+  // At the edge of the screen, the phone itself uses it to go back.
+  var from = null;
+  doc.addEventListener("touchstart", function (e) {
+    var t = e.touches[0], busy = e.touches.length > 1 || (e.target.closest && e.target.closest(".chart,.period,nav,#pin,.opening"));
+    from = busy || t.clientX < 24 || t.clientX > innerWidth - 24 ? null : { x: t.clientX, y: t.clientY };
+  }, { passive: true });
+  doc.addEventListener("touchmove", function (e) {
+    if (!from) return;
+    var x = e.touches[0].clientX - from.x, y = e.touches[0].clientY - from.y;
+    if (Math.abs(y) > 90 && Math.abs(y) > Math.abs(x)) from = null;
+    else if (Math.abs(x) > 60 && Math.abs(x) > 1.5 * Math.abs(y)) { from = null; toPeriod(at[mode] + (x < 0 ? 1 : -1)); }
+  }, { passive: true });
+  ["touchend", "touchcancel"].forEach(function (n) { doc.addEventListener(n, function () { from = null; }); });
 
   // A finger can hold the lens of the tab bar and move it.
   var held = null;
@@ -103,7 +149,7 @@
       var walk = doc.createTreeWalker(doc.querySelector("main"), NodeFilter.SHOW_TEXT), t;
       while ((t = walk.nextNode())) {
         var p = t.parentElement, now = hideText(t.data, p.closest(".num,.chart svg,.donut"));
-        if (now !== t.data && !p.closest(".months")) { masked.push([t, t.data]); t.data = now; }
+        if (now !== t.data && !p.closest(".period")) { masked.push([t, t.data]); t.data = now; }
       }
       all(".hit").forEach(function (h) { masked.push([h, h.getAttribute("aria-label")]); h.setAttribute("aria-label", hideText(h.getAttribute("aria-label"))); });
     } else {
@@ -187,6 +233,6 @@
   try { if (eye && localStorage.getItem("sidon-hide")) amounts(true); } catch (e) { /* no storage */ }
   root.classList.remove("hold");
   show();
-  if (months.length) bar.scrollLeft = months[at].offsetLeft - (bar.clientWidth - months[at].offsetWidth) / 2;
+  if (lists.month.length) center();
   if (root.classList.contains("opens")) { if (root.animate && !doc.hidden) opening(); else root.classList.remove("opens"); }
 })();
