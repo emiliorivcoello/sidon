@@ -20,7 +20,7 @@ from sidon.home import SidonError, read_json
     ("EXAMPLE FOODS #0042 SPRINGFIELD", "Example Foods"), ("POS PURCHASE 06/12 EXAMPLE FOODS 1234", "Example Foods"), ("EX *EXAMPLE FOODS", "Example Foods"),
     ("AMZ*X12Y3", "AMZ"), ("EXAMPLE.COM/BILL 800-555-0100", "Example"), ("www.example-shop.com", "example-shop"), ("DEMO STUDIO INC.", "Demo Studio"),
     ("THE HOUSE OF TEA", "The House of Tea"), ("DEMO-FABLE & CO.", "Demo-Fable"), ("Demo Tower A/C", "Demo Tower A/C"), ("DEMO SAMPLE - 5TH AVE", "Demo Sample - 5TH AVE"),
-    ("Payment", "Payment"), ("Payment received", "Payment received"), ("PAYMENT - THANK YOU", "Payment - Thank YOU"), ("Check 1042", "Check 1042"), ("ATM WITHDRAWAL 0042", "ATM Withdrawal 0042"), ("*", "*"), ("\u30ab\u30d5\u30a7 \u30c7\u30e2", "\u30ab\u30d5\u30a7 \u30c7\u30e2"),
+    ("Payment", "Payment"), ("Payment received", "Payment received"), ("PAYMENT - THANK YOU", "Payment - Thank You"), ("Check 1042", "Check 1042"), ("ATM WITHDRAWAL 0042", "ATM Withdrawal 0042"), ("*", "*"), ("\u30ab\u30d5\u30a7 \u30c7\u30e2", "\u30ab\u30d5\u30a7 \u30c7\u30e2"),
 ])  # fmt: skip
 def test_the_name_of_a_shop(text, name):
     assert labels.names([text]) == {text: name}

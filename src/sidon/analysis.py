@@ -10,12 +10,11 @@ from __future__ import annotations
 
 import json
 import re
-from collections import defaultdict
 from typing import TYPE_CHECKING, Any
 
-from . import money
+from . import money, regular
 from .home import Home, SidonError, is_liability
-from .months import day_shift, name, shift
+from .months import day_name, day_shift, name, of, shift
 from .setup_flow import EVERY
 
 if TYPE_CHECKING:
@@ -185,26 +184,27 @@ def _bill(page: Page, line: dict[str, Any]) -> dict[str, Any] | None:
 
 def _bills(page: Page, month: str, past: list[str], show: Any) -> list[dict[str, str]]:
     out = []
-    paid = lambda b, m: -sum(x["flow"] for x in page.lines[m] if x["flow"] < 0 and b["match"].upper() in x["text"].upper())  # noqa: E731
     for b in page.bills:
-        now, usual = paid(b, month), average([v for m in past if (v := paid(b, m))])
+        times = regular.paid(page, b)
+        now, usual = times.get(month, ("", 0))[1], average([times[m][1] for m in past if m in times])
         if not now and EVERY[b["every"]] >= 12 and not page.not_complete(month):
             out.append({"kind": "watch", "icon": "\U0001f50d", "title": f"No payment for {b['name']}", "text": f"Sidon found no payment for this bill in {name(month)}."})
         elif len(past) > 1 and usual and now > usual * 1.15:
             out.append({"kind": "watch", "icon": "\U0001f4c8", "title": f"{b['name']} cost more than usual", "text": f"{show(now)} in {name(month)}. The average before is {show(usual)}."})
-    # The same text with almost the same amount, 1 time in each of 3 months: this is a bill that the user did not name.
-    months = [*past[-2:], month]
-    if len(months) == 3:
-        found: dict[str, list[list[int]]] = defaultdict(lambda: [[], [], []])
-        for n, m in enumerate(months):
-            for x in _spent(page, m):
-                if not _bill(page, x):
-                    found[re.sub(r"[\d#*]+", "", x["text"]).strip().casefold()][n].append(-x["flow"])
-        steady = {t: v[2][0] for t, v in found.items() if t and all(len(x) == 1 for x in v) and max(x[0] for x in v) <= min(x[0] for x in v) * 1.05}
-        for text, amount in sorted(steady.items(), key=lambda i: -i[1])[:2]:
-            shown = next(x["text"] for x in _spent(page, month) if re.sub(r"[\d#*]+", "", x["text"]).strip().casefold() == text)
-            out.append({"kind": "info", "icon": "\U0001f501", "title": f"{shown} looks like a regular bill",
-                        "text": f"It takes about {show(amount)} each month. It is not in your list of bills. Tell Claude to add it."})  # fmt: skip
+    gone = regular.stopped(page, month)
+    for bill in gone[:2]:
+        out.append({"kind": "info", "icon": "\U0001f50d", "title": f"No payment for {bill.name}",
+                    "text": f"It came regularly until {day_name(bill.last)}, about {show(bill.usual)} each time. If you ended it, all is fine."})  # fmt: skip
+    # The bills that come again, and that the user did not name.
+    found = [b for b in regular.find(page, month) if b not in gone and of(b.last) == month]
+    for bill in [b for b in found if b.new_price and b.amounts[-1] > b.new_price][:2]:
+        out.append({"kind": "watch", "icon": "\U0001f4c8", "title": f"{bill.name} costs more now",
+                    "text": f"{show(bill.amounts[-1])} on {day_name(bill.last)}. The payment before was {show(bill.new_price)}."})  # fmt: skip
+    for bill in found[:2]:
+        each = f"each {bill.every}" if bill.every != "two weeks" else "every 2 weeks"
+        much = f"It takes about {show(bill.usual)} {each}." if bill.steady or bill.new_price else (
+            f"It comes {each}, and the amount changes: from {show(min(bill.amounts[-6:]))} to {show(max(bill.amounts[-6:]))} in the last {len(bill.amounts[-6:])} payments.")  # fmt: skip
+        out.append({"kind": "info", "icon": "\U0001f501", "title": f"{bill.name} looks like a regular bill", "text": f"{much} It is not in your list of bills. Tell Claude to add it."})
     return out
 
 

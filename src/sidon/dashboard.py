@@ -22,6 +22,7 @@ from . import (
     interview,
     labels,
     money,
+    regular,
     runs,
 )
 from .home import ASSET_KINDS, PORTFOLIO_KINDS, Home, is_liability, read_json, write_text
@@ -49,9 +50,10 @@ class Page:
         self.runs = [r for r in runs.log(home) if r["state"] == "finished"]
         self.missing = intake.coverage(home)
         self.lines: dict[str, list[dict[str, Any]]] = defaultdict(list)
-        for x in self.tracker["lines"].values():
-            self.lines[x["month"]].append(x)
+        for i, x in self.tracker["lines"].items():
+            self.lines[x["month"]].append(x | {"id": i})
         self.shops = labels.names({labels.base(x) for x in self.tracker["lines"].values()}, home.load("rules").get("names"))
+        self.by_shop: dict[str, list[dict[str, Any]]] | None = None
         self.notes = home.load("analysis")
         self.changed = closed.changes(home)
         #: The last day that the statements of each account cover, and what each investment held on the last day of a statement.
@@ -346,18 +348,22 @@ def _overview(page: Page, month: str) -> str:
 
 
 def _bills(page: Page, month: str) -> str:
-    if not page.bills:
-        return ""
-    spent = [x for x in page.lines[month] if x["flow"] < 0 and x["category"] != "Duplicate"]
     rows = []
     for b in sorted(page.bills, key=lambda b: b["day"]):
-        match = [x for x in spent if b["match"].upper() in x["text"].upper()]
-        if match:
-            state, amount = f"Paid {day_name(match[0]['date'])}", -sum(x["flow"] for x in match)
-        else:
-            state, amount = ("Not seen on a statement" if EVERY[b["every"]] >= 12 else f"Every {b['every']}"), b["amount"]
+        day, amount = regular.paid(page, b).get(month, ("", b["amount"]))
+        state = f"Paid {day_name(day)}" if day else "Not seen on a statement" if EVERY[b["every"]] >= 12 else f"Every {b['every']}"
         rows.append(f'<div class="row"><span>{escape(b["name"])}<small>{state}</small></span><span>{page.m(amount)}</span></div>')
-    return _card("Regular bills", _rows(rows), "last")
+    out = _rows(rows) if rows else ""
+    rows = []
+    for bill in regular.find(page, month)[:8]:
+        each = "Every 2 weeks" if bill.every == "two weeks" else f"Each {bill.every}"
+        last = [-x["flow"] for x in page.lines[month] if x["id"] in bill.lines]
+        state = f"Paid {day_name(bill.last)}" if last else f"The last one was on {day_name(bill.last)}"
+        change = "" if bill.steady or bill.new_price else f", from {page.m(min(bill.amounts[-6:]))} to {page.m(max(bill.amounts[-6:]))}"
+        rows.append(f'<div class="row"><span>{escape(bill.name)}<small>{each}{change}. {state}</small></span><span>{page.m(sum(last) if last else bill.usual)}</span></div>')
+    if rows:
+        out += ('<h4 class="found">Found by Sidon</h4>' if out else "") + _rows(rows) + '<p class="muted">These payments come again and again. You did not name them as bills. Tell Claude if you want them in your list.</p>'
+    return _card("Regular bills", out, "last") if out else ""
 
 
 def _spending(page: Page, month: str) -> str:
