@@ -18,6 +18,7 @@ from .home import MARKET_KINDS, Home, SidonError, is_liability, read_json, write
 from .months import day_name, day_shift
 from .readers import ReadError, find_readers, load_readers, read_with
 from .readers.base import Statement, to_json
+from .readers.totals import missing_pair
 
 SUFFIXES = {".pdf", ".csv", ".tsv", ".txt"}
 #: Files that a computer puts in a folder by itself.
@@ -56,7 +57,7 @@ def need_currency(home: Home) -> None:
         raise SidonError("Sidon does not know your currency yet. Run `sidon setup` and answer the questions first.")
 
 
-def check(home: Home, account: dict[str, Any], statement: Statement) -> list[str]:
+def check(home: Home, account: dict[str, Any], statement: Statement, path: Path | None = None, spec: dict[str, Any] | None = None) -> list[str]:
     """Every reason why this statement cannot be trusted. An empty list means that it can."""
     currency = home.currency
     out = []
@@ -72,6 +73,8 @@ def check(home: Home, account: dict[str, Any], statement: Statement) -> list[str
             f"{money.show(sum(x.change for x in statement.lines), currency, True)} is not the closing "
             f"{money.show(statement.closing or 0, currency)}. The difference is {money.show(gap, currency)}."
         )
+    if path and account["kind"] in ("bank", "card") and (lost := missing_pair(path, statement, currency, is_liability(account), spec)):
+        out.append(lost)
     if account["kind"] in ("loan", "mortgage") and (statement.opening or 0) < 0:
         out.append(f"The loan would start with {money.show(statement.opening or 0, currency)}, so the lender would owe the user money. "
                    "A sign or a column of the reader is wrong. What the user owes is positive.")  # fmt: skip
@@ -147,7 +150,7 @@ def add_file(home: Home, path: Path, account_id: str | None = None, balance: tup
         for spec in specs:
             account = _account_of(home, spec)
             found.append((spec, account, _full(home, path, spec, balance, period)))
-            issues += check(home, account, found[-1][2])
+            issues += check(home, account, found[-1][2], path, spec)
     except ReadError as exc:
         return _problem(home, path, str(exc))
     if issues:
@@ -263,7 +266,7 @@ def test_reader(home: Home, reader_id: str, path: Path, balance: tuple[int, str]
     need_currency(home)
     account = _account_of(home, spec)
     statement = _full(home, path, spec, balance, period)
-    issues = check(home, account, statement)
+    issues = check(home, account, statement, path, spec)
     try:
         if reader_id not in [r["id"] for r in find_readers(home, path)]:
             issues.append('The "detect" texts of the reader do not find this file.')

@@ -315,7 +315,7 @@ def cmd_differences(home: Home, args: argparse.Namespace) -> None:
 
 def cmd_balance(home: Home, args: argparse.Namespace) -> None:
     need_home(home)
-    setup_flow.type_balance(home, args.account, args.amount, args.date)
+    setup_flow.type_balance(home, args.account, args.amount, args.date, args.sure)
     out("Saved. Run `sidon refresh` to use it.")
 
 
@@ -548,6 +548,7 @@ def parser() -> argparse.ArgumentParser:
     q = add("balance", cmd_balance, "Type a balance for an account without statements.")
     for item in ("account", "amount", "date"):
         q.add_argument(item)
+    q.add_argument("--sure", action="store_true", help="the user said that this strange balance is right")
     add("refresh", cmd_refresh, "Run both systems, compare them, and make the dashboard and the workbook.")
     q = add("close", cmd_refresh, "Close a month: the same as refresh, with a record for the month.")
     q.add_argument("month", help="YYYY-MM")

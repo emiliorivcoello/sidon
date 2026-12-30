@@ -36,6 +36,8 @@ A file went to the wrong account? `./sidon statements` shows the ids. `./sidon s
 ## 3. Save the balances of the manual accounts
 
 `./sidon balance home 265000.00 2031-06-30`. Use the id of the account. For a debt, give the amount that the user owes, without a minus sign.
+If the balance looks strange, for example 10 times larger than the last one, Sidon saves nothing and gives you a question. Ask the user. Add `--sure` to the
+command only when the user says that the balance is right.
 
 ## 4. Categories
 

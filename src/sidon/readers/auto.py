@@ -232,6 +232,8 @@ def build(paths: list[Path], currency: str, today: str, debt: bool, market: bool
 
 def _proven(paths: list[Path], guesses: Iterator[dict[str, Any]], currency: str, today: str, debt: bool, market: bool) -> dict[str, Any] | None:
     """The guess that reads every file to the cent, if no other guess gives another result."""
+    from .totals import missing_pair  # It imports this module.
+
     first = paths[0]
     good: list[tuple[dict[str, Any], list[Any], list[Statement]]] = []
     for spec in guesses:
@@ -246,6 +248,9 @@ def _proven(paths: list[Path], guesses: Iterator[dict[str, Any]], currency: str,
     if market:
         # The value of an investment also moves without a line, so the sum proves no sign. The words do: a contribution goes in.
         good = [g for g in good if all((x.change > 0) == bool(re.search(GOES_IN, x.text, re.I)) for r in g[2] for x in r.lines if re.search(f"{GOES_IN}|{GOES_OUT}", x.text, re.I))]
+    elif first.suffix.lower() == ".pdf":
+        # A purchase and its refund that are both missing leave the balances right. The printed summary shows them.
+        good = [g for g in good if not any(missing_pair(p, r, currency, debt) for p, r in zip(paths, g[2], strict=True))]
     if debt and first.suffix.lower() != ".pdf":
         # With every sign turned around, a file with a balance column agrees too. What a person owes is positive.
         good = [g for g in good if sum((b > 0) - (b < 0) for r in g[1] for b in r[2:4]) > 0]

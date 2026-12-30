@@ -128,6 +128,7 @@ The patterns are Python regular expressions. In JSON, write each `\` two times.
   period. `"text"` puts a word before the text, such as `"Check"` for a part that prints only the numbers of the checks.
 - `text_continues`: `true` when a long text goes on in the next row. Then `stop` must end the section before a page footer.
 - `sign_from_balance`: `true` when the amounts have no sign, but each line has a balance. It needs `opening`.
+- `totals`: `false` when the summary of the statement counts in another way than its lines. Use it only after you compared each line of the file with the page.
 - `cr_means`: for amounts with CR or DR, also in a CSV. On a bank account, CR is `"plus"`. On a card, CR is `"minus"`.
 - A statement without transactions has no `line`. Leave it out.
 
@@ -217,6 +218,7 @@ def read(path, currency):
 | Message | What to do |
 |---|---|
 | The lines do not add up | Look at the difference. A line with this amount is missing. Half of it: one line has the wrong sign. Look for fees, interest and lines on the last page |
+| Lines are missing on both sides | The summary of the statement prints larger totals than the lines. Look for a purchase and its refund, or a fee and its credit, in another part of the file or in another form. If every line is there and only the summary counts in another way, add `"totals": false` |
 | The printed balance does not follow the amounts at a date | Look at the lines of this day |
 | The "detect" texts do not find this file, or more than one reader fits | Make `detect` more exact. If 2 CSV files have the same header and nothing else, run `./sidon read my/inbox/FILE --account ID` for each file |
 | Only 1 file does not add up, and the reader reads the other files of this layout | The file is wrong. The user asks the bank for a new one, or leaves it out |

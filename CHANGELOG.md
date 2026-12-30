@@ -8,6 +8,10 @@ The newest version is first. Each version says if Sidon calculates any number in
   whole debt. If a new loan pays back an old loan or a card, that is not spending. Only the part that the lender keeps is a cost.
 - Sidon remembers what a month looked like when you closed it. If a late statement, a new rule or a corrected balance changes it, the dashboard
   says which month changed, by how much, and which lines are new. The message stays until you close the month again.
+- Many statements print a summary: the total of the payments, the purchases, the fees and the interest. Sidon compares it with the lines. So it finds a
+  purchase and its refund that are both missing. Before, the balances agreed and nobody saw it.
+- When you type a balance, Sidon compares it with the last one. If it has an extra digit or a wrong minus sign, or if it belongs to another account,
+  Claude asks you first and saves nothing.
 
 **Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one.
 
