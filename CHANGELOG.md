@@ -29,6 +29,8 @@ The newest version is first. Each version says if Sidon calculates any number in
   last digits of the number. Sidon takes them from the newest statement, shows them to you, and asks only for the rest. What you type counts more.
 - If you have 2 cards at 1 bank, Sidon knows which file belongs to which card by the last digits of the number. If it must ask you, it says what the file prints.
 - Sidon tells you when the newest statement prints another limit or interest rate than the one that you typed.
+- Sidon asks you about each shop 1 time. Before, each store number was a new text, such as "Example Foods #1234" and "Example Foods #0871".
+  It remembers what you said about a shop, and it warns when a rule also fits another shop.
 - "Your bank accounts cover ... months" counts the interest of a loan 1 time. Before, it was in your spending and in the payment too.
 
 **Numbers:** Income and spending can change for a purchase or a salary that looked like a transfer, for a transfer that needed 6 to 10 days, for

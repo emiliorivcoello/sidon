@@ -1,0 +1,112 @@
+# SPDX-FileCopyrightText: 2026 the owner of https://github.com/emiliorivcoello/sidon and the contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+"""The part of a text that stays the same for 1 shop, so that the user answers 1 question for it.
+
+A bank prints "Purchase 06/12 Example Foods #1234 Springfield" today and "Example Foods #0871 Shelby" next week. The words
+before the number of the store are the shop. Sidon learns the names of places from the user's own lines: many shops end with
+them. A group is a proposal for the user or for Claude. It never gives a line a category by itself."""
+
+from __future__ import annotations
+
+import re
+from collections import defaultdict
+from collections.abc import Iterable
+
+from .guess import PATTERNS
+
+#: What a bank prints in front of the shop. The names of companies are not in this list.
+LEAD = re.compile(
+    r"(?i)(?:(?:pos|pin|debit|credit|card|check ?card|contactless|online|mobile|recurring|web|ach|signature|external|point of sale|pre-?authorized|authorized|direct|international)[\s:*-]+)*"
+    r"(?:pos|check ?card|purchases?|payments?|sale|transaction|withdrawal|refund|return|debit)(?:[\s:*-]+(?:authorized|return|refund|on|at|to|from|by|of|card|ref|date|with|purchase))*(?=[\s:*-])")  # fmt: skip
+MONTHS = re.compile(r"(?i)(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?")
+#: These words at the end belong to the number after them. These words alone name no shop.
+LABELS = {"ref", "reference", "no", "nr", "nbr", "number", "id", "auth", "code", "card", "trace", "seq", "conf", "confirmation", "on", "at", "of", "date", "terminal", "term", "xx", "x"}
+GENERAL = LABELS | {
+    "the", "and", "shop", "shops", "store", "stores", "market", "station", "company", "service", "services", "center", "centre", "city", "group", "inc", "llc", "ltd", "corp", "co", "pos",
+    "pay", "payment", "payments", "purchase", "transfer", "transfers", "deposit", "withdrawal", "check", "cheque", "bill", "online", "mobile", "debit", "credit", "bank", "account", "to", "from",
+    "direct", "web", "ach", "wire", "transaction", "fee", "fees", "interest", "charge", "refund", "return", "external", "internal", "recurring", "mr", "mrs", "sale",
+}  # fmt: skip
+MANY = 3  # So many shops must end with the same words before these words are a place.
+
+Word = tuple[str, int, int]
+
+
+def _words(text: str) -> list[Word]:
+    return [(m[0], m.start(), m.end()) for m in re.finditer(r"[^\s*]+", text)]
+
+
+def _is_code(word: str) -> bool:
+    """A number of a store, a date or a reference. "7-Eleventh" is a name, and "F3421" is not."""
+    digits, letters = sum(c.isdigit() for c in word), sum(c.isalpha() for c in word)
+    return digits > 0 and digits >= letters
+
+
+def _codes(words: list[Word]) -> list[bool]:
+    out = [_is_code(w) for w, *_ in words]
+    for n, (w, *_) in enumerate(words):  # "12 Jun" and "Jun 12"
+        if MONTHS.fullmatch(w) and ((n and _is_code(words[n - 1][0])) or (n + 1 < len(words) and _is_code(words[n + 1][0]))):
+            out[n] = True
+    return out
+
+
+def _names_a_shop(text: str) -> bool:
+    """General words alone, such as "farmers market", are too short a rule: they fit other shops too."""
+    plain = re.sub(r"[\W_]+", " ", text).casefold()
+    for pattern in PATTERNS.values():
+        plain = pattern.sub(" ", plain)
+    left = [w for w in plain.split() if w not in GENERAL and not w.isdigit()]
+    return sum(map(len, left)) >= (4 if plain.isascii() else 2)  # Some scripts write a full name with 2 signs.
+
+
+def _parts(text: str) -> tuple[str, str]:
+    """The words before the number of the store, and the words after it. The whole text, if they do not name a shop."""
+    lead = LEAD.match(text)
+    begin = lead.end() if lead else 0
+    words = [w for w in _words(text) if w[1] >= begin]
+    codes = _codes(words)
+    first = next((n for n, c in enumerate(codes) if not c and any(x.isalpha() for x in words[n][0])), None)
+    if first is None:
+        return text, ""
+    stop = last = next((n for n in range(first, len(words)) if codes[n]), len(words))
+    while last > first + 1 and words[last - 1][0].casefold().strip("#.:-") in LABELS | {""}:
+        last -= 1
+    end = words[last - 1][1] + len(re.sub(r"[#-]?\d{2,}$", "", words[last - 1][0]))
+    name = text[words[first][1] : end].strip(" #-:,.&/")
+    after = " ".join(w for (w, *_), code in zip(words[stop:], codes[stop:], strict=True) if not code)
+    return (name, after) if _names_a_shop(name) else (text, "")
+
+
+def names(texts: Iterable[str]) -> dict[str, str]:
+    """The name of the shop in each text. It is always a part of the text, so it can be a rule."""
+    found = {t: _parts(t) for t in texts}
+    places = _places(found)
+    # Only a text without a number can have the place in its name. In the others, the place comes after the number.
+    short = {t: _without_place(name, places) if t.endswith(name) else name for t, (name, _) in found.items()}
+    shared: dict[str, set[str]] = defaultdict(set)
+    for t, head in short.items():
+        shared[head.casefold()].add(found[t][0].casefold())
+    return {t: head if len(shared[head.casefold()]) > 1 else found[t][0] for t, head in short.items()}
+
+
+def _places(found: dict[str, tuple[str, str]]) -> set[tuple[str, ...]]:
+    """The ends that many shops share. "Books" is the end of many shops too, but it says what they sell."""
+    after_number, at_the_end = defaultdict(set), defaultdict(set)
+    for text, (name, after) in found.items():
+        words = name.casefold().split()
+        if after:
+            after_number[tuple(after.casefold().split())].add(words[0])
+        elif text.endswith(name):
+            for n in range(1, min(4, len(words) - 1)):
+                at_the_end[tuple(words[-n:])].add(words[0])
+    clear = {end for end, shops in after_number.items() if len(shops) >= 2}
+    return {end for end in clear | {e for e, shops in at_the_end.items() if len(shops) >= MANY} if _names_a_shop(" ".join(end)) or end in clear}
+
+
+def _without_place(name: str, places: set[tuple[str, ...]]) -> str:
+    words = [(m[0], m.start(), m.end()) for m in re.finditer(r"\S+", name)]
+    for n in range(min(3, len(words) - 1), 0, -1):
+        if tuple(w.casefold() for w, *_ in words[-n:]) in places:
+            head = name[: words[-n - 1][2]].rstrip(" -,")
+            if _names_a_shop(head) and tuple(head.casefold().split()) not in places:
+                return head
+    return name

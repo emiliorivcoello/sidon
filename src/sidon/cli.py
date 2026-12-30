@@ -26,6 +26,7 @@ from . import (
     publish,
     runs,
     setup_flow,
+    shops,
     sorting,
     update,
     vault,
@@ -209,7 +210,10 @@ def cmd_review(home: Home, args: argparse.Namespace) -> None:
     show = lambda v: money.show(v, home.currency)  # noqa: E731
     found = []
     for rows in guess.review(home, lines):
-        found.append([g | {"sum": show(g["sum"]), "lines": [f"{x['id']} {x['date']} {show(x['flow'])}" for x in g["lines"][:12]]} for g in rows])
+        for g in rows:
+            g["lines"] = [f"{x['id']} {x['date']} {show(x['flow'])}" + (f" {x['text']}" if x["text"] != g["text"] else "") for x in g["lines"][:12]]
+            g |= {"sum": show(g["sum"])} | {k: [*g[k][:6], f"and {len(g[k]) - 6} more"] if len(g[k]) > 6 else g[k] for k in ("texts", "also_fits") if k in g}
+        found.append(rows)
     if not args.lines:
         found = [[{k: v for k, v in g.items() if k != "lines"} for g in rows] for rows in found]
     out({"not_clear": found[0], "guessed": found[1], "categories": home.settings["categories"]})
@@ -249,7 +253,10 @@ def cmd_rule(home: Home, args: argparse.Namespace) -> None:
     home.save("rules", rules)
     said = f"a line with {wanted[0][0]!r} is {wanted[0][1]}" if len(wanted) == 1 and not args.line else "1 line" if args.line and len(wanted) == 1 else f"{len(wanted)} rules"
     said += f" to or from {name}" if args.account else ""
-    out(f"Saved: {said}. Run `sidon refresh` to use it.")
+    fits = [x["text"] for x in lines.values() if len(wanted) == 1 and wanted[0][0].upper() in x["text"].upper()] if not args.line else []
+    shown = sorted({n.casefold(): n for n in shops.names(sorted(set(fits))).values()}.values())
+    many = f" It fits {len(fits)} lines: {', '.join(shown[:6])}{f' and {len(shown) - 6} more' if len(shown) > 6 else ''}." if len(shown) > 1 else ""
+    out(f"Saved: {said}.{many} Run `sidon refresh` to use it.")
 
 
 def cmd_category(home: Home, args: argparse.Namespace) -> None:
