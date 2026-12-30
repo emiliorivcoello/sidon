@@ -97,6 +97,8 @@ The newest version is first. Each version says if Sidon calculates any number in
 - If a purchase is in a PDF and in a CSV of the same days, the category of the CSV counts for both, also if the 2 texts are different. "Internet purchase" says how
   you paid and not what for, so Sidon does not call it shopping. A credit is not a fee.
 - Words that your bank or card adds to many different shops are no longer part of the name of a shop.
+- For a CSV file, Sidon looks at the last digits in the name of the file, knows a short and a long form of the same bank, and proposes a card or a bank account
+  before a loan. An old date in the text of a statement is no longer taken for its period.
 
 **Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one. The net worth
 changes in each month in which a statement ends before the last day of the month. The spending grows by the interest of payments that Sidon did not join

@@ -15,7 +15,7 @@ from conftest import CODE, PASSCODE, add_reader, approve, keep, systems
 
 from sidon import cli, demo, intake, setup_flow, sorting
 from sidon.home import Home
-from sidon.readers import auto, pdf_reader
+from sidon.readers import auto, find_reader, pdf_reader
 
 BANK, CARDS = "Example Harbor Bank", "Sample Card House"
 
@@ -165,6 +165,48 @@ def test_the_name_and_the_address_of_the_user_are_no_mark(user, person):
     [reader] = [json.loads(p.read_text()) for p in user.readers.iterdir()]
     assert row["next"] == "read" and "Checking account statement" in reader["detect"]
     assert not [w for w in reader["detect"] if any(w.casefold() in p.casefold() for p in person)]
+
+
+def test_the_name_of_the_user_without_an_address_is_no_mark(user):
+    """2 banks print the same name in a row of its own. So this row says nothing about the layout."""
+    demo.pdf(user.inbox / "a.pdf", page(BANK, "Sam Sample", "Checking account statement", "Statement period 06/01/2031 to 06/28/2031", "Beginning balance $100.00",
+                                        "06/13/2031 Corner Shop -20.00 80.00", "06/14/2031 Salary 50.00 130.00", "Ending balance $130.00"))  # fmt: skip
+    demo.pdf(user.inbox / "b.pdf", page(CARDS, "Sam Sample", "Credit card statement", "Billing period 05/18/2031 - 06/17/2031", "Previous balance $0.00", "New balance $20.00", "06/03/2031 Corner Shop $20.00"))
+    sorting.sort(user)
+    assert [r["next"] for r in sorting.sort(user, account_id="blue-card", names=["b.pdf"])] == ["read"]
+    readers = [json.loads(p.read_text()) for p in user.readers.iterdir()]
+    assert len(readers) == 2 and not [r for r in readers if "Sam Sample" in r["detect"]]
+
+
+@pytest.mark.parametrize("more, dates", [
+    ("Statement period 06/01/2031 to 06/30/2031", ("2031-06-01", "2031-06-30")), ("Old rates from 01/01/2020 to 12/31/2020\nStatement period 06/01/2031 to 06/30/2031", ("2031-06-01", "2031-06-30")),
+    ("Agreement of 03/05/2024\n06/13/2031 Shop\n06/20/2031 Shop", ("2031-06-13", "2031-06-20")), ("No date", ("", "")),
+])  # fmt: skip
+def test_an_old_date_is_not_the_period(more, dates):
+    assert sorting._dates(more) == dates
+
+
+def test_a_csv_of_a_card(user):
+    """The name of the file has the last digits of the card. Without them, Sidon asks, and it proposes a loan last."""
+    setup_flow.add_accounts(user, "loan", [{"name": "Zebra loan", "institution": "Example Lender", "type": "car"}])
+    user.update_account("green-card", details=user.account("green-card")["details"] | {"number": "4417"})
+    text = "Transaction Date,Description,Category,Type,Amount\n06/12/2031,Corner Shop,Groceries,Sale,-20.00\n06/13/2031,Demo Table,Dining,Sale,-9.00\n"
+    (user.inbox / "Demo4417_Activity20310630.csv").write_text(text)
+    [row] = sorting.sort(user)
+    assert row["account"] == "green-card"
+    (user.inbox / "Demo4417_Activity20310630.csv").rename(user.inbox / "Activity.csv")
+    [row] = sorting.sort(user)
+    assert row["next"] == "ask" and user.account(row["possible"][0])["kind"] == "card" and row["possible"][-1] == "zebra-loan"
+
+
+def test_a_short_and_a_long_form_of_a_csv(user):
+    """The names of the columns of the short form are the start of the long one."""
+    short = "Date,Description,Amount"
+    for name, header in (("short", short), ("long", f"{short},Category,Balance")):
+        add_reader(user, name, account="everyday", type="csv", detect=[header], columns={"date": "Date", "text": "Description", "amount": "Amount"}, date_formats=["%m/%d/%Y"])
+    (user.inbox / "a.csv").write_text(f"{short}\n06/12/2031,Corner Shop,-20.00\n")
+    (user.inbox / "b.csv").write_text(f"{short},Category,Balance\n06/12/2031,Corner Shop,-20.00,Food,80.00\n")
+    assert [find_reader(user, user.inbox / f)["id"] for f in ("a.csv", "b.csv")] == ["short", "long"]
 
 
 def test_a_transfer_does_not_give_the_number_of_the_account(user):

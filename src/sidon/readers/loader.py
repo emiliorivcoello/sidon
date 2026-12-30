@@ -82,6 +82,10 @@ def find_readers(home: Home, path: Path, account: str | None = None) -> list[dic
     # 2 accounts can have the same last 4 digits. Then the reader that knows more digits of this number is right.
     marks = [str(s.get("number") or "") for s in found]
     found = [s for s, mark in zip(found, marks, strict=True) if not any(mark and other != mark and other.endswith(mark) for other in marks)]
+    if kind == "csv" and len(found) > 1:
+        # A bank can have a short and a long form, and the short names of the columns start the long ones. The exact row counts.
+        rows = {" ".join(r.split()) for r in head(path).splitlines()[:40]}
+        found = [s for s in found if any(" ".join(str(d).split()) in rows for d in s["detect"])] or found
     if not found:
         head(path)  # It raises an error with the cause when nobody can read the file, such as a scan.
     if len(found) > 1 and all(s.get("shares_file") for s in found) and len({s["account"] for s in found}) == len(found):

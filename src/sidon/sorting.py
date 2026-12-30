@@ -18,7 +18,7 @@ from typing import Any
 
 from . import intake, interview, printed
 from .home import LIABILITY_KINDS, MARKET_KINDS, Home, SidonError, write_json
-from .months import day_name
+from .months import day_name, days_apart
 from .readers import ReadError, auto, csv_reader, find_reader, load_readers, pdf_reader, read_with
 from .readers.dates import parse_date
 from .readers.numbers import MONEY, STARTS, apart, differ, number, numbers
@@ -155,18 +155,26 @@ def _around(rows: list[str]) -> tuple[list[str], list[str]]:
 def _dates(text: str) -> tuple[str, str]:
     """The period, if 2 dates stand in 1 row with "to" between them. Otherwise the first and the last date.
 
-    The period counts first, also when another date of the file has another form, such as the day of a payment."""
-    for whole in (True, False):
-        for pattern, ways in auto.FULL:
-            pair = re.search(rf"(?P<a>{pattern})\s*{auto.UNTIL}\s*(?P<b>{pattern})", text) if whole else None
-            found = [pair["a"], pair["b"]] if pair else [] if whole else re.findall(pattern, text)
-            for form in ways if found else ():
-                try:
-                    days = [parse_date(t, form) for t in found]
-                except ReadError:
-                    continue
-                if not whole or days[0] <= days[1]:
-                    return min(days), max(days)
+    The period counts first, also when another date of the file has another form, such as the day of a payment. The rules of a card
+    can print an old period too, such as "from 01/01/2020 to 12/31/2020", so the newest one counts."""
+    for pattern, ways in auto.FULL:
+        pairs = [(m["a"], m["b"]) for m in re.finditer(rf"(?P<a>{pattern})\s*{auto.UNTIL}\s*(?P<b>{pattern})", text)]
+        for form in ways if pairs else ():
+            try:
+                days = [(parse_date(a, form), parse_date(b, form)) for a, b in pairs]
+            except ReadError:
+                continue
+            if days := [d for d in days if d[0] <= d[1]]:
+                return max(days, key=lambda d: (d[1], d[0]))
+    for pattern, ways in auto.FULL:
+        found = re.findall(pattern, text)
+        for form in ways if found else ():
+            try:
+                single = sorted(parse_date(t, form) for t in found)
+            except ReadError:
+                continue
+            # A statement has at most a year. An older date stands in a sentence, such as the day of a contract.
+            return next(d for d in single if days_apart(d, single[-1]) <= 370), single[-1]
     return "", ""
 
 
@@ -214,7 +222,7 @@ def score(home: Home, account: dict[str, Any], group: list[Look], kind: str) -> 
         return -5  # Only the last 4 digits are the same.
     names = " ".join(re.sub(r"[\W_]+", " ", p.path.stem.casefold()) for p in group)
     bank, last = details.get("institution", ""), details.get("number", "")
-    known = bool(last) and (last[-4:] == _number(group[0]) or (_has(names, last) and not re.fullmatch(r"(?:19|20)\d\d", last)))
+    known = bool(last) and (last[-4:] == _number(group[0]) or (bool(re.search(rf"(?<!\d){re.escape(last)}(?!\d)", names)) and not re.fullmatch(r"(?:19|20)\d\d", last)))
     # `known` is the proof of 1 account. Another number says nothing, because a lost card gets a new one. In the name of a file, 2031 is a year.
     out = 4 if _has(head, bank) else 3 if _has(text, bank) or any(_has(head, w) for w in _own_words(bank)) else 0
     if bank and not out and not known and group[0].pdf:
@@ -261,7 +269,9 @@ def first_bank(home: Home, item: Look) -> str:
 def choose(home: Home, group: list[Look], kind: str) -> tuple[str, list[str]]:
     """The account of a group, or the accounts that are possible."""
     accounts = [a for a in home.load("accounts") if a["source"] == "statements"]
-    ranked = sorted(((score(home, a, group, kind), a["id"]) for a in accounts), reverse=True)
+    # Cards and banks offer CSV files. A lender almost never does, so a loan comes last if nothing else decides.
+    usual = {a["id"]: ("card", "bank").index(a["kind"]) if a["kind"] in ("card", "bank") else 2 + (a["kind"] in LIABILITY_KINDS) for a in accounts}
+    ranked = sorted(((score(home, a, group, kind), a["id"]) for a in accounts), key=lambda r: (-r[0], usual[r[1]] if not group[0].pdf else 0, r[1]))
     if not ranked:
         return "", []
     best = ranked[0][0]
@@ -287,8 +297,9 @@ def _personal(rows: list[str]) -> set[int]:
     return out
 
 
-def _detect(group: list[Look], institution: str) -> list[str]:
-    """Texts that every file of the group has, so that Sidon knows this layout next time."""
+def _detect(group: list[Look], institution: str, others: list[Look]) -> list[str]:
+    """Texts that every file of the group has, so that Sidon knows this layout next time. A row that a file of another bank
+    has too, such as the name of the user, says nothing about the layout."""
     texts = [" ".join(p.text.split()) for p in group]
     if not group[0].pdf:
         return group[0].head + _titles(group[0])
@@ -296,6 +307,8 @@ def _detect(group: list[Look], institution: str) -> list[str]:
     if found := re.search(re.escape(institution), texts[0], re.I) if institution else None:
         wanted.append(found[0])
     skip = _personal(group[0].head)
+    shared = {r.casefold() for p in others if p.pdf and not same_layout(p, group[0]) for r in p.head}
+    skip |= {n for n, r in enumerate(group[0].head) if r.casefold() in shared}
     for n, row in enumerate(group[0].head):
         if n in skip:
             continue
@@ -367,7 +380,7 @@ def _build(home: Home, account_id: str, group: list[Look], others: list[Look], m
         return name  # The reader of another group of this account reads these files too.
     copy = _like(home, paths[0])
     spec = {k: v for k, v in load_readers(home)[copy].items() if k not in ("id", "number")} if copy else auto.build(paths, home.currency, home.today(), *side)
-    detect = _detect(group, account.get("details", {}).get("institution", ""))
+    detect = _detect(group, account.get("details", {}).get("institution", ""), others + mine) or _detect(group, "", [])
     mark = _mark(home, account_id, group, others) if group[0].pdf else ""
     if not spec or not detect or any(all(w in " ".join(p.text.split()) for w in detect) and (not mark or _ends_in(p, mark)) for p in others if p.pdf and group[0].pdf):
         return ""
