@@ -10,6 +10,7 @@ import json
 import os
 import re
 import shutil
+from html.parser import HTMLParser
 from pathlib import Path
 
 from . import NOTICE, SOURCE, app, crypt, dashboard, design, guard, passcode
@@ -18,14 +19,35 @@ from .home import Home, SidonError, repo_root, write_text
 ASSETS = Path(__file__).parent / "assets"
 
 
+class _Scripts(HTMLParser):
+    """The text of each script in a page. The data block has an `id`, so it is not a script that runs."""
+
+    def __init__(self, page: str) -> None:
+        super().__init__()
+        self.found: list[str] = []
+        self.inside = False
+        self.feed(page)
+        self.close()
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.inside = tag == "script" and not attrs
+        if self.inside:
+            self.found.append("")
+
+    def handle_endtag(self, tag: str) -> None:
+        self.inside = False
+
+    def handle_data(self, data: str) -> None:
+        if self.inside:
+            self.found[-1] += data
+
+
 def lock(html: str, digits: str, code: str) -> str:
     if dashboard.PLAIN_MARK not in html:
         raise SidonError("This file is not a Sidon dashboard.")
     salt = os.urandom(16)
     data = crypt.seal(crypt.derive(digits, code, salt), html.encode(), b"page")
     page = (ASSETS / "lock.html").read_text(encoding="utf-8")
-    # The browser runs only the scripts of the lock screen and of this dashboard. A script that hides in
-    # the text of a statement does not run.
     for key, value in {
         "SALT": base64.b64encode(salt).decode(), "ROUNDS": str(crypt.ITERATIONS),
         "DATA": base64.b64encode(data).decode(), "DIGITS": str(passcode.DIGITS),
@@ -33,7 +55,9 @@ def lock(html: str, digits: str, code: str) -> str:
         "MARK": dashboard.MARK, "DESIGN": design.css(), "THEME": design.theme().strip(), "NOTICE": NOTICE, "SOURCE": SOURCE, "TOUCH": (ASSETS / "touch.js").read_text(encoding="utf-8"),
     }.items():  # fmt: skip
         page = page.replace("{{" + key + "}}", value)
-    scripts = sorted({*re.findall(r"<script>(.*?)</script>", page, re.S), *re.findall(r"<script>(.*?)</script>", html, re.S)})
+    # The browser runs only the scripts of Sidon: those of the lock screen and those of the dashboard. They come from
+    # the files of Sidon, never from the finished dashboard. So a script that hides in the text of a statement does not run.
+    scripts = sorted({*_Scripts(page).found, *dashboard.scripts()})
     marks = (base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() for s in scripts)
     return page.replace("{{SCRIPTS}}", " ".join(f"'sha256-{m}'" for m in marks))
 
@@ -52,6 +76,8 @@ def publish(home: Home, target: Path | None = None) -> Path:
         raise SidonError("There is no dashboard yet. Run `sidon refresh`.")
     digits, code = passcode.get(home)
     html = app.without_card(home.dashboard.read_text(encoding="utf-8"))
+    if NOTICE not in html:  # The locked page would stop the scripts of another version.
+        raise SidonError("Another version of Sidon made this dashboard. Run `sidon refresh` first.")
     page = lock(html, digits, code)
     if unlock(page, digits, code) != html:
         raise SidonError("The locked page does not open again. Nothing was published.")

@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import json
 import os
+import re
 import shutil
 import subprocess
 
@@ -202,12 +203,16 @@ def test_a_new_computer(mine, types, capsys, monkeypatch, tmp_path):
     assert vault.save(mine)
 
 
-def test_cloud_uses_the_code_that_this_copy_has(mine, capsys):
+def test_cloud_never_prints_a_code_in_use(mine, capsys, monkeypatch):
     code, text = run(capsys, "cloud")
     assert code == 0 and "SIDON_PASSCODE=your-10-digits" in text
     passcode.save(mine, PASSCODE, CODE)
     code, text = run(capsys, "cloud")
-    assert CODE in text.replace("-", "") and PASSCODE not in text
+    assert code == 0 and "sidon passcode code" in text
+    assert CODE not in text.replace("-", "") and PASSCODE not in text
+    monkeypatch.setenv("SIDON_SETUP_CODE", CODE)
+    code, text = run(capsys, "cloud")
+    assert code == 0 and "Leave it there" in text and CODE not in text.replace("-", "")
 
 
 def test_change_in_the_cloud(mine, secret, capsys, monkeypatch):
@@ -298,8 +303,10 @@ def test_a_new_setup_code(mine, types, shown, capsys):
 
 def test_a_new_setup_code_for_the_cloud(mine, secret, capsys):
     vault.save(mine)
-    assert CODE in run(capsys, "cloud")[1].replace("-", "")
-    assert CODE not in run(capsys, "cloud", "--new-code")[1].replace("-", "")
+    assert CODE not in run(capsys, "cloud")[1].replace("-", "")
+    code, text = run(capsys, "cloud", "--new-code")
+    new = re.search(r"SIDON_SETUP_CODE=(\S+)", text)[1]
+    assert code == 0 and passcode.clean_code(new) != CODE
 
 
 @pytest.mark.parametrize("system", ["Darwin", "Windows", "Linux"])

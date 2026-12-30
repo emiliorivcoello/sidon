@@ -384,12 +384,23 @@ def cmd_passcode(home: Home, args: argparse.Namespace) -> None:
     if args.action == "status":
         out(passcode.state(home) + "\nOn this computer: `sidon passcode window`. In a cloud session: `sidon passcode cloud`.")
     elif args.action == "cloud":
-        code = "" if args.new_code else passcode.known_code(home)
-        if saved and not passcode.known_code(home):
+        known = passcode.known_code(home)
+        if saved and not known:
             raise SidonError(f"This copy has saved data. Put the passcode and the setup code that you have in {passcode.ENV_PASSCODE} and "
                              f"{passcode.ENV_CODE}, in the environment variables of the cloud environment of your assistant. Then start a new session.")  # fmt: skip
+        if known and not args.new_code:
+            # The chat keeps what this command prints. So it never prints a code that is in use.
+            if passcode.from_environment(passcode.ENV_CODE):
+                out("The setup code is in the environment variables of this session already. Leave it there. If the passcode is not there yet, add this line:\n\n"
+                    f"{passcode.ENV_PASSCODE}=your-10-digits\n\nReplace the words with your {passcode.DIGITS} digits. Do not write them in the chat. Then start a new session.")
+            else:
+                out("This copy has a setup code already. Use the one from your password manager. To see it on this computer, run `sidon passcode code`.\n\n"
+                    "Add these 2 lines to the environment variables of the cloud environment of your assistant:\n\n"
+                    f"{passcode.ENV_PASSCODE}=your-10-digits\n{passcode.ENV_CODE}=your-setup-code\n\n"
+                    "Replace the words with your own passcode and setup code. Do not write them in the chat. Then start a new session.")
+            return
         out("Add these 2 lines to the environment variables of the cloud environment of your assistant. Replace the word with your "
-            f"{passcode.DIGITS} digits. Then start a new session.\n\n{passcode.ENV_PASSCODE}=your-10-digits\n{passcode.ENV_CODE}={code or passcode.new_code()}\n\n"
+            f"{passcode.DIGITS} digits. Then start a new session.\n\n{passcode.ENV_PASSCODE}=your-10-digits\n{passcode.ENV_CODE}={passcode.new_code()}\n\n"
             "Keep both in a password manager. Nobody can bring them back.")  # fmt: skip
     elif args.action in ("window", "set"):
         passcode.check_place(home)

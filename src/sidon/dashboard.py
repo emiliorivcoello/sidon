@@ -217,6 +217,12 @@ try{if(!matchMedia("(prefers-reduced-motion:reduce)").matches&&(lock||!sessionSt
 if(!lock)sessionStorage.setItem("sidon-seen","1");on.add("opens")}}catch(e){}})()"""
 
 
+def scripts() -> tuple[str, str, str]:
+    """Every script of the dashboard, in its order. The locked page runs these scripts and no other one."""
+    js, touch = ((ASSETS / f).read_text(encoding="utf-8") for f in ("dashboard.js", "touch.js"))
+    return FIRST, js, touch
+
+
 def logo() -> str:
     """The logo in the color of the text around it."""
     return (ASSETS / "logo.svg").read_text(encoding="utf-8").replace("#5D1A8B", "currentColor").replace("<svg ", '<svg class="logo" ').strip()
@@ -251,12 +257,12 @@ def render(home: Home, demo: bool = False) -> str:
     body.append("" if demo else app.card(home))
     body.append(f"<footer>Sidon {__version__}. All numbers come from your statements and your own answers.<br>"
                 f'<a href="{SOURCE}" target="_blank" rel="noopener noreferrer">Source code and license</a></footer>')
-    css, js, touch = ((ASSETS / f).read_text(encoding="utf-8") for f in ("dashboard.css", "dashboard.js", "touch.js"))
+    css, (first, js, touch) = (ASSETS / "dashboard.css").read_text(encoding="utf-8"), scripts()
     return (f'<!DOCTYPE html>\n<!-- {NOTICE} -->\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="generator" content="{PLAIN_MARK}">\n'
             '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
             '<meta name="robots" content="noindex">\n<meta name="referrer" content="no-referrer">\n'
             f'{design.theme()}<link rel="icon" href="data:image/svg+xml;base64,{base64.b64encode((ASSETS / "mark.svg").read_bytes()).decode()}">\n'
-            f"<title>Sidon</title>\n<style>{design.css()}\n{css}</style>\n<script>{FIRST}</script>\n</head>\n<body>\n<main data-sign=\"{escape(money.SYMBOLS.get(page.currency) or page.currency)}\">{''.join(body)}</main>\n<script>{js}</script>\n<script>{touch}</script>\n</body>\n</html>\n")  # fmt: skip
+            f"<title>Sidon</title>\n<style>{design.css()}\n{css}</style>\n<script>{first}</script>\n</head>\n<body>\n<main data-sign=\"{escape(money.SYMBOLS.get(page.currency) or page.currency)}\">{''.join(body)}</main>\n<script>{js}</script>\n<script>{touch}</script>\n</body>\n</html>\n")  # fmt: skip
 
 
 def _period(page: Page, years: list[str], spans: dict[str, str]) -> str:

@@ -23,6 +23,8 @@ Only the newest version gets security fixes. `./sidon update` installs it.
 - **The setup code and the private phone link are secrets.** The private link contains the setup code. Do not send either to another person. Each phone or computer that you set up keeps the setup code in its browser.
 - **Your private repository.** Each person and each app with access can download the saved copy. They see encrypted files, their sizes, and the dates of your saves.
 - **The environment variables of a cloud session.** If your assistant works in the cloud, they hold your passcode and your setup code. Each person who can open or edit that environment can read them. With access to your private repository too, that person can read all your data.
+- **The first setup code of a cloud session stays in the chat.** A cloud session cannot open a window, so Sidon prints a new code there 1 time.
+  Each person who can read that chat can see the code. Sidon never prints a code that is in use. A chat never needs your passcode.
 - **Your AI assistant reads your files.** When it does the setup or a monthly update, it reads your statements. The text goes to the company that runs the assistant. The privacy settings of your account there apply. Look at them before you start.
 - **Your own computer.** The folder `my/` is not encrypted there. Each person who can use your computer account can read it. On your computer, the passcode is in a file outside the repository.
 - **Old copies.** A new passcode does not lock copies that already exist. An old page or an old save in the git history still opens with the old passcode.

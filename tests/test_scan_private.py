@@ -58,6 +58,7 @@ BAD = {
         "write to ann" + AT + "mailbox-demo.net please",
         "ann.sample+money" + AT + "mail.demo-post.co.uk",
         "<a href='mailto:ann" + AT + "demo-post.org'>",
+        "ann" + AT + "notnoreply.github.com", "ann" + AT + "users.notnoreply.github.com",
     ],
     "phone number": [
         "call 212-" + "867-" + "1234", "(212) " + "867-1234", "+1 212 " + "867 1234", "212." + "867.1234",

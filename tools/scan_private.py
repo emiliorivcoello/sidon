@@ -82,7 +82,7 @@ def _email(found: re.Match) -> bool:
     user, domain = found[0].lower().rsplit("@", 1)
     parts = domain.split(".")
     example = parts[-1] in {"example", "test", "invalid", "localhost"} or (parts[-2] == "example" and parts[-1] in {"com", "org", "net"})
-    return not (example or parts[-1] in FILE_ENDS or re.match(r"no-?reply\b", user) or domain.endswith("noreply.github.com"))
+    return not (example or parts[-1] in FILE_ENDS or re.match(r"no-?reply\b", user) or domain == "users.noreply.github.com")
 
 
 def _us_phone(found: re.Match) -> bool:
