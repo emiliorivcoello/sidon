@@ -60,7 +60,7 @@ An option with a wrong name, or an option of another type, stops the reader with
 |---|---|
 | `account` | The id of the account |
 | `type` | `csv`, `pdf-text`, `pdf-columns` or `python` |
-| `detect` | A list of texts. All of them must be in the file. Use the name of the bank and the title. If the user has 2 accounts with the same layout, add a text that only this account has, such as the last 4 digits that the statement prints. Never use a full account number. For a CSV, use the header row |
+| `detect` | A list of texts. All of them must be in the file. Use the name of the bank and the title. If the user has 2 accounts with the same layout, add a text that only this account has, or use `number`. Never use a full account number. For a CSV, use the header row |
 | `date_formats` | A list, such as `["%d/%m/%Y"]`, `["%b %d"]` or `["%d.%m.%y"]`. A PDF date without a year gets the year from the period. If day and month are not clear, find a day above 12 |
 | `month_names` | The 12 month names that the file prints, for another language than English |
 | `decimal` | `"."` or `","`. Always set it |
@@ -118,7 +118,11 @@ The patterns are Python regular expressions. In JSON, write each `\` two times.
 
 - `period` needs the groups `start` and `end`. The end must have a year. `period_formats` is for a period with another date format than the lines.
 - `days`: for a statement that prints only the last day and the number of days, such as `"Days in billing period: (?P<days>\\d+)"`. Then `period` needs
-  only the group `end`.
+  only the group `end`. For a bill that prints only its own date, write `"days": "month"`. The bill then covers the month before this date.
+- `near`: for a period without a year, such as "3/21 - 4/20". It is a pattern with the group `date` on another date of the file that has a year, such as
+  `"Statement date (?P<date>\\S+)"`. `period_formats` needs the forms of both dates.
+- `number`: the last 4 digits of the account number that the statement prints above its lines. The reader takes only files with this number. A number in a
+  transfer does not count.
 - `opening` and `closing` need the group `amount`. Take the sign, the brackets or a CR mark into the group. The first place in the file counts. If each page prints
   "Carried forward", start the pattern of `closing` with `(?s:.*)`. Then the last place counts.
 - `line` needs the groups `date`, `text` and `amount`. You can add `posted` and `balance`. With `balance`, Sidon checks every line.
@@ -226,10 +230,14 @@ def read(path, currency):
 
 ## Special files
 
-**No balance in the file.** Ask the user for the balance at the end of the last day of the download, and for the 2 dates of the download:
+**No balance in the file.** Ask the user which balance the bank showed at the time of the download, on which day that was, and for the 2 dates of the
+download. A balance from another moment can hold lines that the file does not have:
 `./sidon read my/inbox/FILE --balance 1234.56 2031-06-30 --period 2031-06-01 2031-06-30`. `./sidon reader test my/inbox/FILE --reader NAME` takes the same 2 options. The check
 then proves nothing about this file. So compare the number of lines and one total with the user. The next file proves it: its opening
 balance must be equal to this balance.
+
+**Installments.** Some cards count the full price of a phone from the first day, and also print a line for each part, such as "MONTHLY INSTALLMENT 25.00".
+Then this line changes nothing. Compare the lines with the balance. If they are too high by exactly these lines, add their text to `ignore` in a CSV.
 
 **A scan or a photo.** Sidon says "The PDF is a picture". You read the picture yourself.
 1. Make pictures of the pages in `my/scan`, and look at each one:

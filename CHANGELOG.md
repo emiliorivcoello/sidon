@@ -11,7 +11,7 @@ The newest version is first. Each version says if Sidon calculates any number in
 - Many statements print a summary: the total of the payments, the purchases, the fees and the interest. Sidon compares it with the lines. So it finds a
   purchase and its refund that are both missing. Before, the balances agreed and nobody saw it.
 - When you type a balance, Sidon compares it with the last one. If it has an extra digit or a wrong minus sign, or if it belongs to another account,
-  Your assistant asks you first and saves nothing.
+  your assistant asks you first and saves nothing.
 - You can divide 1 line into parts, such as 60.00 for food and the rest for a gift. Each part has its own category, and both systems count each part.
   Say to your assistant: "Divide the 100.00 of Example Foods on 5 June".
 - The dashboard shows 1 name for each shop, without the number of the store, the town or the code of a payment service. The purchases in the same shop are
@@ -32,8 +32,30 @@ The newest version is first. Each version says if Sidon calculates any number in
   open form that many assistants read: `AGENTS.md` and the folder `.agents/skills`. They replace the files that only 1 assistant could read. The guide has a
   list of assistants with the places to press. Does your assistant not know Sidon after the update? Say: "Read AGENTS.md first".
 - For a session on a temporary computer, `SIDON_PLACE=cloud` tells Sidon the place, in every service.
+- The net worth counts each payment and each purchase at once. Before, it used the last balance that a statement prints, also when Sidon knew the lines after it.
+  So a loan that you paid back on 28 March still counted until its next statement. Now both systems give the same balance for the end of each month.
+- A new loan no longer hides the net worth of the months before it: it counts as 0 there. If another account hides a month, the page says which one. If that
+  account was not open yet, tell your assistant.
+- If you have 2 loans at 1 lender, Sidon looks which loan shows the payment on its statement. So the interest counts, also for an extra payment and also when the
+  bank prints only the name of the lender. A payment before a new loan started belongs to the old loan.
+- A purchase on a card is spending, also when its text says "auto pay". A bill such as "Example Electric autopay" is spending too. Before, Sidon called them transfers.
+- A CSV can miss a purchase that the bank wrote down after your download. If a PDF of the same days has it, both systems count it now. A balance that a statement
+  prints counts more than a balance that you typed.
+- A PDF and a CSV can print the same purchase in 2 ways. Both systems now use the same text, so the purchase has 1 category.
+- More purchases in the same shop are together: with and without the code of a phone payment, with a phone number, with a web address, or with another town.
+- A bill is 1 bill, also if the bank prints its name in 2 ways. If 1 shop sends you 3 bills each month, your assistant sees all 3 in the year.
+- Sidon proposes a category for more shops by itself, from general words such as "hotel", "dental" or "parking". So your assistant asks you less.
+- An old card without new statements, or an account with a statement every 3 months, no longer stops the forecast. If the account is closed, tell your assistant.
+- Sidon reads more statements without help: a period without a year, a bill that prints only its own date, a loan row with principal, interest and the full
+  payment, a row without a date, and hidden marks in the page. If a bank changes its layout and the words stay the same, Sidon makes a new reader for it.
+- Sidon knows an account by the last 4 digits also when the statement prints the full number. The number of another account in a transfer does not count. If a bank
+  statement shows another number than the account has, Sidon asks you.
+- For a file without a balance, Sidon asks which balance the bank showed at the time of the download. A balance from another moment does not fit the lines.
+- The setup refuses a type of account that does not exist, such as the name of a bank, and shows the types. The date of a new account counts now.
 
-**Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one.
+**Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one. The net worth
+changes in each month in which a statement ends before the last day of the month. The spending grows by the interest of payments that Sidon did not join
+with a loan before, and by bills with the words "auto pay".
 
 ## 0.2.0
 

@@ -18,6 +18,11 @@ from sidon.shops import names
     ("Checkcard 0612 Sample Garden Ref 88121", "Sample Garden"), ("Direct debit: SAMPLE POWER 8812031", "SAMPLE POWER"), ("7-Eleventh 34211", "7-Eleventh"), ("F34211 Demo Fuel", "Demo Fuel"),
     ("Demo*Noodles 4411", "Demo*Noodles"), ("Exampleton1234", "Exampleton"), ("DEMO.EXAMPLE/BILL 2X4AB9", "DEMO.EXAMPLE/BILL"), ("Online payment to Demo Fund 1234", "Demo Fund"),
     ("Online transfer to Demo Fund REF 991", "Online transfer to Demo Fund"), ("Card Kingdom 12", "Card Kingdom"), ("\u898b\u672c\u5e97 12", "\u898b\u672c\u5e97"), ("Sample Mart Aug 14", "Sample Mart"),
+    ("AplPay 7 EXAMPLE HARBOR", "7 EXAMPLE HARBOR"), ("AplPay 12 HARBOR DELI", "12 HARBOR DELI"), ("7 HARBOR EXAMPLE", "7 HARBOR EXAMPLE"), ("Purchase 12 HARBOR EXAMPLE", "HARBOR EXAMPLE"), ("4417 HARBOR EXAMPLE", "HARBOR EXAMPLE"),
+    ("EXAMPLE CAFE SPRINGFIELD", "EXAMPLE CAFE SPRINGFIELD"), ("AplPay EXAMPLE CAFE SPRINGFIELD", "EXAMPLE CAFE SPRINGFIELD"), ("Demopay 4417", "Demopay"),
+    ("Pl*Exampleproperty Web Pmts 9Xr449 Web ID: 1", "Pl*Exampleproperty Web Pmts"), ("Pl*Exampleproperty Web Pmts Qfdx99 Web ID: 1", "Pl*Exampleproperty Web Pmts"), ("Pl*Exampleproperty Web Pmts X4rt9q Web ID: 1", "Pl*Exampleproperty Web Pmts"),
+    ("Studio54 Example", "Studio54 Example"), ("Sample B2B Tools", "Sample B2B Tools"),
+    ("EXAMPLE TRIP HTTPS://HELP.EXAMPLE.CO", "EXAMPLE TRIP"), ("EXAMPLE TRIP HTTPS://HELP.EXAMPLE.COCA", "EXAMPLE TRIP"), ("AplPay Example Trip help.example.com CA", "Example Trip"), ("Example.com order", "Example.com order"),
 ])  # fmt: skip
 def test_the_name_of_the_shop(text, name):
     assert names([text]) == {text: name}
@@ -37,6 +42,9 @@ def test_the_lines_of_the_user_show_what_a_place_is():
     # A word after the number of a store is a place too. "Books" is the end of many shops, but it says what they sell.
     found = names(["Demo Noodle Bar 12 OGDEN", "Specimen Taxi 14 OGDEN", "Sample Studio OGDEN", "Sample Studio 7", "Amber Books", "Cedar Books", "Orchid Books", "Amber Garden", "Cedar Garden", "Orchid Garden"])
     assert found["Sample Studio OGDEN"] == found["Sample Studio 7"] == "Sample Studio" and found["Amber Books"] == "Amber Books" and found["Orchid Garden"] == "Orchid Garden"
+    # The short name of a state is a place too, if 3 shops have it.
+    found = names([*(f"{e} NY" for e in ends), "Sample Studio NY", "Sample Studio"])
+    assert found["Sample Studio NY"] == "Sample Studio"
     # 2 shops are not enough to know that a word is a place.
     alone = ["Demo Studio North", "Demo Studio South", "Sample Books North", "Sample Books South"]
     assert names(alone) == {t: t for t in alone}

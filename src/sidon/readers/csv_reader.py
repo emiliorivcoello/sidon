@@ -298,7 +298,11 @@ def draft(path: Path, liability: bool, encoding: str | None = None) -> dict[str,
         unsure.append("Does a purchase show as a positive or a negative amount? "
                       'Set "amount_means" to "change" or "opposite".')  # fmt: skip
     if "balance" not in columns:
-        unsure.append("The file has no balance column. Ask the user for the balance on the last day.")
+        unsure.append("The file has no balance column. Ask the user which balance the bank showed at the time of the download, and on which day that was.")
+        plans = sorted({t for row in rows if re.search(r"(?i)\binstal+ments?\b", t := row.get(columns.get("text", ""), ""))})
+        if liability and plans:
+            unsure.append(f'Some lines are parts of a purchase, such as {plans[0]!r}. If the balance of this account holds the full price from the first day, a part changes nothing. '
+                          'Then add its text to "ignore". Ask the user, or compare it with a statement.')  # fmt: skip
     return {"type": "csv", "columns": columns, "date_formats": formats, "amount_means": means, **place,
             "unsure": unsure}  # fmt: skip
 

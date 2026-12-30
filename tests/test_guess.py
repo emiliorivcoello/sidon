@@ -15,7 +15,7 @@ from sidon.home import CATEGORIES
 
 @pytest.mark.parametrize("text, expected", [
     ("Placeholder Pharmacy 0042", "Health"), ("DEMO*NOODLES", "Eating out"), ("Example Foods", "Groceries"), ("Sample Payroll", "Income"), ("CITY PARKING 12", "Transport"),
-    ("Annual fee", "Fees and interest"), ("Hotel Bar Sample", ""), ("Barber Sample", ""), ("Sample Studio", ""), ("Watermark Gallery", ""), ("Mobile payment", ""), ("Caf\u00e9 Muestra", "Eating out"),
+    ("Annual fee", "Fees and interest"), ("Hotel Bar Sample", ""), ("Harbor Deli 12", "Eating out"), ("SAMPLE WINES", "Groceries"), ("Demo Cellular", "Utilities"), ("Example Garage", "Transport"), ("Barber Sample", ""), ("Sample Studio", ""), ("Watermark Gallery", ""), ("Mobile payment", ""), ("Caf\u00e9 Muestra", "Eating out"),
 ])  # fmt: skip
 def test_the_words(text, expected):
     assert guess.category(text) == expected

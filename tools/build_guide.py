@@ -41,7 +41,7 @@ def render(**job: object) -> None:
 
 
 def examples(home: Home) -> dict[str, str]:
-    """What Sidon really says about the 3 kinds of difference. `home` is a demo that nobody needs after this."""
+    """What Sidon really says about 2 kinds of difference. `home` is a demo that nobody needs after this."""
     def ask(why: str, place: int) -> str:
         runs.run_both(home, "refresh")
         items = read_json(home.data / "comparison.json")["items"]
@@ -50,9 +50,8 @@ def examples(home: Home) -> dict[str, str]:
     path = home.data / "statements.json"
     records = read_json(path)
     cards = sorted((k for k, r in records.items() if r["account"] == "juniper-card"), key=lambda k: records[k]["end"])
-    out = {"timing": ask("timing", -1)}
     write_json(path, {k: r for k, r in records.items() if k != cards[-3]})
-    out["missing"] = ask("missing data", 0)
+    out = {"missing": ask("missing data", 0)}
     wrong = records[cards[-2]]  # Its balances are 70.00 too high now, as if a reader made a mistake.
     wrong |= {"opening": wrong["opening"] + 7000, "closing": wrong["closing"] + 7000, "printed": {d: v + 7000 for d, v in wrong["printed"].items()}}
     write_json(path, records)

@@ -559,7 +559,7 @@ def parser() -> argparse.ArgumentParser:
     q.add_argument("value", nargs="*", help="answer: VALUE. add: KIND LIST. again: income, bills, time_zone or currency.")
     q = add("account", cmd_account, "Show the accounts with their details, or correct one.")
     q.add_argument("account", nargs="?")
-    q.add_argument("field", nargs="?", help=f"{', '.join(f for f in interview.WORDS if f != 'balance')}, name, kind, source, start, closed or remove")
+    q.add_argument("field", nargs="?", help=f"{', '.join(f for f in interview.WORDS if f != 'balance')}, name, kind, source, start, new, closed or remove")
     q.add_argument("value", nargs="*")
     add("status", cmd_status, "Show where the user is and what is missing.")
     q = add("sort", cmd_sort, "Sort the files in the inbox: which account, which dates, and a reader for each new layout that Sidon can prove.")

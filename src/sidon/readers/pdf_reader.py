@@ -19,10 +19,13 @@ from typing import Any
 import pdfplumber
 
 from .. import money
-from ..months import day_shift
+from ..months import day_shift, month_before
 from .base import Line, ReadError, Statement, first_break, hint_of, in_order, printed_ends
 from .csv_reader import balance_sign, column_sign, has_amount, two_columns
 from .dates import parse_date as read_date
+
+#: Some banks hide marks for their own programs in the page: "*end*details". On the page, such a mark can touch the next date.
+MARK = r"(\*(?:start|begin|end)\*[^\W\d]*)[^\S\n]*(?=\d{1,4}[/.-]\d)"
 
 
 def parse_date(text: str, spec: dict[str, Any], start: str = "", end: str = "", formats: Any = None) -> str:
@@ -43,7 +46,7 @@ def _texts(path: Path, changed: int, size: int) -> list[str]:
     """The search for a reader opens the same file many times, so the text of an unchanged file stays in memory."""
     try:
         with pdfplumber.open(path) as pdf:
-            texts = [page.extract_text() or "" for page in pdf.pages]
+            texts = [re.sub(rf"(?m)^{MARK}", r"\1\n", page.extract_text() or "") for page in pdf.pages]
     except Exception as exc:
         name = type(exc).__name__
         if "Password" in name or "password" in str(exc).lower():
@@ -71,8 +74,17 @@ def _words(path: Path, changed: int, size: int, tolerance: float) -> list[list[d
                     rows[-1].append(word)
                 else:
                     rows.append([word])
-            out += [sorted(row, key=lambda w: w["x0"]) for row in rows]
+            out += [part for row in rows for part in _without_mark(sorted(row, key=lambda w: w["x0"]))]
     return out
+
+
+def _without_mark(row: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    """The mark and the rest of the row, as 2 rows. The first word can hold both."""
+    first = row[0]
+    if mark := re.match(MARK, first["text"]):
+        left = first["x0"] + (first["x1"] - first["x0"]) * mark.end() / len(first["text"])
+        return [[first | {"text": mark[1], "x1": left}], [first | {"text": first["text"][mark.end() :], "x0": left}, *row[1:]]]
+    return [row[:1], row[1:]] if len(row) > 1 and re.match(MARK, f"{first['text']} {row[1]['text']}") else [row]
 
 
 def read(path: Path, spec: dict[str, Any], currency: str) -> Statement:
@@ -112,8 +124,14 @@ def _period(text: str, spec: dict[str, Any]) -> tuple[str, str]:
     found = re.search(spec["period"], text)
     if not found:
         raise ReadError("The statement period is not where the reader looks for it.")
-    formats = spec.get("period_formats")
-    end = parse_date(found["end"], spec, formats=formats)
+    formats, near = spec.get("period_formats"), ""
+    if spec.get("near"):  # "21 Mar - 20 Apr" has no year. Another date of the file shows it.
+        if not (other := re.search(spec["near"], text)):
+            raise ReadError("The date that shows the year is not where the reader looks for it.")
+        near = parse_date(other["date"], spec, formats=formats)
+    end = parse_date(found["end"], spec, near, near, formats)
+    if spec.get("days") == "month":  # Some bills print only their own date. They cover the month before it.
+        return day_shift(month_before(end), 1), end
     if spec.get("days"):  # Some cards print only the last day, and how many days the period has.
         count = re.search(spec["days"], text)
         if not count:

@@ -7,7 +7,7 @@ from __future__ import annotations
 import pytest
 from conftest import approve, keep, systems
 
-from sidon import analysis, dashboard, guess, regular
+from sidon import analysis, dashboard, guess, regular, year
 from sidon.months import between, last_day
 
 MONTHS = between("2031-01", "2031-06")
@@ -109,6 +109,19 @@ def test_a_new_price(look):
 def test_1_company_with_2_payments(look):
     page = look({"Sample Apps": sorted(each(3, 999, 999, 999, 999, 999, 999) + each(17, 299, 299, 299, 299, 299, 299))})
     assert sorted(b.usual for b in regular.find(page, "2031-06")) == [299, 999]
+
+
+def test_a_bill_with_2_spellings(look):
+    page = look({"EXAMPLEPLUS 800-555-0100": [("2031-01-09", 1_200), ("2031-04-09", 1_200)], "EXAMPLE PLUS SHELBY": [("2031-02-09", 1_200), ("2031-03-09", 1_200)],
+                 "Pl*Sampleproperty Web Pmts 9Xr449 Web ID: 1": each(1, 90_000, 90_000), "Pl*Sampleproperty Web Pmts Qfdx99 Web ID: 1": each(1, 90_000, 90_000, first="2031-03")}, months=MONTHS[:4])  # fmt: skip
+    assert sorted((b.every, b.usual, len(b.amounts)) for b in regular.find(page, "2031-04")) == [("month", 1_200, 4), ("month", 90_000, 4)]
+
+
+def test_the_year_shows_each_bill_of_1_shop(look):
+    page = look({"Example Store": sorted([*each(5, *[2_800] * 6), *each(12, *[1_500] * 6), *each(20, *[1_000] * 6)])})
+    found = year.readable(page, "2031")["regular_bills"]
+    assert [(b["name"], b["every"], b["in_12_months"], b["paid_in_these_months"]) for b in found] == [
+        ("Example Store", "month", "$336.00", "$168.00"), ("Example Store", "month", "$180.00", "$90.00"), ("Example Store", "month", "$120.00", "$60.00")]
 
 
 def test_each_quarter_each_year_and_every_2_weeks(look):

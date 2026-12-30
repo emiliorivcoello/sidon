@@ -7,7 +7,7 @@ from __future__ import annotations
 import pytest
 from conftest import approve, keep, systems
 
-from sidon import analysis, dashboard, forecast, runs
+from sidon import analysis, dashboard, forecast, runs, setup_flow
 from sidon.home import read_json, write_json
 from sidon.months import between, last_day, shift
 
@@ -146,3 +146,22 @@ def test_a_forecast_shows_no_cents(units, currency, text):
 @pytest.mark.parametrize(("units", "currency", "size"), [(145_123, "USD", 1_000), (43_000, "USD", 100), (9_000, "USD", 100), (1_451_200, "USD", 10_000), (145_123, "JPY", 1_000)])
 def test_a_forecast_is_round(units, currency, size):
     assert forecast.step(units, currency) == size
+
+
+def test_an_old_card_and_a_quarterly_fund_do_not_stop_the_forecast(look):
+    """The card has no new statement since January 2031, and the fund prints 1 statement each quarter. All spending is there."""
+    page = look()
+    home = page.home
+    setup_flow.add_accounts(home, "card", [{"name": "Old card"}])
+    [fund] = setup_flow.add_accounts(home, "retirement", [{"name": "Example Retirement"}])
+    keep(home, "old-card", "2030-12-06", "2031-01-05", 0, [])
+    keep(home, fund, "2031-01-01", "2031-03-31", 500_000, [], closing=510_000)
+    approve(home)
+    systems(home)
+    page = dashboard.Page(home)
+    assert forecast.make(page, "2031-07")["amount"] == 43_000
+    # The value of the fund can still change in May. The card is only in the list of missing data, with a question.
+    assert page.not_complete("2031-05") == ["Example Retirement: the statements reach 31 Mar 2031."] and page.not_complete("2031-05", spending=True) == []
+    assert [g["text"] for g in page.missing if g["name"] == "Old card"] == ["Old card: the newest statement ends on 2031-01-05. Add a newer one. If the account is closed, tell your assistant."]
+    # A card that is only a few weeks late keeps its month open.
+    assert page.not_complete("2031-02", spending=True) == ["Old card: the statements reach 5 Jan 2031."]

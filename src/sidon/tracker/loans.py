@@ -38,17 +38,22 @@ def split_payments(lines: list[dict[str, Any]], accounts: dict[str, Any], partne
     The answer has the falls of the typed balances that a payment explains."""
     loans = {i: a for i, a in accounts.items() if a["kind"] in BORROWED}
     paid, back = defaultdict(list), defaultdict(list)
+    several: list[tuple[dict[str, Any], set[str]]] = []  # payments to a lender with 2 loans
     for x in sorted(lines, key=lambda x: (x["date"], x["id"])):
         if x["id"] in partner or x["category"] not in (None, "Transfer"):
             continue
         if x["flow"] > 0 and x["account"] in loans:
             back[x["account"]].append(x)
-        elif x["flow"] < 0 and accounts[x["account"]]["kind"] not in (*BORROWED, *MARKET_KINDS) and (loan := which_loan(x, accounts, loans)):
-            paid[loan].append(x)
+        elif x["flow"] < 0 and accounts[x["account"]]["kind"] not in (*BORROWED, *MARKET_KINDS) and (fits := which_loans(x, accounts, loans)):
+            sure = fits if len(fits) == 1 else {i for i in fits if pays_usually(x, loans[i])} - printed
+            if len(sure) == 1 and (speaks(x) or in_text(x["text"], loans[next(iter(sure))]["name"])):
+                paid[next(iter(sure))].append(x)
+            else:
+                several.append((x, fits))
     falls: dict[str, list[tuple[str, int]]] = {}
     for loan, payments in paid.items():
         if loan in printed:
-            for a, b in _on_the_statement(payments, back[loan]):
+            for a, b in _on_the_statement([(a, b) for a in payments for b in back[loan]], loans):
                 partner[b["id"]], b["category"] = a["id"], "Transfer"
                 _split(lines, accounts, partner, a, b["flow"], loan, choices)
         else:
@@ -57,45 +62,58 @@ def split_payments(lines: list[dict[str, Any]], accounts: dict[str, Any], partne
                 falls[loan].append((day, fall))
                 for a, part in shares:
                     _split(lines, accounts, partner, a, part, loan, choices)
+    # The text names only the lender. Then the loan whose statement shows the payment is the right one.
+    for a, b in _on_the_statement([(a, b) for a, fits in several for loan in sorted(fits) for b in back[loan] if b["id"] not in partner], loans):
+        partner[b["id"]], b["category"] = a["id"], "Transfer"
+        _split(lines, accounts, partner, a, b["flow"], b["account"], choices)
     return falls
 
 
-def which_loan(x: dict[str, Any], accounts: dict[str, Any], loans: dict[str, Any]) -> str | None:
-    """The loan that this payment is for, or None when the text and the amount do not show 1 loan only."""
+def speaks(x: dict[str, Any]) -> bool:
+    """Does the line say that it is a payment? If it has only the name of a lender, a statement must show the payment."""
+    return bool(x["with"]) or x["category"] == "Transfer" or bool(PAYS.search(re.sub(r"[\W_]+", " ", x["text"])))
+
+
+def pays_usually(x: dict[str, Any], loan: dict[str, Any]) -> bool:
+    """Is this the amount that the user pays for this loan each month?"""
+    return bool(loan.get("details", {}).get("payment") == -x["flow"])
+
+
+def which_loans(x: dict[str, Any], accounts: dict[str, Any], loans: dict[str, Any]) -> set[str]:
+    """The loans that this payment can be for. The set is empty when the text and the amount say nothing about a loan."""
     if x["with"]:
-        return x["with"] if x["with"] in loans else None
-    text = re.sub(r"[\W_]+", " ", x["text"])
-    pays = x["category"] == "Transfer" or bool(PAYS.search(text))
-    exact = {i for i, a in loans.items() if pays and a.get("details", {}).get("payment") == -x["flow"]}
+        return {x["with"]} & set(loans)
+    text, pays = re.sub(r"[\W_]+", " ", x["text"]), speaks(x)
+    exact = {i for i, a in loans.items() if pays and pays_usually(x, a)}
     found = {i for i, a in loans.items() if in_text(text, a["name"])}
     others = [a for i, a in accounts.items() if i not in loans and i != x["account"] and a["kind"] != "property"]
     if not found and (CARD.search(text) or any(in_text(text, a["name"]) for a in others)):
-        return None  # It names another account of the user.
+        return set()  # It names another account of the user.
     if not found:
         banks = [(a.get("details", {}).get("institution") or "").casefold() for i, a in accounts.items() if i not in loans]
         lender = {i: a.get("details", {}).get("institution") or "" for i, a in loans.items()}
         # A bank that also has another account of the user says too little, so then the text must speak of a loan.
-        found = {i for i, name in lender.items() if pays and in_text(text, name) and (OWED.search(text) or name.casefold() not in banks)} or exact
-    if len(found) > 1:
-        found &= exact
-    return found.pop() if len(found) == 1 else None
+        found = {i for i, name in lender.items() if in_text(text, name) and (OWED.search(text) or name.casefold() not in banks)} or exact
+    if len(found) > 1:  # Nobody pays a loan that starts later.
+        later = {i for i in found if x["date"] <= loans[i]["opening"]["date"] and (loans[i].get("new") or not loans[i]["opening"]["amount"])}
+        found = found - later or found
+    return found
 
 
-def _on_the_statement(payments: list[dict[str, Any]], back: list[dict[str, Any]]) -> list[tuple[dict[str, Any], dict[str, Any]]]:
-    """Each payment with the line of the loan that shows it, the nearest day first.
+def _on_the_statement(pairs: list[tuple[dict[str, Any], dict[str, Any]]], loans: dict[str, Any]) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+    """Each payment with the line of the loan that shows it, the usual payment of a loan first, then the nearest day, then the largest amounts.
 
     A line on the last day of a statement can be a line without a day. So it takes a payment from the time of its statement
     that no other line has, before it takes one from the days after it."""
     options = []
-    for b in back:
+    for a, b in pairs:
         first, last = b["sheet"]
-        for a in payments:
-            days = days_apart(a["date"], b["date"])
-            step = 0 if b["date"] != last else 1 if first <= a["date"] <= last else 2
-            if b["flow"] <= -a["flow"] and (days <= 5 or step == 1):
-                options.append((step, days, a["date"], a["id"], b["id"], a, b))
+        days = days_apart(a["date"], b["date"])
+        step = 0 if b["date"] != last else 1 if first <= a["date"] <= last else 2
+        if b["flow"] <= -a["flow"] and (days <= 5 or step == 1):
+            options.append((step == 2, not pays_usually(a, loans[b["account"]]), step, days, -b["flow"], a["flow"], a["date"], a["id"], b["id"], a, b))
     out, used = [], set()
-    for *_, a, b in sorted(options, key=lambda o: o[:5]):
+    for *_, a, b in sorted(options, key=lambda o: o[:9]):
         if not used & {a["id"], b["id"]}:
             used |= {a["id"], b["id"]}
             out.append((a, b))

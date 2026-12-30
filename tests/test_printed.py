@@ -15,6 +15,7 @@ from sidon import cli, demo, intake, interview, printed, setup_flow, sorting
 from sidon.home import Home, SidonError, read_json, write_json
 
 US = ["%m/%d/%Y"]
+LONG = "123456789"  # An invented account number.
 
 
 def look(path: Path, *rows: str | list[tuple[int, str]], kind: str = "card", formats: list[str] | None = US, currency: str = "USD", **details: str) -> dict:
@@ -84,7 +85,9 @@ def test_other_accounts_and_other_money(tmp_path):
 
 @pytest.mark.parametrize("rows, found", [
     (["Card ending in 4417"], "4417"), (["Account number xxxx-xxxx-xxxx-4417"], "4417"), (["Card **** 4417", "Card ending in 4417"], "4417"),
-    (["Card ending in 4417", "Card ending in 9034"], ""), (["Transfer to account ending in 9034"], ""), (["06/02/2031 Card ending in 9034 5.00"], ""), (["Account number " + "7" * 8], ""),
+    (["Card ending in 4417", "Card ending in 9034"], ""), (["Transfer to account ending in 9034"], ""), (["06/02/2031 Card ending in 9034 5.00"], ""), (["Account number " + "7" * 8], "7777"),
+    (["Account Number: " + "0" * 6 + LONG], "6789"), (["Account Ending 1-23456"], "3456"), (["Card number 1234 5678 1234 5678", "Card ending in 5678"], "5678"),
+    (["Loan number: 55-0012-3456 Statement date 06/30/2031"], "3456"), (["Account number 05/31/2031"], ""), (["Account number 123,456.00"], ""), ([f"Account Number: {LONG}", f"Account Number: {LONG[::-1]}"], ""),
     (["Account #4417"], "4417"), (["12 Example Street #400"], ""), (["Fees ...... 120"], ""), (["Card number ... 4417"], "4417"), (["\u2022\u2022\u2022\u2022 4417"], "4417"),
 ])  # fmt: skip
 def test_the_last_digits(rows, found):

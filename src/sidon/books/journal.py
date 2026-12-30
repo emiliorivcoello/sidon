@@ -11,6 +11,7 @@ from typing import Any
 
 from ..home import Home, read_json, write_json
 from ..months import between, last_day, of
+from ..twins import unite
 from . import chart
 from .change import changes
 from .entry import Entry, Posting
@@ -19,6 +20,8 @@ from .lenders import borrow, from_a_loan, opening_lines, raises_debt
 from .loans import COST_LINE, COST_WORDS, NOT_A_COST, pay_lenders, plain
 from .parts import pieces
 
+BORROWS = ("TRANSFER", "CASH ADVANCE")  # the only words that make a purchase on a card a move
+OWN_MONEY = {"TRANSFER", "CARD", "LOAN", "MORTGAGE", "SAVINGS", "RECEIVED", "CREDIT"}
 WINDOW = 5
 LONG_WINDOW = 10  # for a slow bank, and only when the texts leave no doubt
 RETURNED = {"REFUND", "REFUNDED", "REVERSAL", "CHARGEBACK"}
@@ -31,9 +34,8 @@ def run(home: Home) -> dict[str, Any]:
     accounts = chart.build(home.load("accounts"))
     rulings = home.load("rules")
     by_account: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for s in read_json(home.data / "statements.json", {}).values():
-        if s["account"] in accounts:
-            by_account[s["account"]].append(s)
+    for s in unite([s for s in read_json(home.data / "statements.json", {}).values() if s["account"] in accounts], rulings):
+        by_account[s["account"]].append(s)
     entries: list[Entry] = []
     balances = home.load("balances")
     for real in accounts.values():
@@ -67,8 +69,9 @@ def open_account(real: chart.Real) -> list[Entry]:
 
 
 def post_account(real: chart.Real, statements: list[dict[str, Any]], rulings: dict[str, Any]) -> list[Entry]:
-    """Post each complete statement in full, and then the days that only another file covers."""
-    spine = best_spine([s for s in statements if s["opening"] is not None and s["closing"] is not None])
+    """Post each complete statement in full, and then the days that only another file covers. A file whose balance the user
+    typed is never the first choice, because the bank can add a purchase after the download."""
+    spine = best_spine([s for s in statements if s["opening"] is not None and s["closing"] is not None and not s.get("typed_balance")])
     taken = [(_booked(line, s), line, s) for s in spine for line in s["lines"]]
     done = list(spine)
     rest = [s for s in statements if not any(s is t for t in spine)]
@@ -133,7 +136,7 @@ def _own_ids(real: chart.Real, taken: list[tuple[str, dict[str, Any], dict[str, 
         return taken
     from ..readers.base import Line, line_ids  # Slow to load, and most runs do not need it.
 
-    fresh = line_ids(real.id, [Line(x["date"], x["text"], x["change"]) for _, x, _ in taken])
+    fresh = line_ids(real.id, [Line(x["date"], x.get("raw", x["text"]), x["change"]) for _, x, _ in taken])
     return [(booked, {**x, "id": i}, s) for i, (booked, x, s) in zip(fresh, taken, strict=True)]
 
 
@@ -211,7 +214,7 @@ def pair_moves(entries: list[Entry], accounts: dict[str, chart.Real], first_idea
         units = e.postings[0].units
         if e.kind in ("open", "move") and units:
             halves[abs(units)][units > 0].append(e)
-            known[id(e)] = e.kind == "move" or _says_move(e.text) or owner[e.postings[0].account].loan
+            known[id(e)] = e.kind == "move" or _says_move(e, owner[e.postings[0].account]) or owner[e.postings[0].account].loan
             # The text says what was bought or who paid, so it takes more than an equal amount to call it a move.
             spent[id(e)] = not known[id(e)] and (first_ideas.get(e.text, "") != "" or bool(RETURNED & set(plain(e.text).split())))
     doubt: list[Entry] = []
@@ -275,8 +278,9 @@ def _couple(ranked: list[tuple[Entry, Entry]]) -> list[tuple[Entry, Entry]]:
     return [(a, b) for a, b in ranked if source.get(b.line) is a]
 
 
-def _says_move(text: str) -> bool:
-    return any(f" {words} " in plain(text) for words in MOVE_WORDS)
+def _says_move(e: Entry, real: chart.Real) -> bool:
+    bought = real.debt and not real.loan and e.postings[0].units < 0
+    return any(f" {words} " in plain(e.text) for words in (BORROWS if bought else MOVE_WORDS))
 
 
 def _mentions(text: str, real: chart.Real) -> bool:
@@ -299,7 +303,9 @@ def settle(entries: list[Entry], accounts: dict[str, chart.Real], first_ideas: d
         real, units = owner[e.postings[0].account], e.postings[0].units
         waiting = e.postings[1].account
         borrowed = raises_debt(e, real, starts) or (units > 0 and (real.loan or (not real.debt and from_a_loan(e.text))))
-        if _says_move(e.text) or borrowed:
+        idea = first_ideas.get(e.text)
+        a_bill = units < 0 and idea not in (None, "", "Income") and not OWN_MONEY & set(plain(e.text).split())
+        if (_says_move(e, real) and not a_bill) or borrowed:
             e.move(waiting, chart.CLEARING)
             e.kind = "move"
             e.flags.append("other side not seen")
@@ -308,7 +314,7 @@ def settle(entries: list[Entry], accounts: dict[str, chart.Real], first_ideas: d
             e.kind = "income"
             e.flags += [] if first_ideas.get(e.text) == "Income" else ["no rule"]
         else:
-            e.kind, idea = "expense", first_ideas.get(e.text)
+            e.kind = "expense"
             if idea in (None, "Income"):
                 e.flags.append("no rule")
             else:

@@ -132,9 +132,12 @@ def _shops(page: Page) -> dict[str, list[dict[str, Any]]]:
     if page.by_shop is None:
         page.by_shop = defaultdict(list)
         rows = [x | {"id": i} for i, x in page.tracker["lines"].items() if x["flow"] < 0 and x["category"] not in NOT_SPENT]
+        rows = [x for x in rows if not any(b["match"].upper() in x["text"].upper() for b in page.bills)]
+        # A bank can print the same shop in 2 ways, such as "EXAMPLEPLUS 800-555-0100" and "EXAMPLE PLUS SHELBY".
+        known = {labels.key(name): name for x in rows if (name := page.shop(x))}
+        one = {k["key"]: shop for shop, same in labels.groups([(name, {"key": k}) for k, name in known.items()]) for k in same}
         for x in sorted(rows, key=lambda x: (x["date"], x["id"])):
-            if not any(b["match"].upper() in x["text"].upper() for b in page.bills):
-                page.by_shop[labels.key(page.shop(x))].append(x)
+            page.by_shop[one[labels.key(page.shop(x))]].append(x)
     return page.by_shop
 
 

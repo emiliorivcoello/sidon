@@ -37,7 +37,7 @@ def percent(part: float, whole: float) -> int:
 def before(page: Page, month: str, count: int = 3) -> list[str]:
     """The months just before this one, the newest last. A gap, or a month with a missing statement, ends the list."""
     out: list[str] = []
-    while len(out) < count and (last := shift(out[0] if out else month, -1)) in page.months and not page.not_complete(last):
+    while len(out) < count and (last := shift(out[0] if out else month, -1)) in page.months and not page.not_complete(last, spending=True):
         out.insert(0, last)
     return out
 
@@ -127,7 +127,7 @@ def facts(page: Page, month: str) -> list[dict[str, str]]:
 
     While a statement is missing, the spending can only grow. So Sidon does not say "less than usual" then."""
     n = numbers(page, month)
-    whole = not n["not_complete"]
+    whole = not page.not_complete(month, spending=True)
     out: list[dict[str, str]] = []
     show = lambda v: money.show(abs(v), page.currency)  # noqa: E731
 
@@ -192,7 +192,7 @@ def _bills(page: Page, month: str, past: list[str], show: Any) -> list[dict[str,
     for b in page.bills:
         times = regular.paid(page, b)
         now, usual = times.get(month, ("", 0))[1], average([times[m][1] for m in past if m in times])
-        if not now and EVERY[b["every"]] >= 12 and not page.not_complete(month):
+        if not now and EVERY[b["every"]] >= 12 and not page.not_complete(month, spending=True):
             out.append({"kind": "watch", "icon": "\U0001f50d", "title": f"No payment for {b['name']}", "text": f"Sidon found no payment for this bill in {name(month)}."})
         elif len(past) > 1 and usual and now > usual * 1.15:
             out.append({"kind": "watch", "icon": "\U0001f4c8", "title": f"{b['name']} cost more than usual", "text": f"{show(now)} in {name(month)}. The average before is {show(usual)}."})
@@ -247,7 +247,7 @@ def _cash(page: Page, month: str, past: list[str], show: Any) -> list[dict[str, 
     seen = page.tracker["balances"].get(month, {})
     cash = sum(v["amount"] for i, v in seen.items() if page.accounts[i]["kind"] == "bank")
     loans = sum(a.get("details", {}).get("payment") or 0 for i, a in page.accounts.items() if i in seen and is_liability(a) and a["kind"] != "card" and not a.get("closed"))
-    whole = [m for m in [*past, month] if not page.not_complete(m)]
+    whole = [m for m in [*past, month] if not page.not_complete(m, spending=True)]
     need = average([sum(page.flow(m)[1].values()) - _in_payments(page, m) for m in whole or [month]]) + loans
     if cash <= 0 or need <= 0:
         return []

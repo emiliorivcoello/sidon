@@ -10,6 +10,7 @@ from typing import Any
 
 from ..home import MARKET_KINDS, PORTFOLIO_KINDS, Home, is_liability, read_json, write_json
 from ..months import between, day_shift, days_apart, last_day, of
+from ..twins import unite
 from .change import changes
 from .halves import HALF, add_halves
 from .lenders import firsts, is_lent, loan_money, take_loans
@@ -21,6 +22,10 @@ TRANSFER_WORDS = re.compile(
     r"credit card pmt|direct debit payment|loan payment|mortgage payment|standing order to savings)\b",
     re.I,
 )
+#: A purchase on a card can say "auto pay". It is a move only with these words, or if another account shows the other side.
+CARD_MOVES = re.compile(r"\b(transfer|cash advance)\b", re.I)
+#: "Example Electric autopay" is a bill, and "card autopay" is not.
+OWN_MONEY = re.compile(r"\b(transfer|card|loan|mortgage|savings|received|credit)\b", re.I)
 #: The 2 sides of a move are at most this many days apart. A slow bank needs more, so then both sides must be clear.
 PAIR_DAYS, SLOW_DAYS = 5, 10
 #: A shop sends money back. A tax refund is not from a shop.
@@ -31,8 +36,8 @@ HALF_SURE = "only the other side looks like a transfer"
 
 def run(home: Home) -> dict[str, Any]:
     accounts = {a["id"]: a for a in home.load("accounts") if a.get("opening")}
-    statements = [s for s in read_json(home.data / "statements.json", {}).values() if s["account"] in accounts]
     rules = home.load("rules")
+    statements = unite([s for s in read_json(home.data / "statements.json", {}).values() if s["account"] in accounts], rules)
     lines: list[dict[str, Any]] = []
     for account_id, account in accounts.items():
         mine = [s for s in statements if s["account"] == account_id]
@@ -40,15 +45,15 @@ def run(home: Home) -> dict[str, Any]:
             if line["counts_from"] <= account["opening"]["date"]:
                 continue
             flow = -line["change"] if is_liability(account) else line["change"]
-            lines.append({**line, "account": account_id, "flow": flow, "category": None, "flags": []})
+            lines.append({**line, "account": account_id, "flow": flow, "buys": account["kind"] == "card" and flow < 0, "category": None, "flags": []})
     lines, rules = divide(lines, rules)
-    falls = sort_lines(lines, accounts, rules, read_json(home.data / "guesses.json", {}), home.load("balances"), statements)
-    balances, months = month_balances(home, accounts, statements), totals(lines)
-    duplicates = {i for i, c in rules["lines"].items() if c == "Duplicate"}
+    falls, lent = sort_lines(lines, accounts, rules, read_json(home.data / "guesses.json", {}), home.load("balances"), statements)
+    balances, months, new = month_balances(home, accounts, statements, lines, {i for i, c in rules["lines"].items() if c == "Duplicate"}), totals(lines), began(accounts, lent)
     result = {
         "balances": balances,
         "months": months,
-        "changes": changes(accounts, statements, lines, balances, months, duplicates, falls),
+        "new": sorted(new),
+        "changes": changes(accounts, lines, balances, months, falls, new),
         "portfolio": portfolio(accounts, lines, balances, {s["account"] for s in statements}),
         "lines": {x["id"]: {"account": x["account"], "date": x["date"], "booked": x["counts_from"], "month": of(x["date"]),
                             "text": x["text"], "flow": x["flow"], "category": x["category"],
@@ -62,11 +67,12 @@ def pick_lines(statements: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Each real transaction once, also when statements overlap.
 
     A statement with printed balances always counts in full, the newest first. Another file adds
-    only the days that no file before it covers.
+    only the days that no file before it covers. A file whose balance the user typed comes after the
+    printed ones: the user can download it before the bank writes down the last purchases.
     """
     proven: list[dict[str, Any]] = []
     loose: list[dict[str, Any]] = []
-    for s in sorted(statements, key=lambda s: (s["end"], s["start"]), reverse=True):
+    for s in sorted(statements, key=lambda s: (not s.get("typed_balance"), s["end"], s["start"]), reverse=True):
         balanced = s["opening"] is not None and s["closing"] is not None
         clash = any(s["start"] <= p["end"] and p["start"] <= s["end"] for p in proven)
         (loose if clash or not balanced else proven).append(s)
@@ -121,7 +127,7 @@ def number(lines: list[dict[str, Any]], statements: list[dict[str, Any]]) -> lis
         from ..readers.base import Line, line_ids  # Slow to load, and most runs do not need it.
 
         lines = sorted(lines, key=lambda x: x["counts_from"])
-        ids = line_ids(statements[0]["account"], [Line(x["date"], x["text"], x["change"]) for x in lines])
+        ids = line_ids(statements[0]["account"], [Line(x["date"], x.get("raw", x["text"]), x["change"]) for x in lines])
         lines = [{**x, "id": i} for x, i in zip(lines, ids, strict=True)]
     return lines
 
@@ -134,8 +140,9 @@ def rule_for(text: str, rules: dict[str, Any]) -> dict[str, Any]:
 
 
 def sort_lines(lines: list[dict[str, Any]], accounts: dict[str, Any], rules: dict[str, Any], guesses: dict[str, str],
-               typed: list[dict[str, Any]], statements: list[dict[str, Any]]) -> dict[str, list[tuple[str, int]]]:  # fmt: skip
-    """Give each line its category. The answer has the typed balances of loans that a payment explains."""
+               typed: list[dict[str, Any]], statements: list[dict[str, Any]]) -> tuple[dict[str, list[tuple[str, int]]], dict[str, int]]:  # fmt: skip
+    """Give each line its category. The answer has the typed balances of loans that a payment explains, and the money of
+    each new loan that starts with the whole debt."""
     unsure = []
     for line in lines:
         kind = accounts[line["account"]]["kind"]
@@ -159,7 +166,7 @@ def sort_lines(lines: list[dict[str, Any]], accounts: dict[str, Any], rules: dic
     add_halves(lines, accounts, paired, statements, says_transfer)
     chosen = lambda x: rules["lines"].get(x["id"]) or rule_for(x["text"], costs).get("category")  # noqa: E731
     falls = split_payments(lines, accounts, paired, {s["account"] for s in statements}, typed, chosen)
-    take_loans(lines, accounts, paired, guesses, chosen)
+    lent = take_loans(lines, accounts, paired, guesses, chosen)
     starts = firsts(lines, accounts)
     for line in unsure:
         if line["category"]:
@@ -167,7 +174,8 @@ def sort_lines(lines: list[dict[str, Any]], accounts: dict[str, Any], rules: dic
         account, guess = accounts[line["account"]], guesses.get(line["text"], "")
         debt = is_liability(account)
         borrowed = is_lent(line, account, line["id"] in starts) or (line["flow"] > 0 and (account["kind"] in BORROWED or (not debt and loan_money(line["text"]))))
-        if says_transfer(line) or borrowed:
+        a_bill = line["flow"] < 0 and guess not in ("", "Income") and not OWN_MONEY.search(plain(line["text"]))
+        if (says_transfer(line) and not a_bill) or borrowed:
             line["category"] = "Transfer"
             line["flags"].append("other side not seen")
         elif line["flow"] > 0 and not debt and not sent_back(line):
@@ -185,11 +193,15 @@ def sort_lines(lines: list[dict[str, Any]], accounts: dict[str, Any], rules: dic
         line["other"] = half if half in accounts else owner.get(half)
         # Money that left or came in, and no other account of the user shows it.
         line["alone"] = line["category"] == "Transfer" and line["flow"] != 0 and line["id"] not in paired
-    return falls
+    return falls, lent
+
+
+def plain(text: str) -> str:
+    return re.sub(r"[\W_]+", " ", text)
 
 
 def says_transfer(line: dict[str, Any]) -> bool:
-    return bool(TRANSFER_WORDS.search(re.sub(r"[\W_]+", " ", line["text"])))
+    return bool((CARD_MOVES if line["buys"] else TRANSFER_WORDS).search(plain(line["text"])))
 
 
 def sent_back(line: dict[str, Any]) -> bool:
@@ -258,18 +270,24 @@ def match_transfers(lines: list[dict[str, Any]], accounts: dict[str, Any], guess
     return partner
 
 
-def month_balances(home: Home, accounts: dict[str, Any], statements: list[dict[str, Any]]) -> dict[str, Any]:
-    """For each month and account: the last balance that somebody saw, and its date."""
+def month_balances(home: Home, accounts: dict[str, Any], statements: list[dict[str, Any]], lines: list[dict[str, Any]], duplicates: set[str]) -> dict[str, Any]:  # fmt: skip
+    """For each month and account: the last balance that somebody saw, plus the lines after it.
+
+    `date` is the day of that balance, and `later` is what the lines after it add."""
     seen: dict[str, dict[str, int]] = {}
+    mine: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for x in lines:
+        if x["category"] != "Duplicate":
+            mine[x["account"]].append(x)
     for account_id, account in accounts.items():
         first = account["opening"]
         points = {first["date"]: first["amount"]}
+        sheets = [s for s in statements if s["account"] == account_id and s["closing"] is not None]
         # For the same day the newer file is right: the older one can end in the middle of it.
         for s in sorted(statements, key=lambda s: (s["end"], s["start"])):
-            if s["account"] == account_id and s["closing"] is not None:
+            if s["account"] == account_id and s["closing"] is not None and not (s.get("typed_balance") and in_print(s["end"], sheets)):
                 points |= {d: v for d, v in s["printed"].items() if d > first["date"]}
         # The user types values until the first statement arrives. In the time of the statements, a typed value does not count.
-        sheets = [s for s in statements if s["account"] == account_id and s["closing"] is not None]
         for typed in home.load("balances"):
             proven = sheets and min(s["start"] for s in sheets) <= typed["date"] <= max(s["end"] for s in sheets)
             if typed["account"] == account_id and typed["date"] > first["date"] and not proven:
@@ -285,9 +303,35 @@ def month_balances(home: Home, accounts: dict[str, Any], statements: list[dict[s
         for account_id, points in seen.items():
             days = [d for d in points if d <= last_day(month)]
             if days:
-                row[account_id] = {"amount": points[max(days)], "date": max(days)}
+                day = max(days)
+                after = sum(x["change"] for x in mine[account_id] if day < x["counts_from"] <= last_day(month))
+                if accounts[account_id]["kind"] not in MARKET_KINDS and day > accounts[account_id]["opening"]["date"]:
+                    after += rest_of_day([s for s in statements if s["account"] == account_id], mine[account_id], day, duplicates)
+                row[account_id] = {"amount": points[day] + after, "date": day} | ({"later": after} if after else {})
         out[month] = row
     return out
+
+
+def in_print(day: str, statements: list[dict[str, Any]]) -> bool:
+    """Does a statement with printed balances have this day? Then a balance that the user typed for a file adds nothing."""
+    return any(s["start"] <= day <= s["end"] for s in statements if not s.get("typed_balance"))
+
+
+def rest_of_day(statements: list[dict[str, Any]], lines: list[dict[str, Any]], day: str, duplicates: set[str]) -> int:
+    """What the printed balance of a day does not hold yet. A file can end at noon, and the next file has the afternoon."""
+    source = [s for s in sorted(statements, key=lambda s: (s["end"], s["start"])) if day in s["printed"]]
+    if not source:
+        return 0
+    there = sum(x["change"] for x in source[-1]["lines"] if within(x["posted"], source[-1]) == day and x["id"] not in duplicates)
+    return sum(x["change"] for x in lines if x["counts_from"] == day) - there
+
+
+def began(accounts: dict[str, Any], lent: dict[str, int]) -> dict[str, int]:
+    """The accounts that did not exist before their first balance, with the money that a new loan paid out.
+
+    A loan that starts at 0 is new, and so is a loan whose money arrived in another account. The user can say it for every account."""
+    empty = {i for i, a in accounts.items() if a.get("new") or (a["kind"] in BORROWED and not a["opening"]["amount"])}
+    return dict.fromkeys(empty, 0) | lent
 
 
 def portfolio(accounts: dict[str, Any], lines: list[dict[str, Any]], balances: dict[str, Any], proven: set[str]) -> dict[str, Any]:
@@ -302,8 +346,8 @@ def portfolio(accounts: dict[str, Any], lines: list[dict[str, Any]], balances: d
         for i in row:
             if accounts[i]["kind"] not in PORTFOLIO_KINDS:
                 continue
-            value, day = row[i]["amount"], row[i]["date"]
-            moved = sum(x["flow"] for x in lines if x["account"] == i and x["category"] == "Transfer" and x["counts_from"] <= day)
+            value = row[i]["amount"]
+            moved = sum(x["flow"] for x in lines if x["account"] == i and x["category"] == "Transfer" and x["counts_from"] <= last_day(month))
             put_in = accounts[i]["opening"]["amount"] + moved if i in known else None
             out.setdefault(month, {})[i] = {"value": value, "put_in": put_in, "growth": None if put_in is None else value - put_in}
     return out

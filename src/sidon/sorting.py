@@ -12,7 +12,6 @@ from __future__ import annotations
 import csv
 import re
 import zipfile
-from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -20,9 +19,9 @@ from typing import Any
 from . import intake, interview, printed
 from .home import LIABILITY_KINDS, MARKET_KINDS, Home, SidonError, write_json
 from .months import day_name
-from .printed import ENDS, MONEY, STARTS
 from .readers import ReadError, auto, csv_reader, find_reader, load_readers, pdf_reader, read_with
 from .readers.dates import parse_date
+from .readers.numbers import MONEY, STARTS, number, numbers
 
 #: Words that a statement of each kind prints. They are general words, and never the name of a company.
 WORDS = {
@@ -49,6 +48,7 @@ class Look:
     head: list[str] = field(default_factory=list)  # The first rows, before the transactions. In a CSV file, the names of the columns.
     above: list[str] = field(default_factory=list)  # The rows of a CSV file above the names of the columns, such as the name of the account.
     rest: str = ""  # Everything before and after the transactions, because a payment can name another account.
+    ends: list[str] = field(default_factory=list)  # The last digits of the account number. A transfer names another account, so it does not count.
     first: str = ""
     last: str = ""
     problem: str = ""
@@ -56,12 +56,6 @@ class Look:
     @property
     def pdf(self) -> bool:
         return self.path.suffix.lower() == ".pdf"
-
-    @property
-    def ends(self) -> list[str]:
-        """The last digits of an account number, as statements print them."""
-        found = Counter(ENDS.findall(self.text))
-        return [n for n, _ in found.most_common(3)]
 
 
 def gather(home: Home) -> None:
@@ -124,12 +118,13 @@ def look(path: Path) -> Look:
     if out.pdf:
         before, after = _around(rows)
         out.head, out.rest = before[:10] or after[:10], " ".join(before + after).casefold()
+        out.ends = (numbers(before) or numbers(after))[:3]
     else:
         out.head = rows[:1]
         for n, row in enumerate(rows[:40]):
             cells = {c.strip().lower() for c in next(csv.reader([row], delimiter=csv_reader._delimiter(row)), [])}
             if len(csv_reader.NAMES & cells) >= 2:
-                out.head, out.above = [row], rows[:n]
+                out.head, out.above, out.ends = [row], rows[:n], numbers(rows[:n])[:3]
                 break
     out.first, out.last = _dates(out.text)
     return out
@@ -225,9 +220,15 @@ def score(home: Home, account: dict[str, Any], group: list[Look], kind: str) -> 
     return out
 
 
+def _other_number(account: dict[str, Any], item: Look) -> bool:
+    """Only a card gets a new number. On the statement of a bank account, another number is a reason to ask."""
+    last = account.get("details", {}).get("number", "")
+    return bool(last) and account["kind"] != "card" and _number(item) not in ("", last[-4:])
+
+
 def _number(item: Look) -> str:
     """The last digits of the account number that the file prints before its transactions."""
-    return printed.number(item.above or [" ".join(r.split()) for r in item.text.splitlines()]) if item.pdf or item.above else ""
+    return number(item.above or [" ".join(r.split()) for r in item.text.splitlines()]) if item.pdf or item.above else ""
 
 
 def _shows(home: Home, item: Look, kind: str) -> dict[str, str]:
@@ -255,7 +256,9 @@ def choose(home: Home, group: list[Look], kind: str) -> tuple[str, list[str]]:
         return "", []
     best = ranked[0][0]
     if best >= 4 and (len(ranked) == 1 or ranked[1][0] <= best - 2):
-        return ranked[0][1], []
+        if not _other_number(home.account(ranked[0][1]), group[0]):
+            return ranked[0][1], []
+        return "", [i for s, i in ranked if s >= 2]
     possible = [i for s, i in ranked if s >= max(2, best - 1)]
     if best < 3 and group[0].pdf:
         # A PDF names its bank. An account whose bank is known to be another one is not possible.
@@ -277,8 +280,6 @@ def _detect(group: list[Look], institution: str) -> list[str]:
         label = re.sub(rf"\b{auto.MONTH}$", "", re.split(r"\d", row)[0].strip(EDGE)).strip(EDGE)  # Another month prints another name.
         if len(label) >= 6 and not any(label in w for w in wanted):
             wanted.append(label)
-    if group[0].ends and (mark := ENDS.search(texts[0])):
-        wanted.insert(1, mark[0])
     return [w for w in wanted if all(w in t for t in texts)][:4]
 
 
@@ -296,27 +297,53 @@ def _like(home: Home, path: Path) -> str:
     return ""
 
 
-def _build(home: Home, account_id: str, group: list[Look], others: list[Look]) -> str:
+def _reads(home: Home, name: str, paths: list[Path]) -> bool:
+    try:
+        return all(intake.test_reader(home, name, p)["issues"] == [] for p in paths)
+    except (ReadError, SidonError):
+        return False
+
+
+def _agrees(home: Home, path: Path, spec: dict[str, Any]) -> bool:
+    """False if the reader finds no lines or no balance in this file, or if the lines do not add up."""
+    try:
+        done = read_with(home, path, spec)
+    except (ReadError, SidonError):
+        return False
+    return done.gap() in (0, None) or home.account(spec["account"])["kind"] in MARKET_KINDS
+
+
+def _known(home: Home, path: Path) -> str:
+    """The account whose reader reads this file to the cent, or an empty text."""
+    try:
+        spec = find_reader(home, path)
+    except ReadError:
+        return ""
+    return spec["account"] if spec and _agrees(home, path, spec) else ""
+
+
+def _build(home: Home, account_id: str, group: list[Look], others: list[Look], mine: list[Look]) -> str:
     """Make a reader for the group and save it, if it reads every file to the cent. Returns its name.
 
-    `others` are the files that do not belong to this account. The reader must not take one of them."""
+    `others` are the files that can belong to another account. The reader must not take one of them. `mine` are more files of
+    this account, in another layout. They can print the same words. Then the reader that reads the file to the cent counts."""
     account = home.account(account_id)
     paths, side = [p.path for p in group], (account["kind"] in LIABILITY_KINDS, account["kind"] in MARKET_KINDS)
+    if name := next((r["id"] for r in load_readers(home).values() if r["account"] == account_id and _reads(home, r["id"], paths)), ""):
+        return name  # The reader of another group of this account reads these files too.
     copy = _like(home, paths[0])
-    spec = {k: v for k, v in load_readers(home)[copy].items() if k != "id"} if copy else auto.build(paths, home.currency, home.today(), *side)
+    spec = {k: v for k, v in load_readers(home)[copy].items() if k not in ("id", "number")} if copy else auto.build(paths, home.currency, home.today(), *side)
     detect = _detect(group, account.get("details", {}).get("institution", ""))
-    if not spec or not detect or any(all(w in " ".join(p.text.split()) for w in detect) for p in others if p.pdf == group[0].pdf and p.pdf):
+    mark = next((n for n in group[0].ends if all(n in p.ends for p in group)), "") if group[0].pdf else ""
+    if not spec or not detect or any(all(w in " ".join(p.text.split()) for w in detect) and (not mark or mark in p.ends) for p in others if p.pdf and group[0].pdf):
         return ""
+    before = [p.path for p in mine if _known(home, p.path)]
     name, number = account_id, 2
     while name in load_readers(home):
         name, number = f"{account_id}-{number}", number + 1
     target = home.readers / f"{name}.json"
-    write_json(target, spec | {"account": account_id, "detect": detect})
-    try:
-        good = all(intake.test_reader(home, name, p)["issues"] == [] for p in paths)
-    except (ReadError, SidonError):
-        good = False
-    if not good:
+    write_json(target, spec | {"account": account_id, "detect": detect} | ({"number": mark} if mark else {}))
+    if not _reads(home, name, paths) or not all(_known(home, p) for p in before):
         target.unlink()
         return ""
     return name
@@ -339,6 +366,7 @@ def sort(home: Home, build: bool = True, account_id: str = "", names: list[str] 
     out: list[dict[str, Any]] = []
     ready: dict[str, list[str]] = {}
     seen = {p.path: p for p in everything}
+    old: list[Path] = []
     for path in files:
         item = seen.get(path) or look(path)
         if item.problem:
@@ -348,11 +376,17 @@ def sort(home: Home, build: bool = True, account_id: str = "", names: list[str] 
             spec = find_reader(home, path, account_id or None)
         except ReadError:
             spec = None
-        if spec:
+        if spec and build and not _agrees(home, path, spec):
+            # The words are the same, but the reader does not read this file to the cent. The bank can have a new layout.
+            old.append(path)
+            account_of = spec["account"]
+        elif spec:
             ready.setdefault(spec["account"], []).append(path.name)
             continue
+        else:
+            account_of = account_id
         kind = kind_of(item)
-        fits = (account_id, []) if account_id else choose(home, [item], kind)
+        fits = (account_of, []) if account_of else choose(home, [item], kind)
         at = next((n for n, g in enumerate(groups) if chosen[n] == fits and same_layout(g[0], item)), None)
         if at is None:
             groups.append([item])
@@ -360,6 +394,7 @@ def sort(home: Home, build: bool = True, account_id: str = "", names: list[str] 
             chosen.append(fits)
         else:
             groups[at].append(item)
+    owner = {there: a for a, some in ready.items() for there in some} | {p.path.name: a for g, (a, _) in zip(groups, chosen, strict=True) for p in g if a}
     title = {a["id"]: a["name"] for a in home.load("accounts")}
     # An account that has files already is less likely than one that has none. It stays possible: a bank can have 2 layouts.
     busy = {a for a, _ in chosen if a} | set(ready) | {r["account"] for r in intake.store(home).values()}
@@ -374,7 +409,13 @@ def sort(home: Home, build: bool = True, account_id: str = "", names: list[str] 
         when = f", from {day_name(min(days))} to {day_name(max(days))}" if days else ""
         if account:
             home.account(account)
-            name = _build(home, account, group, [p for p in everything if p not in group]) if build else ""
+            again = all(p.path in old for p in group)
+            rest = [p for p in everything if p not in group]
+            mine = [p for p in rest if owner.get(p.path.name) == account or (p.path not in files and _known(home, p.path) == account)]
+            name = _build(home, account, group, [p for p in rest if p not in mine], mine) if build else ""
+            if again and not name:  # `read` tells what is wrong with this file.
+                out.append({"files": row["files"], "account": account, "next": "read", "say": f"{title[account]}: Sidon knows this layout."})
+                continue
             row |= {"account": account, "next": "read" if name else "build"}
             row["say"] = f"{title[account]}{when}: " + (f"Sidon built the reader {name}. It reads every file of this group to the cent." if name else "build a reader for this layout.")
             if name and "line" not in load_readers(home)[name] and group[0].pdf:

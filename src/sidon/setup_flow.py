@@ -215,7 +215,14 @@ def add_accounts(home: Home, kind: str, items: Any) -> list[str]:
     new, details = [], {}
     for item in items:
         name = interview.no_number(_name(item))
-        item = item if isinstance(item, dict) else {}
+        item = dict(item) if isinstance(item, dict) else {}
+        if "date" in item:  # The date belongs to the balance.
+            old = item.get("balance")
+            if old is None or (isinstance(old, dict) and old.get("date") not in (None, item["date"])):
+                raise SidonError(f'The date {item["date"]!r} has no balance. Write: {{"name": "{name}", "balance": {{"amount": "100.00", "date": "YYYY-MM-DD"}}}}.')
+            item["balance"] = {"amount": old.get("amount") if isinstance(old, dict) else old, "date": item.pop("date")}
+        if wrong := sorted(set(item) - {"name", "source", "currency", *interview.WORDS}):
+            raise SidonError(f"{wrong[0]!r} is not a detail of an account. Details: name, source, currency, {', '.join(interview.WORDS)}.")
         if name.casefold() in names:
             raise SidonError(f"There is already an account with the name {name!r}. Give this one another name.")
         source = item.get("source") or ("manual" if kind in ("property", "other-asset", "other-debt") else "statements")
@@ -231,6 +238,7 @@ def add_accounts(home: Home, kind: str, items: Any) -> list[str]:
         names.add(name.casefold())
         new.append({"id": key, "name": name, "kind": kind, "source": source, "opening": None})
         details[key] = interview.checked(home, {f: item[f] for f in interview.WORDS if f in item})
+        interview.check_type(kind, details[key].get("type"))
         if source == "manual" and item.get("currency"):
             new[-1]["currency"] = str(item["currency"]).upper()
     # Every item is right, so now it can be saved.
@@ -442,6 +450,11 @@ def change_account(home: Home, account_id: str, field: str, given: list[str]) ->
         home.update_account(account_id, name=name)
     elif field == "closed":
         home.update_account(account_id, closed=None if value.casefold() == "no" else day(home, value))
+    elif field == "new":
+        # Before its first balance, a new account counts as 0. For an old account, nobody knows that.
+        if value.casefold() not in ("yes", "no"):
+            raise SidonError(f"Was {account['name']} opened when its first balance starts? Write yes or no: `sidon account {account_id} new yes`.")
+        home.update_account(account_id, new=value.casefold() == "yes" or None)
     elif field == "kind":
         side = next(s for s in (ASSET_KINDS, LIABILITY_KINDS) if account["kind"] in s)
         if value not in side:

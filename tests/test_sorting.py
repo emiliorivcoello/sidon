@@ -127,6 +127,50 @@ def test_two_cards_that_look_the_same_never_get_one_reader(user):
     assert row["next"] == "build" and not list(user.readers.iterdir())
 
 
+def new_layout(path: Path, month: str = "07", start: float = 130) -> None:
+    """The same words as `bank_pdf` at the top, and another order in the table."""
+    rows = [BANK, "Checking account statement", f"Statement period {month}/01/2031 to {month}/28/2031", f"Beginning balance ${start:,.2f}"]
+    demo.pdf(path, page(*rows, f"Corner Shop {month}/13/2031 20.00 {start - 20:,.2f}", f"Salary {month}/14/2031 50.00 {start + 30:,.2f}", f"Ending balance ${start + 30:,.2f}"))
+
+
+def test_one_account_with_2_layouts_and_the_same_words(user, monkeypatch):
+    monkeypatch.setattr(Home, "today", lambda self: "2031-08-10")
+    bank_pdf(user.inbox / "a.pdf")
+    new_layout(user.inbox / "b.pdf")
+    add_reader(user, "by-hand", account="everyday", type="pdf-text", detect=[BANK, "Checking account statement"], date_formats=["%m/%d/%Y"], decimal=".", period=r"period (?P<start>\S+) to (?P<end>\S+)",
+               opening=r"Beginning balance \$(?P<amount>\S+)", closing=r"Ending balance \$(?P<amount>\S+)", line=r"^(?P<text>[A-Z].+) (?P<date>\d\S+) (?P<amount>\d+\.\d\d) (?P<balance>\S+)$", sign_from_balance=True)  # fmt: skip
+    # The words of the first reader are in both files. The balances show which reader is right.
+    assert {n: r["next"] for n, r in by_file(sorting.sort(user, account_id="everyday", names=["a.pdf"])).items()} == {"a.pdf": "read"}
+    assert sorted((x["file"], x["status"]) for x in intake.read_inbox(user)) == [("a.pdf", "added"), ("b.pdf", "added")]
+
+
+def test_two_groups_of_one_account_do_not_stop_each_other(user, monkeypatch):
+    """The first group gets its reader, also when nobody can read the second one yet."""
+    monkeypatch.setattr(sorting, "same_layout", lambda a, b: False)
+    bank_pdf(user.inbox / "a.pdf")
+    new_layout(user.inbox / "b.pdf")
+    bank_pdf(user.inbox / "c.pdf", month="05", start=70)
+    found = by_file(sorting.sort(user))
+    assert [found[f"{n}.pdf"]["next"] for n in "abc"] == ["read", "build", "read"] and len(list(user.readers.iterdir())) == 1
+
+
+def test_a_transfer_does_not_give_the_number_of_the_account(user):
+    """The first number in the file belongs to another account of the user."""
+    long = "0" * 6 + "12345"
+    for month, start in (("05", 70), ("06", 100)):
+        bank_pdf(user.inbox / f"{month}.pdf", month=month, start=start, title=f"Checking account statement, Account Number: {long}6789",
+                 lines=(("Transfer to account ending 1234", -20), ("Salary", 50)) if month == "05" else (("Corner Shop", -20), ("Salary", 50)))  # fmt: skip
+    [row] = sorting.sort(user)
+    assert row["next"] == "read" and row["number_ends_in"] == ["6789"]
+    [reader] = [json.loads(p.read_text()) for p in user.readers.iterdir()]
+    assert reader["number"] == "6789" and long not in json.dumps(reader) and "1234" not in json.dumps(reader["detect"])
+    # The other account of the same bank, with the same words. Its number is another one, so this reader does not take it, and Sidon asks.
+    assert {x["status"] for x in intake.read_inbox(user)} == {"added"} and user.account("everyday")["details"]["number"] == "6789"
+    bank_pdf(user.inbox / "x.pdf", title=f"Checking account statement, Account Number: {long}1234")
+    [row] = sorting.sort(user)
+    assert row["next"] == "ask" and set(row["possible"]) == {"everyday", "reserve"}
+
+
 def test_a_bank_that_is_not_in_the_list(user):
     bank_pdf(user.inbox / "x.pdf", bank="Specimen Union")
     [row] = sorting.sort(user)

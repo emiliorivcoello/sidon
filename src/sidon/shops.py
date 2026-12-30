@@ -18,6 +18,10 @@ from .guess import PATTERNS
 LEAD = re.compile(
     r"(?i)(?:(?:pos|pin|debit|credit|card|check ?card|contactless|online|mobile|recurring|web|ach|signature|external|point of sale|pre-?authorized|authorized|direct|international)[\s:*-]+)*"
     r"(?:pos|check ?card|purchases?|payments?|sale|transaction|withdrawal|refund|return|debit)(?:[\s:*-]+(?:authorized|return|refund|on|at|to|from|by|of|card|ref|date|with|purchase))*(?=[\s:*-])")  # fmt: skip
+#: The pay service of a phone in front of the shop, such as "DemoPay Example Foods". "Autopay" at the start is not a shop either.
+PHONE = re.compile(r"(?i)[a-z]{1,7}[ ]?pay[\s:*-]+(?=\w)")
+#: A web address after the name of the shop. Banks cut it at any letter.
+WEB = re.compile(r"(?i)(?:https?:|www\.).*|[\w-]+(?:\.[\w-]+)*\.(?:com|net|org|io|co|app)(?:[./].*)?")
 MONTHS = re.compile(r"(?i)(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?")
 #: These words at the end belong to the number after them. These words alone name no shop.
 LABELS = {"ref", "reference", "no", "nr", "nbr", "number", "id", "auth", "code", "card", "trace", "seq", "conf", "confirmation", "on", "at", "of", "date", "terminal", "term", "xx", "x"}
@@ -36,38 +40,48 @@ def _words(text: str) -> list[Word]:
 
 
 def _is_code(word: str) -> bool:
-    """A number of a store, a date or a reference. "7-Eleventh" is a name, and "F3421" is not."""
-    digits, letters = sum(c.isdigit() for c in word), sum(c.isalpha() for c in word)
-    return digits > 0 and digits >= letters
+    """A number of a store, a date or a reference. "7-Eleventh" is a name, and "F3421" is not. "Qfdx99" has no vowel, so nobody can say it."""
+    digits, letters = sum(c.isdigit() for c in word), "".join(c for c in word if c.isalpha())
+    if not digits or digits >= len(letters):
+        return digits > 0
+    mixed = len(re.findall(r"[^\W\d_]+", word)) > 1 and digits > 1 and "-" not in word
+    return digits + len(letters) >= 5 and letters.isascii() and (mixed or not re.search(r"(?i)[aeiouy]", letters))
 
 
 def _codes(words: list[Word]) -> list[bool]:
     out = [_is_code(w) for w, *_ in words]
     for n, (w, *_) in enumerate(words):  # "12 Jun" and "Jun 12"
+        if n and WEB.fullmatch(w):
+            out[n] = True
         if MONTHS.fullmatch(w) and ((n and _is_code(words[n - 1][0])) or (n + 1 < len(words) and _is_code(words[n + 1][0]))):
             out[n] = True
     return out
 
 
-def _names_a_shop(text: str) -> bool:
+def _names_a_shop(text: str, least: int = 4) -> bool:
     """General words alone, such as "farmers market", are too short a rule: they fit other shops too."""
     plain = re.sub(r"[\W_]+", " ", text).casefold()
     for pattern in PATTERNS.values():
         plain = pattern.sub(" ", plain)
     left = [w for w in plain.split() if w not in GENERAL and not w.isdigit()]
-    return sum(map(len, left)) >= (4 if plain.isascii() else 2)  # Some scripts write a full name with 2 signs.
+    return sum(map(len, left)) >= (least if plain.isascii() else 2)  # Some scripts write a full name with 2 signs.
 
 
 def _parts(text: str) -> tuple[str, str]:
     """The words before the number of the store, and the words after it. The whole text, if they do not name a shop."""
-    lead = LEAD.match(text)
-    begin = lead.end() if lead else 0
+    phone = PHONE.match(text)
+    begin = phone.end() if phone and _names_a_shop(text[phone.end() :]) else 0
+    lead = LEAD.match(text, begin)
+    begin = lead.end() if lead else begin
     words = [w for w in _words(text) if w[1] >= begin]
     codes = _codes(words)
     first = next((n for n, c in enumerate(codes) if not c and any(x.isalpha() for x in words[n][0])), None)
     if first is None:
         return text, ""
     stop = last = next((n for n in range(first, len(words)) if codes[n]), len(words))
+    # "7 Example Harbor" is a name. After "Purchase", the number is a date or a store.
+    if first == 1 and not lead and re.fullmatch(r"\d{1,3}", words[0][0]):
+        first = 0
     while last > first + 1 and words[last - 1][0].casefold().strip("#.:-") in LABELS | {""}:
         last -= 1
     end = words[last - 1][1] + len(re.sub(r"[#-]?\d{2,}$", "", words[last - 1][0]))
@@ -99,7 +113,7 @@ def _places(found: dict[str, tuple[str, str]]) -> set[tuple[str, ...]]:
             for n in range(1, min(4, len(words) - 1)):
                 at_the_end[tuple(words[-n:])].add(words[0])
     clear = {end for end, shops in after_number.items() if len(shops) >= 2}
-    return {end for end in clear | {e for e, shops in at_the_end.items() if len(shops) >= MANY} if _names_a_shop(" ".join(end)) or end in clear}
+    return {end for end in clear | {e for e, shops in at_the_end.items() if len(shops) >= MANY} if _names_a_shop(" ".join(end), 2) or end in clear}
 
 
 def _without_place(name: str, places: set[tuple[str, ...]]) -> str:

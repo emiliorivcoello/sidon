@@ -41,7 +41,7 @@ def run(home):
     ours, theirs = ({i: {k: x[k] for k in ("text", "flow", "category", "flags", "alone")} for i, x in s["lines"].items()} for s in (out.tracker, out.books))
     assert ours == theirs and out.compared["open"] == [] and out.books["trial_balance"] == 0
     for month, why in out.tracker["changes"].items():
-        assert {k: why[k] for k in ("one_side", "no_reason")} == {k: out.books["changes"][month][k] for k in ("one_side", "no_reason")}
+        assert {k: why[k] for k in ("one_side", "no_reason")} == {k: out.books["changes"].get(month, {}).get(k, 0) for k in ("one_side", "no_reason")}
     return out
 
 
@@ -196,3 +196,33 @@ def test_random_loans(home, seed):
         assert (why["change"], why["one_side"], why["no_reason"]) == (why["kept"], 0, 0)
     # The year adds up each debt: what the user paid, the part that was a cost, and what the debt lost.
     assert {d["name"]: (d["paid"], d["cost"], d["fell"]) for d in year.debts(Page(home), ["2031-04", "2031-05", "2031-06"])} == debts
+
+
+@pytest.mark.parametrize("usual", [None, "500"])
+def test_the_statement_shows_which_loan_of_1_lender_was_paid(two, usual):
+    """The text of the bank names only the lender. The second loan starts in May, and nobody pays it before."""
+    old, new = setup_flow.add_accounts(two, "loan", [{"name": "Loan 1", "institution": "Example Lender"} | ({"payment": usual} if usual else {}), {"name": "Loan 2", "institution": "Example Lender"}])
+    keep(two, "everyday", "2031-03-01", "2031-06-30", 900_000, [
+        ("2031-03-05", "Example Lender", -50_000), ("2031-03-20", "Example Lender", -25_000), ("2031-05-05", "Example Lender", -50_000), ("2031-06-05", "Example Lender", -50_000),
+        ("2031-06-06", "Example Lender", -40_000), ("2031-06-25", "Example Lender", -9_000)])  # fmt: skip
+    keep(two, old, "2031-03-01", "2031-06-30", 2_000_000, [("2031-03-06", "Payment", -30_000), ("2031-03-20", "Extra payment", -25_000), ("2031-05-06", "Payment", -31_000), ("2031-06-06", "Payment", -32_000)])
+    keep(two, new, "2031-05-10", "2031-06-30", 1_000_000, [("2031-06-06", "Payment", -28_000)])
+    two.update_account(old, opening={"date": "2031-02-28", "amount": 2_000_000})
+    result = run(two)
+    assert {m: v["spending"][FEES] for m, v in result.tracker["months"].items() if FEES in v["spending"]} == {"2031-03": 20_000, "2031-05": 19_000, "2031-06": 18_000 + 12_000}
+    # In June, 2 payments and 2 lines are 1 day apart. Without the usual payment, the sum is right, but nobody knows which loan cost more.
+    debts = [(d["name"], d["paid"], d["cost"], d["fell"]) for d in year.debts(Page(two), ["2031-03", "2031-04", "2031-05", "2031-06"])]
+    assert usual is None or debts == [("Loan 1", 175_000, 57_000, 118_000), ("Loan 2", 40_000, 12_000, 28_000)]
+    assert sum(d[2] for d in debts) == 69_000 and [d[3] for d in debts] == [118_000, 28_000]
+    # No loan shows the payment of 25 June yet, so it stays whole.
+    [last] = [x for x in result.tracker["lines"].values() if x["date"] == "2031-06-25"]
+    assert last["flow"] == -9_000 and not last.get("other")
+
+
+def test_a_payment_before_the_new_loan_is_for_the_old_one(two):
+    """The user types the balance of the old loan. The new one starts at 0 in June, so the payment of May is not for it."""
+    old, new = setup_flow.add_accounts(two, "loan", [{"name": n, "institution": "Example Lender"} for n in ("Loan 1", "Loan 2")])
+    bank(two, ("2031-05-05", "Example Lender payment", -50_000), start="2031-05-01", end="2031-05-31")
+    typed(two, old, ("2031-04-30", 2_000_000), ("2031-05-31", 1_970_000))
+    keep(two, new, "2031-06-10", "2031-06-30", 0, [("2031-06-10", "Loan amount", 1_000_000)])
+    assert run(two).tracker["months"]["2031-05"]["spending"] == {FEES: 20_000}

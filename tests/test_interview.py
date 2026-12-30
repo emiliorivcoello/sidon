@@ -209,3 +209,26 @@ def test_the_currency_can_change_before_the_first_amount(at_home):
     assert setup_flow.again(at_home, "currency")["id"] == "currency"
     setup_flow.answer(at_home, "EUR")
     assert at_home.currency == "EUR"
+
+
+@pytest.mark.parametrize(("kind", "good", "bad"), [("loan", ("car", "Student loan", "other"), "Example/City"), ("bank", ("Savings account", "cash"), "Example Bank"), ("property", ("house", "A van"), "9000")])
+def test_a_type_that_does_not_exist(home, kind, good, bad):
+    """Sidon saves nothing when the type is wrong, and it shows the types."""
+    home.save("settings", home.settings | {"currency": "USD", "time_zone": "UTC"})
+    with pytest.raises(SidonError, match="is not a type of .* Types: "):
+        setup_flow.add_accounts(home, kind, [{"name": "First", "type": good[0]}, {"name": "Second", "type": bad}])
+    assert home.load("accounts") == []
+    ids = setup_flow.add_accounts(home, kind, [{"name": f"Account {n}", "type": t} for n, t in enumerate(good)])
+    with pytest.raises(SidonError, match="is not a type of"):
+        setup_flow.change_account(home, ids[0], "type", [bad])
+    assert home.account(ids[0])["details"]["type"] == good[0]
+
+
+def test_the_date_of_a_new_account_counts(home):
+    home.save("settings", home.settings | {"currency": "USD", "time_zone": "UTC"})
+    [fund] = setup_flow.add_accounts(home, "investment", [{"name": "Example Fund", "source": "manual", "balance": "100.00", "date": "2031-01-31"}])
+    assert home.load("balances") == [{"account": fund, "date": "2031-01-31", "amount": 10_000}]
+    for wrong in ({"date": "2031-01-31"}, {"date": "2031-01-31", "balance": {"amount": "5", "date": "2031-02-01"}}, {"balances": "100.00"}):
+        with pytest.raises(SidonError, match="has no balance|is not a detail"):
+            setup_flow.add_accounts(home, "investment", [{"name": "Other Fund", **wrong}])
+    assert len(home.load("accounts")) == 1

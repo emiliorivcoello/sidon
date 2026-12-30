@@ -147,7 +147,7 @@ def test_quiet_days_between_2_files_are_not_a_gap(bank):
 def test_a_file_without_a_balance_needs_the_user(bank):
     path = put(bank, BARE)
     [done] = intake.read_inbox(bank)
-    assert "balance on the last day, 2031-01-20" in done["problem"] and "--balance" in done["problem"]
+    assert "last line is from 2031-01-20" in done["problem"] and "at the time of the download" in done["problem"] and "--balance" in done["problem"]
     done = intake.add_file(bank, path, balance=(13000, "2031-01-31"))
     assert (done["status"], done["opening"], done["closing"], done["end"]) == ("added", 10000, 13000, "2031-01-31")
     assert intake.problems(bank) == {} and not path.exists() and intake.reread(bank) == []

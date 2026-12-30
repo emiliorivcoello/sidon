@@ -9,7 +9,7 @@ from the file, with the skill `statement-reader`."""
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from itertools import combinations, product
 from pathlib import Path
 from typing import Any
@@ -68,6 +68,17 @@ BANK_UP, BANK_DOWN = r"deposit|addition|credit|money in|paid in|received|incomin
 NEUTRAL = r"transaction|activity|details|history"
 
 
+#: The label of the 1 date that a bill or a statement always prints.
+ITS_DATE = r"\b(?:statement|billing|bill|invoice|issue|closing|end|ending)(?: closing)? date"
+
+
+def _same_order(way: list[str], ways: Iterable[list[str]]) -> list[str]:
+    """The forms without a year that have the day and the month in the same order as this form with a year."""
+    first = lambda form: form.index("%d") < min(form.index(m) for m in ("%m", "%b", "%B") if m in form)  # noqa: E731
+    same = [form for w in ways for form in w if first(form) == first(way[0])]
+    return same or [form for w in ways for form in w]
+
+
 def periods(text: str) -> Iterator[dict[str, Any]]:
     """Each way to read the period: 2 dates in one row with "to" or a dash between them."""
     for (end, end_ways) in FULL:
@@ -75,8 +86,15 @@ def periods(text: str) -> Iterator[dict[str, Any]]:
             pattern = rf"(?P<start>{start})\s*{UNTIL}\s*(?P<end>{end})"
             if re.search(pattern, text):
                 for ways in end_ways:
-                    short = [] if start == end else [f for s, w in SHORT if s == start for form in w for f in form]
+                    short = [] if start == end else _same_order(ways, next(w for s, w in SHORT if s == start))
                     yield {"period": pattern, "period_formats": [*ways, *short]}
+                return
+    for short, short_ways in SHORT:  # "3/21 - 4/20", and the year stands only in the date of the statement.
+        pattern = rf"(?<![\d/.-])(?P<start>{short})\s*{UNTIL}\s*(?P<end>{short})"
+        for date, date_ways in FULL if re.search(pattern, text) else ():
+            if label := re.search(rf"(?i)(?P<label>{ITS_DATE}\W{{0,3}}){date}", text):
+                for ways in date_ways:
+                    yield {"period": pattern, "period_formats": [*ways, *_same_order(ways, short_ways)], "near": rf"{re.escape(label['label'].rstrip())}\s*(?P<date>{date})"}
                 return
 
 
@@ -227,7 +245,10 @@ def build(paths: list[Path], currency: str, today: str, debt: bool, market: bool
         return _proven(paths, csv_guesses(first, debt), currency, today, debt, market)
     if found := _proven(paths, pdf_guesses(first, currency, debt, market), currency, today, debt, market):
         return found
-    return None if market else _proven(paths, harder_guesses(paths, currency, debt), currency, today, debt, market)
+    for last_try in (False, True) if not market else ():
+        if found := _proven(paths, harder_guesses(paths, currency, debt, last_try), currency, today, debt, market):
+            return found
+    return None
 
 
 def _proven(paths: list[Path], guesses: Iterator[dict[str, Any]], currency: str, today: str, debt: bool, market: bool) -> dict[str, Any] | None:
@@ -267,17 +288,20 @@ def _proven(paths: list[Path], guesses: Iterator[dict[str, Any]], currency: str,
     return out
 
 
-def harder_guesses(paths: list[Path], currency: str, debt: bool) -> Iterator[dict[str, Any]]:
+def harder_guesses(paths: list[Path], currency: str, debt: bool, last_try: bool = False) -> Iterator[dict[str, Any]]:
     """Layouts that need more than the usual rows: amounts without a sign in parts with a title, a part for checks,
-    interest without a date, more than 1 amount on a row, or only the last day of the period."""
+    interest without a date, more than 1 amount on a row, or only the last day of the period.
+
+    The last try is for a file that nothing else reads: a row between the lines has no date, or a bill prints only its own date."""
     texts = ["\n".join(pdf_reader.page_texts(p)) for p in paths]
     text = texts[0]
     base: dict[str, Any] = {"type": "pdf-text", "hints": HINTS | (PAID if debt else {})}
     base |= {"cr_means": "minus" if debt else "plus"} if re.search(r"\d\s?(?:CR|DR)\b", text) else {}
     # "Shop 34 204.62" is not an amount of 34,204.62 in a file that writes "1,234.56".
     spaces = re.search(r"\d[ \u00a0\u202f]\d{3}[.,]\d{2}(?!\d)", text) and not re.search(r"\d(?:,\d{3}\.|\.\d{3},)\d{2}(?!\d)", "\n".join(texts))
+    days = [*periods(text), *_last_day(text)] or [*(_bill(text) if last_try else ())]
     for amount in [_amount(currency), *([_amount(currency, True)] if spaces else [])]:
-        for (ends, _), period in product(list(_ends(text, amount, rf"{A_DAY}|[^\d\n]")), [*periods(text), *_last_day(text)]):
+        for (ends, _), period in product(list(_ends(text, amount, rf"{A_DAY}|[^\d\n]")), days):
             if debt:
                 yield from (base | ends | period | {"date_formats": period["period_formats"]} | way for way in _principal(text, amount))
             for date, ways in (*FULL, *SHORT):
@@ -286,10 +310,35 @@ def harder_guesses(paths: list[Path], currency: str, debt: bool) -> Iterator[dic
                 if not re.search(f"(?m){rows}", "\n".join(texts)):
                     continue
                 reward = r"(?:\s+\d{1,2}(?:[.,]\d+)?\s?%)?"  # Some cards print what the person gets back, in percent and in money.
-                tails = (rf"\s+(?P<amount>{amount})\s+(?P<balance>{amount})", rf"{reward}\s+{amount}\s+(?P<amount>{amount})", rf"\s+(?P<amount>{amount})")
-                for tail, parts, form in product(tails, _parts(texts, date, amount, debt), ways):
+                tails = [rf"\s+(?P<amount>{amount})\s+(?P<balance>{amount})", rf"{reward}\s+{amount}\s+(?P<amount>{amount})", rf"\s+(?P<amount>{amount})"]
+                if re.search(rf"(?m)^\s*{date}\s.*?{amount}\s+{amount}\s+{amount}\s*$", "\n".join(texts)):  # A loan: principal, interest and the full payment.
+                    one = rf"(?P<amount>{amount})"
+                    tails = [r"\s+" + r"\s+".join(one if n == at else amount for n in range(3)) for at in range(3)] + tails
+                parts_of = [_open_parts(p, date, amount, texts) for p in _parts(texts, date, amount, debt)] if last_try else list(_parts(texts, date, amount, debt))
+                for tail, parts, form in product(tails, [p for p in parts_of if p], ways):
                     for sign in [{}] if any("sign" in p for p in parts) else [{}, {"amount_means": "opposite"}]:
                         yield base | ends | period | sign | {"date_formats": form, "line": rf"{begin}{tail}\s*$", "rows": rows} | ({"sections": parts} if any(parts) else {})
+
+
+def _open_parts(parts: list[dict[str, Any]], date: str, amount: str, texts: list[str]) -> list[dict[str, Any]]:
+    """The same parts, and a row without a date counts too, such as "Cash back adjustment 0.50". The balances prove it."""
+    other = r"(?i:balance|total|limit|line|due|minimum|available|value|owed?|summary)"
+    line = rf"^\s*(?:(?P<date>{date})\s+(?:(?P<posted>{date})\s+)?)?(?P<text>(?(date).+?|(?![^\n]*\b{other}\b)[^\d\n]*?[^\W\d_]{{3}}[^\d\n]*?))\s+(?P<amount>{amount})\s*$"
+    if parts != [{}]:
+        return [{"line": line, "no_date": True} | p for p in parts]
+    # Without titles, the table starts under the row above its first line.
+    above = [rows[n - 1] for text in texts for rows in [text.splitlines()] for n in [next((n for n, r in enumerate(rows) if re.match(rf"\s*{date}\s.*{amount}\s*$", r)), 0)] if n]
+    title = above[0].strip() if above else ""
+    return [{"line": line, "no_date": True} | ({"start": rf"^\s*{re.escape(title)}\s*$"} if title and not re.search(r"\d", title) and all(a.strip() == title for a in above) else {})]
+
+
+def _bill(text: str) -> Iterator[dict[str, Any]]:
+    """A bill that prints only its own date covers the month before it."""
+    for date, ways in FULL:
+        if found := re.search(rf"(?i)(?P<label>{ITS_DATE}\W{{0,3}}){date}", text):
+            for form in ways:
+                yield {"period": rf"{re.escape(found['label'].rstrip())}\s*(?P<end>{date})", "period_formats": form, "days": "month"}
+            return
 
 
 def _last_day(text: str) -> Iterator[dict[str, Any]]:

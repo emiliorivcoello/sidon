@@ -79,8 +79,8 @@ def check(home: Home, account: dict[str, Any], statement: Statement, path: Path 
         out.append(f"The loan would start with {money.show(statement.opening or 0, currency)}, so the lender would owe the user money. "
                    "A sign or a column of the reader is wrong. What the user owes is positive.")  # fmt: skip
     if statement.closing is None:
-        out.append(f"The file shows no closing balance. Ask the user for the balance on the last day, {statement.end}. "
-                   "Then run `sidon read FILE --balance AMOUNT DATE`.")  # fmt: skip
+        out.append(f"The file shows no closing balance, and its last line is from {statement.end}. Ask the user which balance the bank showed at the time "
+                   "of the download, and on which day that was. A balance from another moment does not fit the lines. Then run `sidon read FILE --balance AMOUNT DATE`.")  # fmt: skip
     elif statement.opening is None and account["kind"] not in MARKET_KINDS:
         out.append('The reader finds no opening balance, so nothing proves that every line is there. Add "opening" to the reader.')
     whole = sum(v for _, v in statement.holdings)
@@ -395,7 +395,7 @@ def coverage(home: Home) -> list[dict[str, Any]]:
         if reach < day_shift(today, -45):
             out.append({"account": account["id"], "name": account["name"], "type": "old",
                         "from": day_shift(reach, 1), "to": today,
-                        "text": f"{account['name']}: the newest statement ends on {reach}."})  # fmt: skip
+                        "text": f"{account['name']}: the newest statement ends on {reach}. Add a newer one. If the account is closed, tell your assistant."})  # fmt: skip
     for name, text in sorted(problems(home).items()):
         if text.startswith(NO_READER) and _has_reader(home, home.inbox / name):
             text = "There is a reader for it now. Run `sidon read`."

@@ -61,7 +61,7 @@
 <path class="ar" d="M602 71H642" marker-end="url(#arrow)"/><text class="s bad" x="622" y="62" text-anchor="middle">No</text>
 <rect class="br" x="648" y="30" width="150" height="82" rx="16"/><text class="t bad" x="664" y="57">Refused</text><text class="s" x="664" y="80">Sidon says what is</text><text class="s" x="664" y="96">wrong and waits</text>
 <path class="ar" d="M510 116V150H252V170" marker-end="url(#arrow)"/><path class="ar" d="M510 150V170" marker-end="url(#arrow)"/><text class="s good" x="524" y="138">Yes</text>
-<rect class="bx" x="140" y="176" width="224" height="60" rx="16"/><circle class="bp" cx="162" cy="198" r="11"/><text class="w t" x="162" y="202.500" text-anchor="middle">4</text><text class="t" x="182" y="203">System 1: the tracker</text><text class="s" x="156" y="224">Uses the last printed balance</text>
+<rect class="bx" x="140" y="176" width="224" height="60" rx="16"/><circle class="bp" cx="162" cy="198" r="11"/><text class="w t" x="162" y="202.500" text-anchor="middle">4</text><text class="t" x="182" y="203">System 1: the tracker</text><text class="s" x="156" y="224">Last printed balance + later lines</text>
 <rect class="bx" x="398" y="176" width="224" height="60" rx="16"/><circle class="bp" cx="420" cy="198" r="11"/><text class="w t" x="420" y="202.500" text-anchor="middle">4</text><text class="t" x="440" y="203">System 2: the ledger</text><text class="s" x="414" y="224">Adds each line to the balance</text>
 <path class="ar" d="M252 240V262H336" marker-end="url(#arrow)"/><path class="ar" d="M510 240V262H470" marker-end="url(#arrow)"/>
 <rect class="bt" x="342" y="244" width="122" height="78" rx="16"/><circle class="bp" cx="364" cy="266" r="11"/><text class="w t" x="364" y="270.500" text-anchor="middle">5</text><text class="t" x="382" y="271">Compare</text><text class="s" x="358" y="292">Explains each</text><text class="s" x="358" y="308">difference</text>
@@ -88,15 +88,15 @@
 <div class="scroll"><table class="stack">
 <thead><tr><th></th><th>System 1: the tracker</th><th>System 2: the ledger</th></tr></thead>
 <tbody>
-<tr><td data-l=""><b>Balance</b></td><td data-l="Tracker">Takes the last balance that a statement prints.</td><td data-l="Ledger">Starts with the first balance and adds each line.</td></tr>
+<tr><td data-l=""><b>Balance</b></td><td data-l="Tracker">Takes the last balance that a statement prints, and adds the lines after it.</td><td data-l="Ledger">Starts with the first balance and adds each line.</td></tr>
 <tr><td data-l=""><b>Method</b></td><td data-l="Tracker">1 list of lines, sorted into categories.</td><td data-l="Ledger">Double-entry: each amount leaves 1 place and arrives at another. All entries together must be 0.</td></tr>
 <tr><td data-l=""><b>Good at</b></td><td data-l="Tracker">Agrees with your bank.</td><td data-l="Ledger">Finds lines that are missing or counted 2 times.</td></tr>
 </tbody></table></div>
 <div class="part">
 <div>
 <h3>Each difference gets 1 of 3 names</h3>
-<p>These texts come from the demo. The numbers are fake.</p>
-<div class="panel" style="margin-top:10px"><span class="chip">Timing</span><p style="margin:8px 0 4px">{{say timing}}</p><p class="small" style="margin:0">Both systems are right. The card statement ends on the 17th, but the month ends later. You do nothing.</p></div>
+<p>The texts come from the demo. The numbers are fake.</p>
+<div class="panel" style="margin-top:10px"><span class="chip">Timing</span><p style="margin:8px 0 4px">2 files show the same purchase with different dates: 31 May and 2 June.</p><p class="small" style="margin:0">Both systems are right. Each one counts it 1 time, but in another month. You do nothing.</p></div>
 <div class="panel" style="margin-top:10px"><span class="chip w">Missing data</span><p style="margin:8px 0 4px">{{say missing}}</p><p class="small" style="margin:0">You forgot 1 statement. Add it, and the difference is gone.</p></div>
 <div class="panel" style="margin-top:10px"><span class="chip e">Error</span><p style="margin:8px 0 4px">{{say error}}</p><p class="small" style="margin:0">No day is missing, so timing is not the cause. Something was read or typed in a wrong way. The assistant proposes a repair, and you decide.</p></div>
 </div>

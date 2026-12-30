@@ -17,6 +17,7 @@ from . import money
 from .months import day_shift
 from .readers import ReadError, auto, pdf_reader
 from .readers.dates import parse_date
+from .readers.numbers import number
 
 #: The labels of each detail. The first list that finds a value decides, because it is the clearest one.
 LABELS: dict[str, dict[str, tuple[str, ...]]] = {
@@ -41,10 +42,6 @@ NOT_A_RATE = r"(?i)\b(?:back|rewards?|points?|(?<!yield )(?<!apy )earn\w*|miles|
 FILL = r"(?:[^\w$\u20ac\u00a3\u00a5+-]|(?<=\s)-(?=\s)|\b(?i:is|of|on|by|was|the|your|at|in|as|a|v|f|fixed|variable|annual|apr|apy|aer|due|date|(?:mon|tue|wed|thu|fri|sat|sun)(?:day|sday|nesday|rsday|urday)?)\b)*"
 PERCENT = r"(?<![\d.,])(?P<value>\d{1,2}(?:[.,]\d{1,5})?)\s?%"
 MONTH_YEAR = ((rf"{auto.MONTH},? \d{{4}}", ("%b %Y", "%B %Y")), (r"(?:0?[1-9]|1[0-2])/\d{4}", ("%m/%Y",)), (r"\d{4}-(?:0[1-9]|1[0-2])", ("%Y-%m",)))
-
-ENDS = re.compile(r"(?:ending(?: in| with)?|x{2,}|\*{2,}|\u2022{2,}|\u00b7{2,}|\.{3,}|#)[\s-]*(\d{3,4})(?!\d)", re.I)
-STARTS = re.compile(rf"(?:{'|'.join(form for form, _ in (*auto.FULL, *auto.SHORT))})\s")
-MONEY = re.compile(r"\d[.,]\d{2}(?!\d)")
 
 Cell = tuple[str, float, float]  # A text and its place on the row.
 
@@ -75,20 +72,6 @@ def details(path: Path, account: dict[str, Any], currency: str, start: str, end:
         if due is not None:
             out["due_day"] = due
     return out
-
-
-def number(rows: list[str]) -> str:
-    """The last digits of the account number, if the rows above the first transaction print only 1 of them."""
-    found = set()
-    for row in rows:
-        if STARTS.match(row) and MONEY.search(row):
-            break
-        if re.search(r"(?i)\b(?:to|from|transfers?|payments?|sent)\b", row):
-            continue  # Such a row names the other account of a move.
-        # A "#" or "..." can also stand in an address or before a page.
-        clear = re.search(r"(?i)\b(?:account|acct|card|loan|mortgage|number|ending)\b", row)
-        found |= {m[1][-4:] for m in ENDS.finditer(row) if clear or m[0][0] not in "#."}
-    return found.pop() if len(found) == 1 else ""
 
 
 def _cells(row: list[dict[str, Any]]) -> list[Cell]:

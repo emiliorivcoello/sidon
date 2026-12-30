@@ -212,7 +212,7 @@ def _brief(units: int, currency: str) -> str:
 def _net(page: Page, shown: list[str], more: bool = False) -> str:
     worth, first = page.worth(shown[-1]), start(page, shown)
     if worth is None:
-        return dashboard._card("Net worth", f"<p>Not every account has a balance for {name(shown[-1])}, so there is no total.</p>")
+        return dashboard._card("Net worth", f"<p>{dashboard._no_total(page, shown[-1])}</p>")
     old = page.worth(first) if first else None
     chip = "" if old is None else f'<span class="chip {dashboard._tone(worth - old)}">{page.m(worth - old, True)} <span class="lbl">since {name(first or "")}</span></span>'
     if more and _why(page, shown):
@@ -366,7 +366,9 @@ def readable(page: Page, year: str) -> dict[str, Any]:
         "net_worth_at_the_start": {name(first): show(page.worth(first))} if first else None,
         "debts": {page.accounts[i]["name"]: show(v["amount"]) for i, v in page.tracker["balances"].get(shown[-1], {}).items() if is_liability(page.accounts[i])},
         "debts_in_these_months": {d["name"]: {"paid": show(d["paid"]), "interest_escrow_and_fees": show(d["cost"]), "debt_went_down": show(d["fell"])} for d in debts(page, shown)},
-        "regular_bills_in_12_months": {n: show(v) for n, _, v, _ in found}, "regular_bills_paid_in_these_months": {n: show(paid) for n, _, _, paid in found}, "largest_purchases": [f"{page.shop(x)}, {day_name(x['date'])}, {show(-x['flow'])}" for x in purchases(page, shown)[:8]],
+        # 1 shop can have 2 bills, so this is a list.
+        "regular_bills": [{"name": n, "every": every, "in_12_months": show(v), "paid_in_these_months": show(paid)} for n, every, v, paid in found],
+        "largest_purchases": [f"{page.shop(x)}, {day_name(x['date'])}, {show(-x['flow'])}" for x in purchases(page, shown)[:8]],
     }  # fmt: skip
     if old:
         was_in, was_out = add_up(page, old)

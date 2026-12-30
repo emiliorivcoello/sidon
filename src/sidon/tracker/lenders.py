@@ -46,8 +46,11 @@ def firsts(lines: list[dict[str, Any]], accounts: dict[str, Any]) -> set[str]:
     return {x["id"] for x in out.values()}
 
 
-def take_loans(lines: list[dict[str, Any]], accounts: dict[str, Any], partner: dict[str, str], guesses: dict[str, str], choices: Any) -> None:
-    """Join the money of each new loan with the accounts that it went to. What the lender kept becomes a cost."""
+def take_loans(lines: list[dict[str, Any]], accounts: dict[str, Any], partner: dict[str, str], guesses: dict[str, str], choices: Any) -> dict[str, int]:
+    """Join the money of each new loan with the accounts that it went to. What the lender kept becomes a cost.
+
+    The answer has the money of each loan that starts with the whole debt, so no line of that loan shows it."""
+    out: dict[str, int] = {}
     begin = min((a["opening"]["date"] for a in accounts.values()), default="")
     starts = firsts(lines, accounts)
     for loan, account in sorted(accounts.items()):
@@ -61,7 +64,9 @@ def take_loans(lines: list[dict[str, Any]], accounts: dict[str, Any], partner: d
         # The first statement can open with the whole debt. A loan that is as old as all other accounts is not new.
         own = account["opening"]
         if not paid_out and own["amount"] > 0:
-            _went_to(lines, accounts, partner, guesses, loan, own["amount"], day_shift(own["date"], 1), own["date"] > begin)
+            if found := _went_to(lines, accounts, partner, guesses, loan, own["amount"], day_shift(own["date"], 1), own["date"] > begin):
+                out[loan] = sum(x["flow"] for x in found)
+    return out
 
 
 def _went_to(lines: list[dict[str, Any]], accounts: dict[str, Any], partner: dict[str, str], guesses: dict[str, str],

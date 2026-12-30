@@ -35,7 +35,7 @@ def land(entries: list[Entry], accounts: dict[str, chart.Real], by_account: dict
         if e.paired or not e.line or not units or e.kind not in ("open", "move"):
             continue
         payer, goal = owner[e.postings[0].account], e.toward
-        if not goal and (e.kind == "move" or says_move(e.text)):
+        if not goal and (e.kind == "move" or says_move(e, payer)):
             names = [i for i in quiet if accounts[i].typed and not accounts[i].home and i != payer.id and plain(accounts[i].name).strip() and plain(accounts[i].name) in plain(e.text)]
             goal = names[0] if len(names) == 1 else ""
         if goal not in quiet or e.booked <= accounts[goal].opening_day or not quiet[goal][0] <= e.booked <= quiet[goal][1]:

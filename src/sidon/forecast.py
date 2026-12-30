@@ -101,7 +101,7 @@ def misses(page: Page, month: str) -> list[int]:
     """For each complete month before this one: the real spending, less what Sidon expects for it."""
     out = []
     for m in between(shift(month, -MOST), shift(month, -1)):
-        if m in page.months and not page.not_complete(m) and (said := expect(page, m)):
+        if m in page.months and not page.not_complete(m, spending=True) and (said := expect(page, m)):
             out.append(sum(page.flow(m)[1].values()) - said["amount"])
     return out
 
@@ -152,7 +152,7 @@ def remember(home: Home, closed: str) -> None:
 def grade(page: Page, month: str) -> dict[str, Any] | None:
     """What became of the forecast for a month that is over and complete."""
     said = page.forecasts.get(month)
-    if not said or month >= page.now or month not in page.months or page.not_complete(month):
+    if not said or month >= page.now or month not in page.months or page.not_complete(month, spending=True):
         return None
     real = sum(page.flow(month)[1].values())
     return said | {"real": real, "outside": real - said["high"] if real > said["high"] else min(0, real - said["low"])}

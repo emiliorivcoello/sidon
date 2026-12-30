@@ -28,14 +28,15 @@ def test_both_agree(two):
     assert result.compared["status"] == "same" and result.compared["items"] == []
 
 
-def test_a_card_in_the_middle_of_its_month_is_timing(two):
+def test_a_card_in_the_middle_of_its_month(two):
+    """The last printed balance of May is from the 17th. The purchase on the 20th counts too, so both systems have the same balance."""
     keep(two, "card", "2031-04-18", "2031-05-17", 0, [("2031-04-20", "Shop", 300)])
     keep(two, "card", "2031-05-18", "2031-06-17", 300, [("2031-05-20", "Shop", 500), ("2031-06-02", "Shop", 700)])
     approve(two)
     result = systems(two)
-    assert why(result) == ["timing"] and result.compared["open"] == []
-    may = next(i for i in result.compared["items"] if i["month"] == "2031-05")
-    assert may["amount"] == 500 and "17 May 2031" in may["text"] and "+$5.00" in may["text"]
+    assert result.compared["items"] == []
+    assert result.tracker["balances"]["2031-05"]["card"] == {"amount": 800, "date": "2031-05-17", "later": 500}
+    assert result.tracker["balances"]["2031-06"]["card"] == {"amount": 1_500, "date": "2031-06-17"}
 
 
 def test_a_missing_statement(two):
@@ -51,8 +52,8 @@ def test_a_missing_statement(two):
     assert systems(two).compared["status"] == "same"
 
 
-def test_a_missing_statement_and_timing_are_2_parts(two):
-    """Only a part of the difference comes from the missing statement. The rest is there because the statement ends in the middle of the month."""
+def test_a_missing_statement_and_lines_after_the_last_balance(two):
+    """The difference is only what the missing statement had. The lines after the last printed balance are in both systems."""
     keep(two, "card", "2031-04-18", "2031-05-17", 0, [("2031-04-20", "Shop", 300)])
     keep(two, "card", "2031-06-18", "2031-07-17", 2_242, [("2031-06-20", "Shop", 34_247), ("2031-07-02", "Shop", 700)])
     approve(two)
@@ -61,8 +62,7 @@ def test_a_missing_statement_and_timing_are_2_parts(two):
     assert july["why"] == "missing data" and july["text"] == "Card: the ledger differs by \u2212$19.42 at the end of July 2031. The reason: a statement is missing."
     keep(two, "card", "2031-07-18", "2031-08-17", 37_189, [("2031-07-20", "Shop", 5_000)])
     july = next(i for i in systems(two).compared["items"] if i["id"] == "balance-card-2031-07")
-    assert july["text"] == ("Card: the ledger differs by +$30.58 at the end of July 2031. \u2212$19.42 of it is there because a statement is missing. "
-                            "The other +$50.00 is timing: these lines came after the last printed balance, from 17 Jul 2031.")  # fmt: skip
+    assert july["why"] == "missing data" and july["text"] == "Card: the ledger differs by \u2212$19.42 at the end of July 2031. The reason: a statement is missing."
 
 
 def test_a_balance_that_the_user_typed_is_not_called_printed(two):
@@ -114,13 +114,13 @@ def test_lines_from_another_file_fill_the_hole(two):
 
 
 def test_a_file_that_ends_at_noon(two):
-    """The last balance of June is from noon. The evening is in the next file, and the difference is timing."""
+    """The last balance of June is from noon. The evening is in the next file, and both systems count it."""
     keep(two, "everyday", "2031-06-01", "2031-06-30", 1_000, [("2031-06-30", "Noon", -100)])
     keep(two, "everyday", "2031-06-30", "2031-07-15", 1_000, [("2031-06-30", "Noon", -100), ("2031-06-30", "Evening", -50), ("2031-07-02", "Shop", -5)])
     approve(two)
     result = systems(two)
-    assert result.books["balances"]["2031-06"]["everyday"] == 850 and result.tracker["balances"]["2031-06"]["everyday"]["amount"] == 900
-    assert [(i["why"], i["month"], i["amount"]) for i in result.compared["items"]] == [("timing", "2031-06", -50)]
+    assert result.books["balances"]["2031-06"]["everyday"] == 850 and result.tracker["balances"]["2031-06"]["everyday"] == {"amount": 850, "date": "2031-06-30", "later": -50}
+    assert result.compared["items"] == []
 
 
 def test_a_real_disagreement_stays_visible(two):
@@ -218,8 +218,8 @@ def test_a_line_that_1_system_does_not_count(two):
 def test_the_same_line_from_a_pdf_and_a_csv(two):
     """Each system can choose another file. The text differs, but it is 1 line and no error."""
     two.save("rules", {"text": [{"match": "Demo Foods", "category": "Groceries"}, {"match": "BUS CITY", "category": "Transport"}], "lines": {}})
-    pdf = [("2031-05-20", "Demo Foods", 500, "2031-05-21"), ("2031-05-31", "Demo Foods", 800, "2031-06-02"), ("2031-06-08", "Sample Bus", 300)]
-    csv = [(x[3] if len(x) > 3 else x[0], f"{x[1].upper()} CITY", x[2]) for x in pdf]
+    pdf = [("2031-05-20", "Demo Foods", 500, "2031-05-21"), ("2031-05-31", "Demo Foods", 800, "2031-06-02"), ("2031-06-08", "Sample Bus", 300, "2031-06-09")]
+    csv = [(x[3], f"{'The ' if 'Bus' in x[1] else ''}{x[1]} City".upper(), x[2]) for x in pdf]
     keep(two, "card", "2031-05-01", "2031-05-31", 0, pdf[:1])
     keep(two, "card", "2031-06-01", "2031-06-30", 500, pdf[1:])
     keep(two, "card", "2031-05-15", "2031-07-10", 0, [*csv, ("2031-07-02", "NEW", 100)], running=True)
@@ -227,9 +227,9 @@ def test_the_same_line_from_a_pdf_and_a_csv(two):
     result = systems(two)
     assert len(result.tracker["lines"]) == len(result.books["lines"]) == 4
     items = {i["why"]: i for i in result.compared["items"]}
-    # 31 May or 2 June: that is timing. Only the category of the bus is a question for the user.
+    # 31 May or 2 June: that is timing. The bus has another start and another day, so its category is a question for the user.
     assert set(items) == {"timing", "error"} and "counted in June 2031 by one system and in May 2031 by the other" in items["timing"]["text"]
-    assert "SAMPLE BUS CITY" in items["error"]["text"] and "twin" in items["error"]
+    assert "SAMPLE BUS" in items["error"]["text"].upper() and "twin" in items["error"]
     compare.approve(two, items["error"]["id"], "Transport")
     assert systems(two).compared["open"] == [] and compare.run_tests(two) == []
 
@@ -406,3 +406,22 @@ def test_random_mistakes_never_go_away(home):
         write_json(home.data / "statements.json", records)
         assert "error" in why(systems(home))
         home.save("accounts", [])
+
+
+@pytest.mark.parametrize("end", ["2031-04-04", "2031-03-31"])
+def test_a_purchase_that_came_after_the_download(two, end):
+    """The user downloaded a CSV and typed its balance. The PDF of the same days has a purchase that the bank wrote down later."""
+    march = [("2031-03-05", "Example Foods", 1_000), ("2031-03-20", "Example Foods", 2_000)]
+    late = (end[:8] + "02" if end > "2031-04" else "2031-03-30", "EXAMPLE HOTEL", 5_000)
+    keep(two, "card", "2031-03-02", end, 10_000, march)
+    records = intake.store(two)
+    records["0000"]["typed_balance"] = [13_000, end]
+    write_json(two.data / "statements.json", records)
+    keep(two, "card", "2031-03-10", "2031-04-09", 11_000, [march[1], late, ("2031-04-08", "Example Foods", 300)])
+    approve(two)
+    result = systems(two)
+    assert result.compared["items"] == []
+    for system in (result.tracker, result.books):
+        assert sorted(-x["flow"] for x in system["lines"].values()) == [300, 1_000, 2_000, 5_000]
+    assert result.books["balances"]["2031-04"]["card"] == 18_300
+    assert result.tracker["balances"]["2031-03"]["card"]["amount"] == (13_000 if late[0] > "2031-04" else 18_000)

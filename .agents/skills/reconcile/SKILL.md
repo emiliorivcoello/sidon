@@ -22,7 +22,7 @@ Run `./sidon refresh`. If a system says `failed`, read `errors`, repair the caus
 
 | `why` | Meaning | What to do |
 |---|---|---|
-| `timing` | Both are correct. The last printed balance is from an earlier day than the end of the month | Nothing. Explain it in one sentence |
+| `timing` | Both are correct. 2 files show the same line with different dates, so each system counts it in another month | Nothing. Explain it in one sentence |
 | `missing data` | A statement is missing. `text` has the dates | Look first if a file in Sidon covers these dates already. If not, ask the user for the file |
 | `error` | The cause is not known yet | Investigate |
 

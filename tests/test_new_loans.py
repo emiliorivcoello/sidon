@@ -11,6 +11,7 @@ from conftest import keep
 from test_loans import FEES, bank, flows, run
 
 from sidon import dashboard, setup_flow
+from sidon.home import SidonError
 
 
 @pytest.fixture
@@ -109,3 +110,48 @@ def test_the_choice_of_the_user_comes_first(user):
     bank(user, ("2031-06-11", "Example Harbor loan proceeds", 2_000_000), opening=899_000)
     keep(user, "new-loan", "2031-06-10", "2031-06-30", 2_000_000, [])
     assert june(run(user))["income"] == 2_000_000
+
+
+def test_an_old_loan_that_the_new_one_pays_is_gone_at_once(user):
+    """The old loan printed its last balance before the money of the new loan came. The payment after it counts too."""
+    keep(user, "everyday", "2031-06-01", "2031-06-30", 899_000, [])
+    keep(user, "old-loan", "2031-06-01", "2031-06-20", 1_500_000, [])
+    keep(user, "old-loan", "2031-06-21", "2031-07-19", 1_500_000, [("2031-06-28", "Payoff received", -1_500_000)])
+    keep(user, "new-loan", "2031-06-27", "2031-07-15", 0, [("2031-06-28", "Loan amount", 1_500_000)])
+    result = run(user)
+    june = result.tracker["balances"]["2031-06"]
+    assert june["old-loan"] == {"amount": 0, "date": "2031-06-20", "later": -1_500_000} and june["new-loan"]["amount"] == 1_500_000
+    page = dashboard.Page(user)
+    assert page.worth("2031-06") == 899_000 - 1_500_000 == page.worth("2031-05")
+
+
+@pytest.mark.parametrize("whole", [False, True])
+def test_a_new_loan_does_not_hide_the_months_before_it(user, whole):
+    """The loan did not exist in May, so it counts as 0. Its money is in the bank, so the net worth of June stays the same."""
+    bank(user, ("2031-06-11", "Example Harbor loan proceeds", 2_000_000), opening=899_000)
+    keep(user, "new-loan", "2031-06-10", "2031-06-30", *((2_000_000, []) if whole else (0, [("2031-06-10", "Loan amount", 2_000_000)])))
+    keep(user, "old-loan", "2031-06-01", "2031-06-30", 1_500_000, [])
+    result, page = run(user), dashboard.Page(user)
+    assert result.tracker["new"] == ["new-loan"]
+    assert page.worth("2031-05") == page.worth("2031-06") == 899_000 - 1_500_000
+    assert {k: v for k, v in result.tracker["changes"]["2031-06"].items() if v} == {}
+    text = " ".join(re.sub(r"<[^>]+>", " ", dashboard._sheet(page, "2031-05", "2031-04")).split())
+    assert "New loan Not open yet" in text
+
+
+def test_an_account_that_can_be_old_hides_the_months_before_it(user):
+    """Nobody knows the balance of the card in May. The page says which account it is, and the user can say that it was new."""
+    keep(user, "card", "2031-06-10", "2031-06-30", 5_000, [])
+    bank(user, opening=899_000)
+    run(user)
+    page = dashboard.Page(user)
+    assert page.worth("2031-05") is None
+    assert "There is no total for May 2031, because Sidon has no balance of Card from that time." in dashboard._worth_card(page, "2031-05")
+    with pytest.raises(SidonError, match="yes or no"):
+        setup_flow.change_account(user, "card", "new", ["maybe"])
+    setup_flow.change_account(user, "card", "new", ["yes"])
+    run(user)
+    assert dashboard.Page(user).worth("2031-05") == 899_000 - 1_500_000
+    setup_flow.change_account(user, "card", "new", ["no"])
+    run(user)
+    assert dashboard.Page(user).worth("2031-05") is None

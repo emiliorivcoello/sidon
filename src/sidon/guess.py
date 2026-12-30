@@ -14,19 +14,19 @@ from .home import Home, read_json, write_json
 
 #: General words only. Names of companies belong in the rules of the user.
 WORDS = {
-    "Income": "payroll|salary|wages|paycheck|pension payment|interest earned|dividends?",
-    "Groceries": "grocery|groceries|grocers?|supermarket|foods|food market|farmers market|butcher|greengrocer",
-    "Eating out": "restaurant|cafe|caf\u00e9|coffee|pizza|pizzeria|burgers?|sushi|taqueria|tacos|grill|diner|bistro|bakery|noodles?|steakhouse|brewery|pub|bar|ice cream|catering",
-    "Transport": "taxi|cab|metro|transit|bus|train|railway|parking|tolls?|fuel|gasoline|petrol|gas station|car wash|auto repair|tires?|mechanic",
-    "Health": "pharmacy|drugstore|clinic|dental|dentist|doctor|hospital|medical|optician|optical|physiotherapy|laboratory|health",
-    "Utilities": "electric|electricity|power|energy|water|sewer|gas company|internet|broadband|wireless|mobile phone|telecom|telephone|fiber|waste",
-    "Housing": "rent|landlord|property management|apartments|homeowners association|plumber|plumbing",
-    "Travel": "hotel|hostel|motel|airlines?|airways|airport|flight|car rental|cruise|resort|travel|inn",
-    "Leisure": "cinema|theater|theatre|movies?|museum|concert|tickets?|gym|fitness|yoga|golf|games|gaming|streaming|music|bowling|bookstore|books",
-    "Education": "school|university|college|tuition|academy|courses?",
-    "Family": "daycare|childcare|child care|kindergarten|nursery|toys?|pets?|veterinary",
-    "Shopping": "clothing|shoes|boutique|electronics|hardware|furniture|department store|jewelry|outfitters|home goods|florist|gifts?",
-    "Fees and interest": "(?:annual|late|monthly|service|maintenance|overdraft|atm|wire|transaction) fees?|finance charge|interest charged?",
+    "Income": "payroll|salary|wages|paycheck|pension payment|interest earned|dividends?|tax refund|cash ?back|social security|unemployment benefits?",
+    "Groceries": "grocery|groceries|grocers?|supermarket|foods|food market|farmers market|butcher|greengrocer|meat market|fish market|fishmonger|produce|liquors?|wines?|cheese shop",
+    "Eating out": "restaurant|cafe|caf\u00e9|coffee|pizza|pizzeria|burgers?|sushi|taqueria|tacos|grill|diner|bistro|bakery|noodles?|steakhouse|brewery|pub|bar|ice cream|catering|deli|delicatessen|kitchen|eatery|bagels?|donuts?|doughnuts?|juice|espresso|roasters|barbecue|bbq|ramen|burritos?|taco|sandwich(?:es)?|salads?|wings|chicken|creamery|gelato|frozen yogurt|tavern|cantina|trattoria|ristorante|osteria|brasserie|creperie|patisserie|dumplings?|cocktails?|cafeteria|food court|food truck",
+    "Transport": "taxi|cab|metro|transit|bus|train|railway|parking|tolls?|fuel|gasoline|petrol|gas station|car wash|auto repair|tires?|mechanic|taxis|cabs|rideshare|ferry|shuttle|bike ?share|scooters?|garage|car park|oil change|auto parts|charging station|motor vehicles",
+    "Health": "pharmacy|drugstore|clinic|dental|dentist|doctor|hospital|medical|optician|optical|physiotherapy|laboratory|health|dermatology|orthodontics?|orthopedics?|pediatrics?|eye ?care|chiropractic|therapy|therapist|counseling|urgent care|wellness",
+    "Utilities": "electric|electricity|power|energy|water|sewer|gas company|internet|broadband|wireless|mobile phone|telecom|telephone|fiber|waste|cellular|utility|utilities|sewage|recycling|phone bill|phone service",
+    "Housing": "rent|landlord|property management|apartments|homeowners association|plumber|plumbing|realty|leasing|condominium|condo|locksmith|movers|moving company|pest control|electrician|roofing",
+    "Travel": "hotel|hostel|motel|airlines?|airways|airport|flight|car rental|cruise|resort|travel|inn|hotels|motels|lodge|suites|vacation rental|campground|cruises|airfare",
+    "Leisure": "cinema|theater|theatre|movies?|museum|concert|tickets?|gym|fitness|yoga|golf|games|gaming|streaming|music|bowling|bookstore|books|theatres|theaters|aquarium|zoo|arcade|karaoke|pilates|climbing|swimming|skiing|theme park|amusement|festival|comics|newspaper|magazine",
+    "Education": "school|university|college|tuition|academy|courses?|schools|tutoring|tutor|learning center|textbooks?",
+    "Family": "daycare|childcare|child care|kindergarten|nursery|toys?|pets?|veterinary|kids|baby|preschool|pet supplies",
+    "Shopping": "clothing|shoes|boutique|electronics|hardware|furniture|department store|jewelry|outfitters|home goods|florist|gifts?|apparel|fashion|mall|outlet|jewelers?|cosmetics|sporting goods|office supplies|stationery|crafts?|fabrics?|home improvement|home decor|mattress|appliances?|garden center|eyewear|footwear|sneakers|flowers|gift shop|thrift",
+    "Fees and interest": "(?:annual|annual membership|late|monthly|service|maintenance|overdraft|atm|wire|transaction|cash advance|returned payment) fees?|finance charge|interest charged?",
 }  # fmt: skip
 PATTERNS = {category: re.compile(rf"\b(?:{words})\b", re.I) for category, words in WORDS.items()}
 

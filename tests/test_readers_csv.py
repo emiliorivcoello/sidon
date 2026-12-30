@@ -449,3 +449,10 @@ def test_an_option_that_does_nothing_is_refused(two):
     add_reader(two, "everyday", **{"account": "everyday", "type": "csv", "detect": ["Date,Text"], "columns": COLUMNS, "date_formats": ["%Y-%m-%d"], "sections": []})
     with pytest.raises(ReadError, match="an option that does nothing for the type csv: sections"):
         read_with(two, path, load_readers(two)["everyday"])
+
+
+def test_installments_in_a_file_without_a_balance(tmp_path):
+    text = "Date,Description,Amount\n2031-06-01,Example Phone,600.00\n2031-06-20,MONTHLY INSTALLMENT 1 OF 24,25.00\n"
+    found = " ".join(draft(tmp_path, text, liability=True)["unsure"])
+    assert "'MONTHLY INSTALLMENT 1 OF 24'" in found and '"ignore"' in found and "at the time of the download" in found
+    assert "ignore" not in " ".join(draft(tmp_path, text)["unsure"])
