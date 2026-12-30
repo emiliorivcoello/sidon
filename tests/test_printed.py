@@ -57,6 +57,15 @@ NOTHING = [
 ]  # fmt: skip
 
 
+def test_a_payment_with_its_parts_is_the_whole_payment(tmp_path):
+    """The part that lowers the debt stands first. With that part, Sidon said that the payment is too small."""
+    row = lambda *cells: [(50, cells[0]), *((200 + 90 * n, c) for n, c in enumerate(cells[1:]))]  # noqa: E731
+    for amounts, payment in ((("600.00", "1,100.00", "1,700.00"), 170_000), (("$1,700.00", "$600.00", "$1,100.00"), 170_000), (("600.00", "1,100.00", "0.00", "1,700.00"), 170_000),
+                             (("1,700.00", "0.00"), 170_000), (("1,700.00",), 170_000), (("600.00", "1,100.00"), None)):  # fmt: skip
+        found = look(tmp_path, row("Description", "Principal", "Interest", "Total"), row("Scheduled payment", *amounts), kind="loan")
+        assert found.get("payment") == payment, amounts
+
+
 @pytest.mark.parametrize("row", NOTHING)
 def test_a_text_that_says_something_else_gives_nothing(tmp_path, row):
     assert look(tmp_path, row) == {}

@@ -60,7 +60,7 @@ def details(path: Path, account: dict[str, Any], currency: str, start: str, end:
     for field, labels in LABELS.get(kind, {}).items():
         if kind == "bank" and "saving" not in str(account.get("details", {}).get("type", "")).casefold():
             continue
-        reader = {"rate": _rate, "ends": lambda t: _month(t, end, formats)}.get(field, lambda t: _amount(t, currency))
+        reader = {"rate": _rate, "ends": lambda t: _month(t, end, formats)}.get(field, lambda t: _whole(t, currency) if (kind, field) == ("loan", "payment") else _amount(t, currency))
         found = _one(rows, labels, reader, rate=field == "rate")
         if found is not None and not (field in ("limit", "payment") and found == 0 and (kind, field) != ("card", "payment")):
             out[field] = found
@@ -140,6 +140,20 @@ def _amount(text: str, currency: str) -> int | None:
         return abs(money.parse(found["value"].strip(), currency))
     except money.NotMoney:
         return None
+
+
+def _whole(text: str, currency: str) -> int | None:
+    """The payment of a loan. A table can print its parts first: principal, interest and then the whole payment. The parts lead
+    to the whole one. If the row has more than 1 amount and none is the sum of the others, Sidon asks."""
+    one = r"(?:[$\u20ac\u00a3\u00a5]\s?)?\d{1,3}(?:[.,'\u00a0]?\d{3})*[.,]\d{2}(?![\w/%]|[.,-]?\d)"
+    row = re.match(rf"{FILL}(?P<all>{one}(?:\s+{one})+)(?=\s|$)", text)
+    if not row:
+        return _amount(text, currency)
+    try:
+        parts = [v for m in re.finditer(one, row["all"]) if (v := abs(money.parse(m[0], currency)))]
+    except money.NotMoney:
+        return None
+    return parts[0] if len(parts) == 1 else max(parts) if parts and sum(parts) == 2 * max(parts) else None
 
 
 def _rate(text: str) -> str | None:

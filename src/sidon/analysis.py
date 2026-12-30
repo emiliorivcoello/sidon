@@ -109,6 +109,9 @@ def _debt(page: Page, month: str, account: dict[str, Any], owed: int) -> dict[st
         row["interest_each_month"] = round(owed * float(d["rate"]) / 1200)
         if d.get("payment") and account["kind"] != "card":
             row["ends"] = _end(month, owed, float(d["rate"]) / 1200, d["payment"])
+            before_it = page.tracker["balances"].get(shift(month, -1), {}).get(account["id"], {}).get("amount", 0)
+            if row["ends"] == "never" and owed < before_it:
+                del row["ends"]  # The debt goes down, so this payment is not the whole one.
     return row
 
 
@@ -152,7 +155,8 @@ def facts(page: Page, month: str) -> list[dict[str, str]]:
             add("good", "\U0001f4c9", f"{c['name']}: {show(c['more_than_usual'])} less than usual",
                 f"{show(max(c['amount'], 0))} in {name(month)}. The average of {span} is {show(c['usual'])}.")  # fmt: skip
     if "kept_percent" in n and whole:
-        usual = f" Over {span}, it was {n['usual_kept_percent']}%." if len(past) > 1 and "usual_kept_percent" in n else ""
+        before_it = n.get("usual_kept_percent", 0)
+        usual = f" In {span}, you {'kept' if before_it >= 0 else 'spent more than you got, by'} {abs(before_it)}% of your income." if len(past) > 1 and "usual_kept_percent" in n else ""
         if n["kept"] >= 0:
             add("good" if n["kept_percent"] >= n.get("usual_kept_percent", 0) and usual else "info", "\U0001f4b0", f"You kept {n['kept_percent']}% of your income",
                 f"That is {show(n['kept'])} of {show(n['income'])}.{usual}")  # fmt: skip

@@ -161,3 +161,13 @@ def test_the_notes_of_the_demo(demo_once):
     home = Home(demo_once)
     page = dashboard.Page(home)
     assert [len(analysis.notes(page, m)[0]) for m in ("2031-05", "2031-06")] == [1, 3]
+
+
+def test_a_debt_that_goes_down_has_no_payment_that_is_too_small(home):
+    """The payment on file can be only a part of the real one. The balances know better."""
+    home.save("settings", home.settings | {"currency": "USD", "time_zone": "UTC"})
+    setup_flow.add_accounts(home, "loan", [{"name": "Old loan", "rate": "12", "payment": "5"}])
+    keep(home, "old-loan", "2031-05-01", "2031-05-31", 100_000, [])
+    keep(home, "old-loan", "2031-06-01", "2031-06-30", 100_000, [("2031-06-05", "Principal", -3_000, "", "payment")])
+    found = titles(page_of(home))
+    assert not [t for t in found if "too small" in t or "ends in" in t]
