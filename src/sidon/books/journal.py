@@ -12,6 +12,7 @@ from typing import Any
 from ..home import Home, read_json, write_json
 from ..months import between, last_day, of
 from . import chart
+from .change import changes
 from .entry import Entry, Posting
 
 WINDOW = 5
@@ -193,6 +194,7 @@ def pair_moves(entries: list[Entry], accounts: dict[str, chart.Real]) -> None:
                     ranked.append((-signs, gap, min(a.day, b.day), a.line, b.line, a, b))
         ranked.sort(key=lambda r: r[:5])
         for e in _couple([r[5:] for r in ranked]):
+            e.paired = True
             if e.kind == "open":
                 e.move(e.postings[1].account, chart.CLEARING)
                 e.kind = "move"
@@ -273,7 +275,7 @@ def revalue(real: chart.Real, posted: list[Entry], typed: list[dict[str, Any]],
 
 def report(entries: list[Entry], accounts: dict[str, chart.Real]) -> dict[str, Any]:
     if not entries and not accounts:
-        return {"balances": {}, "months": {}, "lines": {}, "growth": {}, "entries": [], "trial_balance": 0}
+        return {"balances": {}, "months": {}, "changes": {}, "lines": {}, "growth": {}, "entries": [], "trial_balance": 0}
     days = [e.booked for e in entries] + [r.opening_day for r in accounts.values()]
     months = between(of(min(days)), of(max(days)))
     # The statement day decides the balance. The day of the transaction decides income and spending.
@@ -307,10 +309,11 @@ def report(entries: list[Entry], accounts: dict[str, chart.Real]) -> dict[str, A
             lines[e.line] = {
                 "account": e.postings[0].account.partition(":")[2], "date": e.day, "booked": e.booked,
                 "month": of(e.day), "text": e.text, "flow": e.postings[0].units, "flags": e.flags,
-                "category": names.get(other, other.removeprefix(chart.SPENDING)),
+                "category": names.get(other, other.removeprefix(chart.SPENDING)), "alone": e.alone,
             }  # fmt: skip
     return {
-        "balances": balances, "months": dict(sorted(flows.items())), "lines": lines, "growth": growth,
+        "balances": balances, "months": dict(sorted(flows.items())), "changes": changes(entries, accounts, months),
+        "lines": lines, "growth": growth,
         "in_transit": running.get(chart.CLEARING, still), "entries": [e.to_json() for e in entries],
         "trial_balance": sum(p.units for e in entries for p in e.postings),
     }  # fmt: skip

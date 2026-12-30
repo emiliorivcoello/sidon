@@ -65,6 +65,9 @@ Run `./sidon close 2031-06`. Then read the answer:
 - `differences`: `TIMING` is normal and needs one sentence. `MISSING DATA` needs a file. `ERROR` needs the skill `reconcile`.
 - `open` must be empty. Do not call a month finished while a difference is open.
 
+If `facts` in `./sidon analysis 2031-06` says that money left and no other account shows it, ask the user where it went. A payment gets a category
+with `./sidon rule`. For an account of the user that Sidon does not know yet, use the skill `setup`.
+
 ## 6. Notes for the month
 
 The tab **Analysis** has 2 parts: what Sidon finds by itself, and your notes. Write the notes after the month is closed.
@@ -95,7 +98,8 @@ The tab **Analysis** has 2 parts: what Sidon finds by itself, and your notes. Wr
 
 1. What came in, what went out, and what was kept.
 2. The 2 or 3 categories that changed most.
-3. The net worth and its change. If there are investments: what the user put in, and the growth.
+3. The net worth and its change. `why_net_worth_changed` has the parts of the change. Name the largest one that is not `kept`.
+   If there are investments: what the user put in, and the growth.
 4. What is missing or not certain.
 
 Open `my/dashboard.html` for the user on a computer. The spreadsheet is `my/workbook.xlsx`.

@@ -61,7 +61,7 @@ Claude: read [INSTALL.md](INSTALL.md) and follow it.
 
 **Spending.** Each category and each line in it. Sidon sorts the lines by itself and asks only about the unclear ones.
 
-**Net worth.** What you own minus what you owe, month by month. Your debts show the interest rate, the limit and the end date.
+**Net worth.** What you own minus what you owe, month by month, and why it changed. Your debts show the interest rate, the limit and the end date.
 
 **Portfolio.** What you put in, and what your investments really earned. New money never counts as growth.
 

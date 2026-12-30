@@ -71,6 +71,11 @@ class Page:
             return None
         return sum(-v["amount"] if is_liability(self.accounts[i]) else v["amount"] for i, v in row.items())
 
+    def why(self, month: str) -> dict[str, Any] | None:
+        """Why the net worth changed since the month before, or None when nothing changed or one of the 2 months has no net worth."""
+        found = self.tracker.get("changes", {}).get(month) if shift(month, -1) in self.months else None
+        return found if found and any(found.values()) else None
+
     def portfolio(self, month: str) -> dict[str, Any] | None:
         """The investments together. Growth counts only the accounts whose statements show the money that went in."""
         row = self.tracker["portfolio"].get(month)
@@ -242,14 +247,55 @@ def _tone(change: int, more_is_good: bool = True) -> str:
     return "" if not change else "good" if (change > 0) == more_is_good else "bad"
 
 
-def _worth_card(page: Page, month: str) -> str:
+def _worth_card(page: Page, month: str, more: bool = False) -> str:
     worth, last_month = page.worth(month), shift(month, -1)
     if worth is None:
         return _card("Net worth", "<p>Not every account has a balance for this month, so there is no total.</p>")
     # The first month has no month before it, so it shows no comparison.
     last = page.worth(last_month) if last_month in page.months else None
     chip = "" if last is None else f'<span class="chip {_tone(worth - last)}">{page.m(worth - last, True)} <span class="lbl">since {name(last_month)}</span></span>'
+    if more and page.why(month):
+        chip += '<div><button type="button" class="more" data-go="why">Why it changed <span aria-hidden="true">&#8250;</span></button></div>'
     return _card("Net worth", _big(page.m(worth), chip), "lead")
+
+
+def _why(page: Page, month: str) -> str:
+    """The way from the net worth of the month before to this one. Each bar starts where the bar above it ends."""
+    why = page.why(month)
+    if not why:
+        return ""
+    typed = any(v["growth"] is None for v in page.tracker["portfolio"].get(month, {}).values())
+    moves = [page.tracker["lines"][i] for i in why["moves"]]
+    items = "".join(f'<li><span>{escape(x["text"])} <span class="muted">{escape(page.accounts[x["account"]]["name"])}, {day_name(x["date"])}</span></span>{page.m(x["flow"], True)}</li>'
+                    for x in sorted(moves, key=lambda x: (x["flow"], x["date"])))  # fmt: skip
+    parts = (
+        ("Kept", why["kept"], "Income minus spending"),
+        ("Change in value", why["value"], "Your investments and property" + (". If you type a value, new money is in here too" if typed else "")),
+        ("Transfers with only 1 side", why["one_side"], f"No other account shows {'it' if len(moves) == 1 else 'them'}"),
+        ("Different dates", why["dates"], "Lines that count in one month and reach a printed balance in another"),
+        ("No line explains it", why["no_reason"], "You typed a balance, or a statement is missing or wrong"),
+    )
+    path = [0]
+    for _, value, _ in parts:
+        path.append(path[-1] + value)
+    low, wide = min(path), (max(path) - min(path)) or 1
+
+    def row(label: str, text: str, start: int, end: int, color: str, kind: str = "") -> str:
+        """The bar of a row: `from` is its left end, `long` its length and `zero` the place of no change, in percent."""
+        place = "".join(f"--{k}:{100 * v / wide:.1f}%;" for k, v in (("from", min(start, end) - low), ("long", abs(end - start)), ("zero", -low)))
+        return f'class="row fall{kind}" style="{place}--hue:var({color})"><span>{label}<small>{text}</small></span><span>{page.m(end - start, True)}</span>'
+
+    rows = ""
+    for n, (label, value, text) in enumerate(parts):
+        color = "--up" if value > 0 else "--down"
+        if n == 2 and items:
+            inside = row(label, text + ' <b aria-hidden="true">&#8250;</b>', path[n], path[n + 1], color)
+            rows += f'<details><summary {inside}</summary><ul class="items">{items}</ul></details>'
+        elif value:
+            rows += f"<div {row(label, text, path[n], path[n + 1], color)}</div>"
+    start = page.worth(shift(month, -1)) or 0
+    rows += f'<div {row("Net worth", f"From {page.m(start)} to {page.m(start + path[-1])}", 0, path[-1], "--put", " sum")}</div>'
+    return _card(f"Why your net worth changed in {name(month)}", f'<div class="rows">{rows}</div>', "wide why")
 
 
 def _overview(page: Page, month: str) -> str:
@@ -262,7 +308,7 @@ def _overview(page: Page, month: str) -> str:
     card = _card(f"Kept in {name(month)}", _big(page.m(kept, True), '<div class="muted">Income minus spending</div>', "good" if kept >= 0 else "bad")
                  + (f'<div class="meter" aria-hidden="true">{meter}</div>' if meter else "")
                  + f'<div class="tiles">{_tile("Income", page.m(income), "--up")}{_tile("Spending", page.m(spent), "--down")}{_tile("Share kept", share)}</div>', "lead")  # fmt: skip
-    card += _worth_card(page, month) + _card("Income and spending by month", _bars(page, month))
+    card += _worth_card(page, month, True) + _card("Income and spending by month", _bars(page, month))
     if shift(month, -1) in page.months:
         before = page.flow(shift(month, -1))[1]
         moves = [(abs(step), c, step) for c in set(spending) | set(before) if (step := spending.get(c, 0) - before.get(c, 0))]
@@ -353,7 +399,7 @@ def _worth(page: Page, month: str) -> str:
             rows += f'<div class="row"><span>{escape(a["name"])}<small>Balance of {day_name(seen["date"])}</small></span><span>{page.m(seen["amount"])}{step}</span></div>'
         if rows:
             sheet += f'<div class="{"owe" if debt else "own"}"><div class="bd"><h3>{title}</h3>{page.m(total)}</div>{rows}</div>'
-    out = _worth_card(page, month) + _card("Net worth by month", _line(page, month))
+    out = _worth_card(page, month) + _card("Net worth by month", _line(page, month)) + _why(page, month)
     return f'<div class="grid">{out}<div class="card wide"><div class="split">{sheet}</div></div>{_debts(page, month)}</div>'
 
 

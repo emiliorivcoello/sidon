@@ -10,6 +10,7 @@ from typing import Any
 
 from ..home import MARKET_KINDS, PORTFOLIO_KINDS, Home, is_liability, read_json, write_json
 from ..months import between, day_shift, days_apart, last_day, of
+from .change import changes
 
 TRANSFER_WORDS = re.compile(
     r"\b(transfer|payment received|payment thank you|thank you|autopay|auto pay|card payment|"
@@ -34,14 +35,16 @@ def run(home: Home) -> dict[str, Any]:
             flow = -line["change"] if is_liability(account) else line["change"]
             lines.append({**line, "account": account_id, "flow": flow, "category": None, "flags": []})
     sort_lines(lines, accounts, rules, read_json(home.data / "guesses.json", {}))
-    balances = month_balances(home, accounts, statements)
+    balances, months = month_balances(home, accounts, statements), totals(lines)
+    duplicates = {i for i, c in rules["lines"].items() if c == "Duplicate"}
     result = {
         "balances": balances,
-        "months": totals(lines),
+        "months": months,
+        "changes": changes(accounts, statements, lines, balances, months, duplicates),
         "portfolio": portfolio(accounts, lines, balances, {s["account"] for s in statements}),
         "lines": {x["id"]: {"account": x["account"], "date": x["date"], "booked": x["counts_from"], "month": of(x["date"]),
                             "text": x["text"], "flow": x["flow"], "category": x["category"],
-                            "flags": x["flags"]} for x in lines},
+                            "flags": x["flags"], "alone": x["alone"]} for x in lines},
     }  # fmt: skip
     write_json(home.data / "tracker.json", result)
     return result
@@ -138,7 +141,7 @@ def sort_lines(lines: list[dict[str, Any]], accounts: dict[str, Any], rules: dic
             line["category"] = "Income" if earned else "Fees and interest"
         else:
             unsure.append(line)
-    match_transfers(lines, accounts)
+    paired = match_transfers(lines, accounts)
     for line in unsure:
         if line["category"]:
             continue
@@ -155,14 +158,17 @@ def sort_lines(lines: list[dict[str, Any]], accounts: dict[str, Any], rules: dic
         else:
             line["category"] = "Uncategorized"
             line["flags"].append("no rule")
+    for line in lines:
+        # Money that left or came in, and no other account of the user shows it.
+        line["alone"] = line["category"] == "Transfer" and line["flow"] != 0 and line["id"] not in paired
 
 
 def says_transfer(line: dict[str, Any]) -> bool:
     return bool(TRANSFER_WORDS.search(re.sub(r"[\W_]+", " ", line["text"])))
 
 
-def match_transfers(lines: list[dict[str, Any]], accounts: dict[str, Any]) -> None:
-    """Find the two sides of a move between the user's own accounts."""
+def match_transfers(lines: list[dict[str, Any]], accounts: dict[str, Any]) -> dict[str, str]:
+    """Find the two sides of a move between the user's own accounts. The answer has the partner of each line."""
     arrived = defaultdict(list)
     for x in lines:
         x["sure"] = x["category"] == "Transfer" or says_transfer(x) or accounts[x["account"]]["kind"] in BORROWED
@@ -195,6 +201,7 @@ def match_transfers(lines: list[dict[str, Any]], accounts: dict[str, Any]) -> No
     for x in lines:
         if x["id"] in partner:
             x["category"] = "Transfer"
+    return partner
 
 
 def month_balances(home: Home, accounts: dict[str, Any], statements: list[dict[str, Any]]) -> dict[str, Any]:

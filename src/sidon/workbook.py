@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 the owner of https://github.com/emiliorivcoello/sidon and the contributors
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The workbook: the user's numbers in a spreadsheet with 7 tabs.
+"""The workbook: the user's numbers in a spreadsheet with 8 tabs.
 
 Sidon calculates every number and writes it as a plain value, so no office program is necessary.
 The workbook is a copy for the user. Sidon writes it again on each run and never reads it."""
@@ -20,10 +20,10 @@ from openpyxl.utils import get_column_letter
 from . import interview, money
 from .dashboard import Page
 from .home import Home, SidonError, is_liability
-from .months import day_name, name
+from .months import day_name, name, shift
 from .setup_flow import EVERY
 
-TABS = ("Balances", "One-Time Expenses", "Cash Flow", "Recurring Expenses", "Summary", "Accounts", "Portfolio")
+TABS = ("Balances", "One-Time Expenses", "Cash Flow", "Recurring Expenses", "Summary", "Net Worth Changes", "Accounts", "Portfolio")
 HEAD, HEAD_FILL = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="1F4E79")
 
 
@@ -89,6 +89,12 @@ def write(home: Home) -> Path:
         last = spent
     fill("Cash Flow", ["Month", "Income", "Spending", "Kept", "Note"], rows, {2, 3, 4})
     fill("Summary", ["Month", "Income", "Spending", "Kept", "Change in spending", "Net worth", "Note"], totals, {2, 3, 4, 5, 6})
+
+    # From the net worth of the month before to this one. The 5 parts add up to the change.
+    rows = [[name(m), *(value(v) for v in (page.worth(shift(m, -1)), why["kept"], why["value"], why["one_side"], why["dates"], why["no_reason"], why["change"], page.worth(m)))]
+            for m in page.months if (why := page.why(m))]  # fmt: skip
+    fill("Net Worth Changes", ["Month", "Net worth before", "Kept", "Change in value", "Transfers with only 1 side", "Different dates", "No line explains it", "Change", "Net worth"],
+         rows, set(range(2, 10)))  # fmt: skip
 
     matches = [b["match"].upper() for b in plans["bills"]]
     spent_on: dict[tuple[str, str], int] = defaultdict(int)

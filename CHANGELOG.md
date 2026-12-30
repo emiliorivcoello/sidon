@@ -6,8 +6,14 @@ The newest version is first. Each version says if Sidon calculates any number in
 
 - The pictures on the front page and in the guide show the dark or the light design. Your device chooses, as in Sidon itself.
   A PDF cannot choose, so it shows the dark design.
+- The tab Net worth says why your net worth changed since the month before: what you kept, the change in value of your
+  investments, transfers that only 1 of your accounts shows, and lines that count in another month. The parts always add up to
+  the change, to the last cent. A button on the Overview leads there.
+- The Analysis tab warns you when money left and no other account shows it.
+- The workbook has a new tab with the same parts for each month.
+- Both systems calculate the new parts in their own way, and Sidon compares them.
 
-**Numbers:** No number changed.
+**Numbers:** No number that Sidon showed before changes. The parts of the change in net worth are new numbers.
 
 ## 0.1.0
 

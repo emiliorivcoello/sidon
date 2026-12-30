@@ -39,7 +39,8 @@ Look at the statement itself, not only at the results. `./sidon statements ACCOU
 | `line-` | The systems treat one line in different ways, or only one of them counts it. Is it a transfer, a purchase, or the same line in 2 files? |
 | `balance-` | A part of a balance has no explanation. Look at the lines of this month, and for files with dates that overlap |
 | `growth-` | The systems see another growth of an investment. Usual cause: money that the user put in has no `transfer` in the reader, or a line is in 2 files |
-| `total-` or `ledger` | Probably a mistake in Sidon. Go to step 5 |
+| `half-` | Only one system finds the other half of a transfer. Look first at another difference with the same amount. If there is none, go to step 5 |
+| `change-`, `total-` or `ledger` | Probably a mistake in Sidon. Go to step 5 |
 
 ## 3. Propose a fix and ask
 
