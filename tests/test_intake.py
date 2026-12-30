@@ -169,7 +169,7 @@ def test_a_wrong_typed_balance_can_be_corrected(bank, tmp_path):
 
 
 def test_a_file_that_has_a_reader_now(bank):
-    """The first try found no reader. Claude made one since then, and the file still waits."""
+    """The first try found no reader. The assistant made one since then, and the file still waits."""
     path = put(bank, BARE)
     intake.note_problem(bank, path.name, "No reader knows this layout yet. Build one with the user's file.")
     assert "There is a reader for it now" in intake.coverage(bank)[-1]["text"]

@@ -13,7 +13,7 @@ Sidon saves each answer at once. The user can stop at any time. To continue late
 1. Say this in your own words: "I ask some questions about what you own and what you owe. Then you drop all your statements in 1 place. I sort
    them, read them and build your dashboard. You can stop at any time, and you can say skip to each detail." The setup has 8 steps. Say the name of the
    step when a new step starts.
-2. Look at `place` and `repository` in the status. `the user's own copy` must be private (the rule is in `CLAUDE.md`). If the repository is a fork of a
+2. Look at `place` and `repository` in the status. `the user's own copy` must be private (the rule is in `AGENTS.md`). If the repository is a fork of a
    public one, GitHub cannot make it private. Then the user makes a new private copy from the template (`INSTALL.md`). With `none`, there is
    nothing to check: the data stays on this computer.
 3. **In a cloud session, do the passcode first**, before any other question. Without it, Sidon cannot save anything, and the user
@@ -72,7 +72,7 @@ Examples of the form, in the order of the questions:
 - For a `manual` account, use the oldest date that the user wants to see. The net worth starts in the first month in which every account has a balance.
 - If a name has an apostrophe, write the JSON in `my/answer.json`. Then run `./sidon setup answer "$(cat my/answer.json)"`.
 
-In a cloud session, save (the steps are in `CLAUDE.md`) after step 4, after the statements, and at the end.
+In a cloud session, save (the steps are in `AGENTS.md`) after step 4, after the statements, and at the end.
 
 ## Step 5: all statements in 1 place
 
@@ -136,14 +136,15 @@ Do this before the first question, because the values reach only a new session.
 2. Run `./sidon passcode cloud`. It prints 2 lines with a new setup code. Give the user the 2 lines one time.
 3. Say: "Save the setup code in your password manager. Choose a passcode with 10 digits, without a pattern, and save it there too.
    Do not write the passcode here."
-4. Tell the user where the 2 lines go: "Open the settings of the Claude cloud environment (**Project settings**, then **Environment**, or
-   the menu **...** next to the title of this session, then **Edit environment**). Open **Environment variables**. Paste the 2 lines.
-   Replace `your-10-digits` with your passcode. Press **Save changes**."
+4. Tell the user where the 2 lines go: "Open the settings of the cloud environment that this session uses. Find the **environment variables**. Paste the 2 lines.
+   Replace `your-10-digits` with your passcode. Save the settings." Say where these settings are in your own service, with the names of the buttons. If you do not know
+   it, look in the help pages of your service. The values must be environment variables that the session itself can read. In some services, a **secret** reaches only the
+   start of the environment.
 5. Say: "Anyone who can use this environment can read these values. Use an environment that only you can use."
 6. Say: "Now start a new session with the same repository and the same environment. Write there: Continue the setup of Sidon."
 
 If this session already holds answers or files, they are lost in a new session. Then replace step 6: ask the user to save the 2 values, to keep
-this session open, and to write again after about 15 minutes. A paused session reads the new values when it wakes up. Run `./sidon passcode`.
+this session open, and to write again after about 15 minutes. In some services, a paused session reads the new values when it wakes up. Run `./sidon passcode`.
 If it prints `ready`, save, commit and push. If not, wait again, or start again in a new session.
 
 ### Starting balances
@@ -169,7 +170,7 @@ Show the list: the name, the amount in `shown`, the date, and "you owe" for a de
      send the file `/tmp/sidon-page/index.html`. It opens on a computer, with the setup code and the passcode.
 7. Explain it in 4 sentences: what came in, what went out, what the user owns minus what the user owes, and what is missing. Show the eye button:
    it hides every amount when somebody looks at the screen.
-8. Save, commit and push, as `CLAUDE.md` says for this place.
+8. Save, commit and push, as `AGENTS.md` says for this place.
 
 ### The phone and the computer
 
@@ -177,7 +178,7 @@ Ask: "Do you want your dashboard as a web page, with an icon on your phone and y
 yes, go on with the skill `publish`. It leads the user through each step: GitHub Pro or the free way, the web page, the icon or the bookmark on each phone and
 computer, and Face ID or the fingerprint. If the answer is no, say that it is possible later.
 
-At the end, say what comes next: "Next month, open Sidon in Claude and say: Run the monthly update."
+At the end, say what comes next: "Next month, open the folder Sidon in your AI assistant and say: Run the monthly update."
 
 ## Add an account later
 
@@ -209,7 +210,7 @@ The currency can change only before the first amount, because Sidon does not con
   in `SIDON_PASSCODE`. Then the user starts a new session. There, run `./sidon passcode change` before `./sidon open`. After the push and
   the merge, the user removes the old line.
 
-Then run `./sidon save`, and `./sidon publish` if there is a page. Save as `CLAUDE.md` says. Tell the user: "Old copies in the history of GitHub still
+Then run `./sidon save`, and `./sidon publish` if there is a page. Save as `AGENTS.md` says. Tell the user: "Old copies in the history of GitHub still
 open with the old passcode and the setup code." On a phone with Face ID, the user types the new passcode 1 time. The other computers of the user need the
 step below.
 

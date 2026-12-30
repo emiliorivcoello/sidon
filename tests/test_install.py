@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 the owner of https://github.com/emiliorivcoello/sidon and the contributors
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The installation: the 1 sentence, the instructions for Claude, and the way without a GitHub account from start to end."""
+"""The installation: the 1 sentence, the instructions for the assistant, and the way without a GitHub account from start to end."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from sidon import update
+from sidon.home import CLOUD_MARKS
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALL = (ROOT / "INSTALL.md").read_text(encoding="utf-8")
@@ -37,7 +38,7 @@ def test_everybody_gets_the_same_sentence_and_the_same_link():
     assert all(SENTENCE in text for text in (README, GUIDE, works))
     assert all(FORM in text for text in (README, INSTALL, GUIDE))
     assert update.repository(json.loads((ROOT / "core-files.json").read_text())["source"]) == "emiliorivcoello/sidon"
-    assert "[INSTALL.md](INSTALL.md)" in README.split("## Look inside")[0]  # Claude must see it early.
+    assert "[INSTALL.md](INSTALL.md)" in README.split("## Look inside")[0]  # The assistant must see it early.
 
 
 def test_the_guide_shows_the_real_question():
@@ -50,7 +51,7 @@ def test_every_step_and_name_in_the_text_exists():
         assert f"## Step {number}: " in INSTALL
     for name in re.findall(r'"([A-Z][^"]+)" (?:above|below)', INSTALL):
         assert re.search(rf"(?m)^#+ {re.escape(name)}$", INSTALL), name
-    for path in (".claude/skills/setup/SKILL.md", "guide/setup-guide.pdf", "CLAUDE.md", "core-files.json"):
+    for path in (".agents/skills/setup/SKILL.md", "guide/setup-guide.pdf", "AGENTS.md", "core-files.json"):
         assert path in INSTALL and (ROOT / path).exists()
 
 
@@ -79,7 +80,7 @@ def test_the_way_without_github_works(tmp_path):
         subprocess.run([*git, *step], cwd=public, check=True, capture_output=True)
     home = tmp_path / "home"
     home.mkdir()
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("SIDON", "CLAUDE", "GIT_"))} | {
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("SIDON", "GIT_")) and k not in CLOUD_MARKS} | {
         "HOME": str(home), "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": f"url.{public.as_uri()}.insteadOf", "GIT_CONFIG_VALUE_0": "https://github.com/emiliorivcoello/sidon.git"}
     commands = re.search(r"(?s)```\n(.*?)```", part("Step 4: without a GitHub account"))[1].splitlines()
     assert len(commands) == 3

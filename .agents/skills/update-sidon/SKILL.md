@@ -7,7 +7,7 @@ description: Get a new version of Sidon and explain what changed. Use it when th
 
 The update replaces only the files of Sidon. It never touches `my/`, `vault/` or `docs/`.
 
-1. Save first: `./sidon save`, then commit and push `vault/` (`CLAUDE.md`). Then there is a way back. If `repository` in the status is `none`, make a copy of the folder
+1. Save first: `./sidon save`, then commit and push `vault/` (`AGENTS.md`). Then there is a way back. If `repository` in the status is `none`, make a copy of the folder
    of Sidon in place of the commit. An update works without a GitHub account too.
 2. Run `./sidon update`. `"new": false` means that the user has the newest version. Say it and stop. If the update stops in the middle, run it again.
    If Sidon cannot reach the address, a cloud session may not have access. Tell the user that the environment needs network access to GitHub.
@@ -27,7 +27,7 @@ The update replaces only the files of Sidon. It never touches `my/`, `vault/` or
    ```
    `my/` stays out, because git ignores it. If the hook stops a file, take this file out of the commit. Do not go around the hook.
 8. If the user has a page, run `./sidon publish` as in the skill `publish`. A new version can also change the page.
-9. Read the new `CLAUDE.md` before you continue. The instructions can be different now.
+9. Read the new `AGENTS.md` before you continue. The instructions can be different now.
 
 If the new version does not work, get the old one back with its number: `./sidon update v0.1.0`. This works only when the new version did not change the form of
 the data. Otherwise tell the user, and offer to report the problem (skill `propose-improvement`).

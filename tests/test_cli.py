@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 the owner of https://github.com/emiliorivcoello/sidon and the contributors
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Every command, as Claude runs it for a person who does not code: no traceback, a clear text, the right exit code."""
+"""Every command, as the assistant runs it for a person who does not code: no traceback, a clear text, the right exit code."""
 
 from __future__ import annotations
 
@@ -230,7 +230,7 @@ def test_status_says_if_work_is_not_saved(run, home, own_repo, secret, monkeypat
     assert done.code == 0 and "Make a backup" in done.out and "push" not in done.out  # There is no repository here.
     found = run("status").json()
     assert found["unsaved_work"] is False and found["saved_before"] is True
-    monkeypatch.setenv("CLAUDE_CODE_REMOTE", "true")
+    monkeypatch.setenv("SIDON_PLACE", "cloud")
     assert run("status").json()["place"] == "cloud"
 
 

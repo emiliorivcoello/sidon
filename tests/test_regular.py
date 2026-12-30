@@ -55,7 +55,7 @@ def test_a_bill_with_another_amount_each_month(look):
     page = look({"Demo Electric Company": POWER, "Demo Cloud Storage 5512": each(5, 299, 299, 299, 299, 299, 299)})
     assert seen(page) == {"Demo Electric Company": ("month", 8_540, False), "Demo Cloud Storage": ("month", 299, True)}
     assert titles(page)["Demo Electric Company looks like a regular bill"] == (
-        "It comes each month, and the amount changes: from $62.10 to $119.30 in the last 6 payments. It is not in your list of bills. Tell Claude to add it.")  # fmt: skip
+        "It comes each month, and the amount changes: from $62.10 to $119.30 in the last 6 payments. It is not in your list of bills. Tell your assistant to add it.")  # fmt: skip
     card = dashboard._bills(page, "2031-06")
     assert "Regular bills" in card and "Each month, from " in card and "Paid 12 Jun 2031" in card
 

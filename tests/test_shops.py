@@ -68,7 +68,7 @@ def test_1_question_for_each_shop(lines, capsys):
     found = json.loads(run(capsys, "review"))
     assert [(g["text"], g["times"], g["sum"]) for g in found["not_clear"]] == [("Sample Studio", 2, "\u2212$45.00"), ("Unknown Place", 3, "\u2212$14.00"), ("Sample Studio Express", 1, "\u2212$2.00")]
     assert found["not_clear"][0]["texts"] == ["Sample Studio #11 Springfield", "SAMPLE STUDIO #12 Shelby"]
-    # The rule would also change a line of another shop, so Claude looks at it first.
+    # The rule would also change a line of another shop, so the assistant looks at it first.
     assert found["not_clear"][0]["also_fits"] == ["Sample Studio Express"] and "also_fits" not in found["not_clear"][1]
     assert [(g["text"], g["times"]) for g in found["guessed"]] == [("Specimen Taxi", 2)]
     assert run(capsys, "review", "--lines").count("Unknown Place 2") == 2

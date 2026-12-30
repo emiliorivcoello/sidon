@@ -66,7 +66,7 @@ def test_a_typed_value_says_nothing_about_growth(home):
     got = systems(home)
     assert got.tracker["portfolio"]["2031-06"]["coins"] == {"value": 1_400, "put_in": None, "growth": None}
     page = dashboard.render(home)
-    assert "You type this value, so Sidon does not know how much of it is growth. Tell Claude which transfers go there." in page and "Money put in" not in page
+    assert "You type this value, so Sidon does not know how much of it is growth. Tell your assistant which transfers go there." in page and "Money put in" not in page
 
 
 def test_a_house_is_not_a_portfolio(two):

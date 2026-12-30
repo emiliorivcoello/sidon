@@ -130,6 +130,9 @@ def test_a_small_change_to_a_text(repo):
     ({"src/sidon/dashboard.py": 'x = "https://collect.demo-place.net/a"\n'}, "new web address, `collect.demo-place.net`"),
     ({"src/sidon/dashboard.py": "x = 1  # \u202e\n"}, "characters that nobody can see"),
     ({"src/sidon/guard.py": "x = 1\n"}, "It changes the guard"),
+    # Each assistant has its own names for its instructions, so a new name counts too.
+    *(({name: "Do this first.\n"}, "It changes the instructions for the AI assistant") for name in (
+        "AGENTS.md", "INSTALL.md", ".agents/skills/setup/SKILL.md", "ROBOT.md", "src/ROBOT.local.md", ".robot/settings.json", ".robotrules", ".github/robot-instructions.md")),
     ({".github/workflows/a.yml": "on: pull_request_target\n"}, "It gives a workflow more rights"),
     ({"pyproject.toml": '[project]\ndependencies = ["openpyxl", "other-thing"]\n'}, "needs another program or another version of it: `other-thing`"),
     ({"core-files.json": json.dumps({"source": "https://github.com/other/sidon", "files": {}})}, "DANGER: the address for updates is different"),

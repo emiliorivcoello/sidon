@@ -30,6 +30,10 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from sidon import money, months  # noqa: E402
 
+#: What an AI assistant can read as an order. Each assistant has its own names for such files, so every unknown folder with a dot and every
+#: unknown text file counts. A new one could replace the rules in AGENTS.md without a word.
+ORDERS = r"\.(?!git)[^/]+(/.*)?|\.github/(?!workflows/|ISSUE_TEMPLATE/|pull_request_template\.md).*\.md|(?!(guide|demo|tools)/)(.*/)?(?!(README|CHANGELOG|CONTRIBUTING|SECURITY|NOTICE)\.md)[^/]+\.md"
+
 #: The parts of Sidon in words. The first match counts.
 PARTS = [
     (r"src/sidon/(tracker|books)/.*|src/sidon/(compare|money|months|runs)\.py", "Calculation of the numbers"),
@@ -40,7 +44,7 @@ PARTS = [
     (r"src/sidon/demo\.py|demo/.*", "Demo"),
     (r"src/sidon/(dashboard|workbook)\.py|src/sidon/assets/.*", "Dashboard and workbook"),
     (r"src/sidon/.*", "Setup and commands"),
-    (r"\.claude/.*|(CLAUDE|AGENTS|INSTALL)\.md", "Instructions for Claude"),
+    (ORDERS, "Instructions for the AI assistant"),
     (r"\.github/workflows/.*", "Automatic checks on GitHub (workflows)"),
     (r"pyproject\.toml", "Programs that Sidon needs (dependencies)"),
     (r"tests/.*", "Tests"),
@@ -60,7 +64,7 @@ SENSITIVE = [
     (r"src/sidon/intake\.py", "the check that each statement fits to the cent"),
     (r"\.github/workflows/.*", "the automatic checks on GitHub. This text can be wrong then, because a workflow makes it"),
     (r"tools/(scan_private|private_words|review_summary|release)\.py|\.git\w+", "the checks for private data and for this text"),
-    (r"\.claude/.*|(CLAUDE|AGENTS|INSTALL)\.md", "the instructions for Claude. The Claude of each user follows them"),
+    (ORDERS, "the instructions for the AI assistant. The assistant of each user follows them"),
     (r"tests/(conftest|test_independence|test_guard|test_scan_private)\.py", "a test that protects the other tests, the 2 systems or private data"),
 ]  # fmt: skip
 
@@ -434,7 +438,7 @@ def summary(repo: Path, base: str, head: str, before: Path | None = None, after:
     out += ["", "## Tests", "", *test_rows, "", "## Files", "", "| Part | Files |", "|---|---|"]
     out += [f"| {name} | {some(groups[name], 12)} |" for name in sorted(groups, key=order.__getitem__)]
     out += ["", "## What to do now", "",
-            "Say to Claude in your own copy of the project: \"Review the pull request\", and give its number. Only you can approve and merge it."]  # fmt: skip
+            "Say to your AI assistant in your own copy of the project: \"Review the pull request\", and give its number. Only you can approve and merge it."]  # fmt: skip
     return "\n".join(out)
 
 
@@ -450,7 +454,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         text = summary(args.repo, args.base, args.head, args.before, args.after)
     except Exception as exc:  # This text is help, not a check. It must never stop a pull request.
-        text = f"# What this pull request changes\n\nThe summary did not work ({type(exc).__name__}). Ask Claude to review the pull request."
+        text = f"# What this pull request changes\n\nThe summary did not work ({type(exc).__name__}). Ask your AI assistant to review the pull request."
     print(text)
     if args.out:
         with args.out.open("a", encoding="utf-8") as out:

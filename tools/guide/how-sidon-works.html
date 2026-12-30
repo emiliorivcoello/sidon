@@ -28,13 +28,13 @@
 <h2>What Sidon does</h2>
 <div class="part">
 <div>
-<p>You give Claude your statements. Claude works with Sidon on them. Then you see 1 page with 5 parts:</p>
+<p>You give your AI assistant your statements. The assistant works with Sidon on them. Then you see 1 page with 5 parts:</p>
 <ul>
 <li><b>Overview:</b> income, spending and what you kept.</li>
 <li><b>Spending:</b> each category, and each line in it.</li>
 <li><b>Net worth:</b> what you own minus what you owe.</li>
 <li><b>Portfolio:</b> what you put in your investments, and what they earned.</li>
-<li><b>Analysis:</b> what Sidon finds in your month, notes from Claude, and the check of the 2 systems.</li>
+<li><b>Analysis:</b> what Sidon finds in your month, notes from your assistant, and the check of the 2 systems.</li>
 </ul>
 <p>You also get a workbook for a spreadsheet program, with the same numbers.</p>
 <p>You can drop the statements of all banks in 1 place. Sidon looks into each file and finds the account and the month.</p>
@@ -69,7 +69,7 @@
 <rect class="bg" x="648" y="262" width="150" height="60" rx="16"/><circle class="bp" cx="670" cy="284" r="11"/><text class="w t" x="670" y="288.500" text-anchor="middle">6</text><text class="t" x="690" y="289">Dashboard</text><text class="s" x="664" y="311">and workbook</text>
 </svg></div>
 <div class="two">
-<div><h3>The reader</h3><p>Each bank has its own layout. Sidon builds a reader for most layouts by itself. Claude builds the others. Next month, the same reader works again. Your readers stay in your folder.</p></div>
+<div><h3>The reader</h3><p>Each bank has its own layout. Sidon builds a reader for most layouts by itself. The assistant builds the others. Next month, the same reader works again. Your readers stay in your folder.</p></div>
 <div><h3>The check</h3><p>A statement prints a balance at the start and at the end. The lines between them must fill the gap exactly. If 1 line is missing, the totals do not agree, and Sidon refuses the file.</p></div>
 </div>
 <div class="panel" style="margin-top:14px"><h4>Example of the check</h4><div class="scroll"><table><tbody>
@@ -98,7 +98,7 @@
 <p>These texts come from the demo. The numbers are fake.</p>
 <div class="panel" style="margin-top:10px"><span class="chip">Timing</span><p style="margin:8px 0 4px">{{say timing}}</p><p class="small" style="margin:0">Both systems are right. The card statement ends on the 17th, but the month ends later. You do nothing.</p></div>
 <div class="panel" style="margin-top:10px"><span class="chip w">Missing data</span><p style="margin:8px 0 4px">{{say missing}}</p><p class="small" style="margin:0">You forgot 1 statement. Add it, and the difference is gone.</p></div>
-<div class="panel" style="margin-top:10px"><span class="chip e">Error</span><p style="margin:8px 0 4px">{{say error}}</p><p class="small" style="margin:0">No day is missing, so timing is not the cause. Something was read or typed in a wrong way. Claude proposes a repair, and you decide.</p></div>
+<div class="panel" style="margin-top:10px"><span class="chip e">Error</span><p style="margin:8px 0 4px">{{say error}}</p><p class="small" style="margin:0">No day is missing, so timing is not the cause. Something was read or typed in a wrong way. The assistant proposes a repair, and you decide.</p></div>
 </div>
 <div class="phones"><figure class="phone" style="width:228px;max-width:72%">{{picture phone-systems|The check of the 2 systems, with fake data}}<figcaption>The end of the tab <b>Analysis</b>. A real picture of the demo.</figcaption></figure></div>
 </div>
@@ -142,7 +142,7 @@
 <li><b>A refund</b> makes the spending of its category smaller.</li>
 <li><b>The growth of an investment</b> is its value minus the money that you put in. New money is never growth.</li>
 <li><b>Categories:</b> your own rules come first. Then Sidon uses general words, such as &#8220;pharmacy&#8221;. It asks about the rest.</li>
-<li><b>A note from Claude</b> can use only numbers that Sidon calculated. Sidon refuses all others.</li>
+<li><b>A note from the assistant</b> can use only numbers that Sidon calculated. Sidon refuses all others.</li>
 </ul>
 <p>In real life, net worth and kept money are often different. A change in the value of an investment is 1 cause. The date of a card statement is another. The part Net worth shows each cause with its amount.</p>
 </div>
@@ -156,8 +156,8 @@
 <section class="card new">
 <h2>How your data is protected</h2>
 <p class="small swipe">Move the drawing to the left to see all of it.</p>
-<div class="wide-d"><svg class="d" viewBox="0 0 800 268" role="img" aria-label="Where Claude works, the folder my is readable. GitHub holds only the sealed copy in the folder vault and the locked page in the folder docs. Your phone opens the locked page with the passcode and the setup code. The 2 codes stay in your password manager.">
-<rect class="bb" x="2" y="2" width="252" height="196" rx="18"/><text class="t" x="20" y="28">Where Claude works</text><text class="s" x="20" y="45">On your own computer, or on a</text><text class="s" x="20" y="60">temporary one for the browser</text>
+<div class="wide-d"><svg class="d" viewBox="0 0 800 268" role="img" aria-label="Where the assistant works, the folder my is readable. GitHub holds only the sealed copy in the folder vault and the locked page in the folder docs. Your phone opens the locked page with the passcode and the setup code. The 2 codes stay in your password manager.">
+<rect class="bb" x="2" y="2" width="252" height="196" rx="18"/><text class="t" x="20" y="28">Where the assistant works</text><text class="s" x="20" y="45">On your own computer, or on a</text><text class="s" x="20" y="60">temporary one for the browser</text>
 <rect class="bw" x="20" y="76" width="216" height="104" rx="14"/><text class="t" x="36" y="100">Folder my</text><text class="t warn" x="106" y="100">readable</text><text class="s" x="36" y="122">Statements, readers, answers,</text><text class="s" x="36" y="138">results, dashboard, workbook</text><text class="s" x="36" y="164">Git never takes this folder.</text>
 <path class="ar" d="M258 128H296" marker-end="url(#arrow)"/><text class="s" x="277" y="119" text-anchor="middle">seal</text>
 <rect class="bb" x="302" y="2" width="252" height="196" rx="18"/><text class="t" x="320" y="28">GitHub</text><text class="s" x="320" y="45">Your private copy</text>
@@ -173,13 +173,13 @@
 <div><h3>A guard at the door</h3><p>Before each save to GitHub, a check looks at the files. It stops statements, pictures, readable dashboards, card numbers and your 2 codes. Then nothing goes to GitHub.</p></div>
 </div>
 <ul style="margin-top:14px">
-<li><b>Claude</b> reads your statements and your answers. The chat goes to Anthropic, the company that makes Claude.</li>
+<li><b>Your AI assistant</b> reads your statements and your answers. The chat goes to the company that makes the assistant.</li>
 <li><b>GitHub</b> gets sealed files. Without a GitHub account, it gets nothing. It sees when you save and how big the files are. It sees no name, amount or date.</li>
 <li><b>The Sidon project</b> gets nothing.</li>
 <li><b>Face ID</b> keeps your 2 codes sealed on your phone. Only your face, your finger or the code of the phone opens them. Your face never leaves the phone.</li>
 <li><b>If you lose a code,</b> nobody can open the sealed copy for you. Keep both codes in a password manager.</li>
 </ul>
-<p class="small">For experts: AES-256-GCM. The key comes from both codes with PBKDF2-SHA256 and 600,000 rounds. The code is in <code>crypt.py</code>, <code>vault.py</code> and <code>publish.py</code>. On your computer, the codes are in a file outside your copy. In the browser, they are environment variables of your Claude environment.</p>
+<p class="small">For experts: AES-256-GCM. The key comes from both codes with PBKDF2-SHA256 and 600,000 rounds. The code is in <code>crypt.py</code>, <code>vault.py</code> and <code>publish.py</code>. On your computer, the codes are in a file outside your copy. In the browser, they are environment variables of the environment where the assistant works.</p>
 </section>
 
 <section class="card new">
@@ -213,9 +213,9 @@
 <div class="three">
 <div class="panel"><h4>Not live</h4><p>The numbers are as new as your newest statement. They do not change each day.</p></div>
 <div class="panel"><h4>1 currency</h4><p>Sidon shows all amounts in the currency that you chose. It does not convert money.</p></div>
-<div class="panel"><h4>Scans need more work</h4><p>Sidon reads PDF files with text, and CSV files. Claude can type the lines from a photo, and the totals must still agree.</p></div>
+<div class="panel"><h4>Scans need more work</h4><p>Sidon reads PDF files with text, and CSV files. The assistant can type the lines from a photo, and the totals must still agree.</p></div>
 </div>
-<div class="box tip"><b>Do you want to start?</b><p>Paste this in Claude Code on your computer: <b>Install Sidon from https://github.com/emiliorivcoello/sidon and start the guided setup.</b></p><p>The <a href="https://github.com/emiliorivcoello/sidon/blob/main/guide/setup-guide.pdf">step-by-step guide</a> shows each step. Do you want to look first? Open the <a href="https://github.com/emiliorivcoello/sidon/tree/main/demo">demo with fake data</a>.</p></div>
+<div class="box tip"><b>Do you want to start?</b><p>Paste this in your AI assistant on your computer: <b>Install Sidon from https://github.com/emiliorivcoello/sidon and start the guided setup.</b></p><p>The <a href="https://github.com/emiliorivcoello/sidon/blob/main/guide/setup-guide.pdf">step-by-step guide</a> shows each step. Do you want to look first? Open the <a href="https://github.com/emiliorivcoello/sidon/tree/main/demo">demo with fake data</a>.</p></div>
 </section>
 </main>
 </body>

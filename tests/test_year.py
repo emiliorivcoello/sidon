@@ -100,7 +100,7 @@ def test_the_largest_purchases_and_the_shops(look, monkeypatch):
     assert "Travel, 20 Apr 2031" in seen and "6 times" in seen and f"{page.m(40_250)} each month" in seen and f"The highest month: April 2031</span>{page.m(99_000)}" in seen
 
 
-def test_claude_can_read_a_year(look, monkeypatch, capsys):
+def test_the_assistant_can_read_a_year(look, monkeypatch, capsys):
     page = look("2031-01", "2031-06", "2031-07-05", monkeypatch)
     monkeypatch.setattr("sidon.cli.Home", lambda *a, **k: page.home)
     capsys.readouterr()

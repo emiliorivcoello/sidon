@@ -76,6 +76,16 @@ def write_json(path: Path, value: Any) -> None:
     write_text(path, json.dumps(value, indent=1, ensure_ascii=False, sort_keys=True) + "\n")
 
 
+#: A session on a temporary computer of an AI service or of GitHub. Some services say it with a variable of their own.
+CLOUD_MARKS = ("CLAUDE_CODE_REMOTE", "CODESPACES")
+
+
+def in_cloud() -> bool:
+    """`SIDON_PLACE` is the answer for every service. Without it, the marks of the services count."""
+    said = os.environ.get("SIDON_PLACE", "").strip().lower()
+    return said == "cloud" if said in ("cloud", "computer") else any(os.environ.get(mark, "").lower() == "true" for mark in CLOUD_MARKS)
+
+
 def repo_root() -> Path:
     """The folder of this copy of Sidon, or the current folder for an installed package."""
     root = Path(__file__).resolve().parents[2]

@@ -122,7 +122,7 @@ def test_two_cards_that_look_the_same_never_get_one_reader(user):
     card_pdf(user.inbox / "b.pdf", start=500)
     [row] = sorting.sort(user)
     assert row["next"] == "ask" and sorted(row["files"]) == ["a.pdf", "b.pdf"]
-    # A reader for a.pdf would also take b.pdf. So Sidon builds none, and Claude looks for a text that is different.
+    # A reader for a.pdf would also take b.pdf. So Sidon builds none, and the assistant looks for a text that is different.
     [row] = sorting.sort(user, account_id="blue-card", names=["a.pdf"])
     assert row["next"] == "build" and not list(user.readers.iterdir())
 

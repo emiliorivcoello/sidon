@@ -5,7 +5,7 @@ description: The monthly work with Sidon, from new statements to a closed month 
 
 # Monthly update
 
-Do the start of the session from `CLAUDE.md` first. The month is the last calendar month that is over, unless the user says another one.
+Do the start of the session from `AGENTS.md` first. The month is the last calendar month that is over, unless the user says another one.
 A good day is about 20 days after the end of the month, because then most statements are there.
 
 ## 1. Ask for the files
@@ -147,5 +147,5 @@ Open `my/dashboard.html` for the user on a computer. The spreadsheet is `my/work
 
 ## 8. Finish
 
-Do the steps in "End of every work step" in `CLAUDE.md`: refresh, publish if the user has a page, save, and commit and push if there is a repository. In a
+Do the steps in "End of every work step" in `AGENTS.md`: refresh, publish if the user has a page, save, and commit and push if there is a repository. In a
 cloud session, tell the user about the merge.

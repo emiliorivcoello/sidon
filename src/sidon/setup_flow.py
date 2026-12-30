@@ -7,13 +7,20 @@ continue later, in a new chat or on another day. An account that comes later use
 
 from __future__ import annotations
 
-import os
 import re
 from typing import Any
 from zoneinfo import available_timezones
 
 from . import intake, interview, money, passcode, plausible
-from .home import ASSET_KINDS, LIABILITY_KINDS, MARKET_KINDS, Home, SidonError, is_liability
+from .home import (
+    ASSET_KINDS,
+    LIABILITY_KINDS,
+    MARKET_KINDS,
+    Home,
+    SidonError,
+    in_cloud,
+    is_liability,
+)
 from .months import between, day_name, day_shift, of
 from .months import name as month_name
 from .readers import load_readers
@@ -56,7 +63,7 @@ def question(home: Home) -> dict[str, Any]:
     def ask(key: str, step: int, text: str, form: str, **more: Any) -> dict[str, Any]:
         return {"id": key, "step": step, "step_name": STEPS[step], "of": len(STEPS), "ask": text, "answer_form": form, **more}
 
-    if os.environ.get("CLAUDE_CODE_REMOTE") == "true" and not passcode.ready(home):
+    if in_cloud() and not passcode.ready(home):
         # A cloud session takes the passcode only from its settings, and only at its start. So this comes before any data.
         return ask("passcode", 1, "First, you create a 10-digit passcode. It locks your data and your dashboard. Do not write it in this chat.",
                    "See the passcode part of the setup skill. Never ask for the passcode in the chat.", state=passcode.state(home))  # fmt: skip

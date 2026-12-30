@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 the owner of https://github.com/emiliorivcoello/sidon and the contributors
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The Analysis tab: what Sidon finds in a month by itself, and the notes that Claude writes about it.
+"""The Analysis tab: what Sidon finds in a month by itself, and the notes that the AI assistant writes about it.
 
-Every fact here is a calculation on the results of the tracker. A note of Claude can use only amounts
+Every fact here is a calculation on the results of the tracker. A note of the assistant can use only amounts
 and percentages that Sidon knows for this month. So a number that nobody calculated never reaches the
 dashboard, and a note goes away when its numbers change."""
 
@@ -209,7 +209,7 @@ def _bills(page: Page, month: str, past: list[str], show: Any) -> list[dict[str,
         each = f"each {bill.every}" if bill.every != "two weeks" else "every 2 weeks"
         much = f"It takes about {show(bill.usual)} {each}." if bill.steady or bill.new_price else (
             f"It comes {each}, and the amount changes: from {show(min(bill.amounts[-6:]))} to {show(max(bill.amounts[-6:]))} in the last {len(bill.amounts[-6:])} payments.")  # fmt: skip
-        out.append({"kind": "info", "icon": "\U0001f501", "title": f"{bill.name} looks like a regular bill", "text": f"{much} It is not in your list of bills. Tell Claude to add it."})
+        out.append({"kind": "info", "icon": "\U0001f501", "title": f"{bill.name} looks like a regular bill", "text": f"{much} It is not in your list of bills. Tell your assistant to add it."})
     return out
 
 
@@ -239,7 +239,7 @@ def _gone(page: Page, month: str, show: Any) -> list[dict[str, str]]:
         return []
     what = found[0]["text"] + (f" and {len(found) - 1} more" if len(found) > 1 else "")
     return [{"kind": "watch", "icon": "\U0001f500", "title": f"{show(sum(x['flow'] for x in found))} left, and no other account shows it",
-             "text": f"{what}. Tell Claude where it went: what it paid for, or which account of yours has it now."}]  # fmt: skip
+             "text": f"{what}. Tell your assistant where it went: what it paid for, or which account of yours has it now."}]  # fmt: skip
 
 
 def _cash(page: Page, month: str, past: list[str], show: Any) -> list[dict[str, str]]:
@@ -280,11 +280,11 @@ def _interest(debts: list[dict[str, Any]], show: Any) -> list[dict[str, str]]:
     return out
 
 
-# Notes of Claude.
+# Notes of the assistant.
 
 
 def readable(page: Page, month: str) -> dict[str, Any]:
-    """The numbers as text, for Claude. A note can use all of them."""
+    """The numbers as text, for the assistant. A note can use all of them."""
 
     def text(value: Any, key: str = "") -> Any:
         if isinstance(value, dict):

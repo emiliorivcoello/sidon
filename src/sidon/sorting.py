@@ -5,7 +5,7 @@
 For each file: what kind of statement it is, which dates it holds, and which account of the user it
 belongs to. Files with the same layout make 1 group. A group with a clear account gets a reader, if
 Sidon can prove one. Everything else comes back with the next step: a question for the user, or a
-reader that Claude builds."""
+reader that the assistant builds."""
 
 from __future__ import annotations
 

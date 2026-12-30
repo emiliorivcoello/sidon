@@ -4,7 +4,7 @@
 
 A bank prints "Purchase 06/12 Example Foods #1234 Springfield" today and "Example Foods #0871 Shelby" next week. The words
 before the number of the store are the shop. Sidon learns the names of places from the user's own lines: many shops end with
-them. A group is a proposal for the user or for Claude. It never gives a line a category by itself."""
+them. A group is a proposal for the user or for the assistant. It never gives a line a category by itself."""
 
 from __future__ import annotations
 

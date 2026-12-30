@@ -225,7 +225,7 @@ def _find_header(path: Path, encoding: str | None) -> dict[str, Any]:
 
 
 def draft(path: Path, liability: bool, encoding: str | None = None) -> dict[str, Any]:
-    """Guess a reader from the header. Claude shows the guess and then tests it."""
+    """Guess a reader from the header. The assistant shows the guess and then tests it."""
     place = _find_header(path, encoding) | ({"encoding": encoding} if encoding else {})
     head, numbered = table(path, place)
     unsure: list[str] = []

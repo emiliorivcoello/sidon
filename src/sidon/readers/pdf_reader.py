@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 the owner of https://github.com/emiliorivcoello/sidon and the contributors
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Read a PDF statement of any bank with a layout file that Claude writes for it.
+"""Read a PDF statement of any bank with a layout file that the AI assistant writes for it.
 
 Two ways exist, and the reader file picks one:
 

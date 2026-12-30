@@ -50,7 +50,7 @@ PRIVATE_LINKS = "|".join([
     r"photos\.(?:google\.com|app\.goo\.gl)/\w", r"meet\.google\.com/\w{3}-", r"gemini\.google\.com/(?:app|share)/\w",
     # The page claude.ai/code/projects is the same for everybody. A link with an ID belongs to one person.
     r"claude\.ai/(?:chat|share|project|artifact|public)/\w", r"claude\.ai/code/(?:session|artifact/|project/|share/)",
-    r"claude\.ai/\S*[0-9a-f]{8}-[0-9a-f]{4}-", r"(?:chatgpt|chat\.openai)\.com/(?:c|g|share)/\w",
+    r"claude\.ai/\S*[0-9a-f]{8}-[0-9a-f]{4}-", r"(?:chatgpt|chat\.openai)\.com/(?:c|g|share|codex/tasks)/\w",
     r"dropbox\.com/(?:s|sh|scl|home|preview)/\w", r"1drv\.ms/\w", r"onedrive\.live\.com/\S", r"[\w-]+\.sharepoint\.com/\w",
     r"icloud\.com/\w+/?#?\w", r"outlook\.(?:live|office|office365)\.com/\w", r"box\.com/(?:s|file|folder)/\w",
     r"notion\.(?:so|site)/\w", r"slack\.com/archives/\w", r"discord(?:\.gg|\.com/channels|\.com/invite)/\w",

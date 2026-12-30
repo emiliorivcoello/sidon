@@ -119,7 +119,7 @@ def _read_python(home: Home, path: Path, spec: dict[str, Any]) -> Statement:
     sys.modules[module.__name__] = module  # A dataclass in the file needs this.
     try:
         # No import, so an old compiled copy never runs in place of a new text.
-        # It is a reader that Claude wrote for this user, in the folder of this user. An update never brings one.
+        # It is a reader that the assistant wrote for this user, in the folder of this user. An update never brings one.
         exec(compile(file.read_text(encoding="utf-8"), str(file), "exec"), module.__dict__)  # nosec B102
         statement = module.read(path, home.currency)
     except ReadError:

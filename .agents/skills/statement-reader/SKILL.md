@@ -237,9 +237,9 @@ balance must be equal to this balance.
    mkdir -p my/scan
    .venv/bin/python -c "import pdfplumber, sys; [p.to_image(resolution=200).save(f'my/scan/{n}.png') for n, p in enumerate(pdfplumber.open(sys.argv[1]).pages, 1)]" my/inbox/FILE
    ```
-2. Write the lines into a CSV in `my/inbox`. The first row says where it comes from: `Typed from a scan by Claude: Everyday account`.
+2. Write the lines into a CSV in `my/inbox`. The first row says where it comes from: `Typed from a scan: Everyday account`.
    The second row is the header: `Typed date,Typed text,Typed amount,Typed balance`. No file of a bank has this header. Write a balance only where the scan prints one. Never calculate it.
-3. Make a `csv` reader with these `columns`, with `"skip_rows": 1` and `"detect": ["Typed from a scan by Claude: Everyday account"]`.
+3. Make a `csv` reader with these `columns`, with `"skip_rows": 1` and `"detect": ["Typed from a scan: Everyday account"]`.
 4. If the scan prints no balance on the first and the last line, use `--balance` with the printed closing balance, and `--period`. Then
    `opening` in the test must be equal to the printed opening balance. If it is not, you read a number wrong. Look again.
 5. If you cannot read a number, ask the user. After the CSV is read, take the PDF out: `./sidon setup answer '{"leave_out": ["FILE"]}'`.

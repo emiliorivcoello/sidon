@@ -46,4 +46,4 @@ Do you share your own version as a separate product? Then give it another name a
 Sidon installs these free Python packages. They have their own licenses, and Sidon does not contain their files: cryptography (Apache 2.0 or BSD), openpyxl (MIT),
 pdfplumber (MIT) and tzdata (Apache 2.0), with the packages that they need.
 
-GitHub, Claude and other product names belong to their owners. They did not make Sidon.
+GitHub and all other product names belong to their owners. They did not make Sidon.
