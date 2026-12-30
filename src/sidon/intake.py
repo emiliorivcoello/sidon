@@ -77,7 +77,7 @@ def check(home: Home, account: dict[str, Any], statement: Statement, path: Path 
     if path and account["kind"] in ("bank", "card") and (lost := missing_pair(path, statement, currency, is_liability(account), spec)):
         out.append(lost)
     if path and account["kind"] in MARKET_KINDS and (spec or {}).get("totals") is not False:
-        text, sure = moves.wrong(path, statement, currency)
+        text, sure = moves.wrong(path, statement, currency, spec)
         out += [text] if sure else []
     if account["kind"] in ("loan", "mortgage") and (statement.opening or 0) < 0:
         out.append(f"The loan would start with {money.show(statement.opening or 0, currency)}, so the lender would owe the user money. "
@@ -250,7 +250,7 @@ def _keep(home: Home, path: Path, key: str, spec: dict[str, Any], account: dict[
     if "-" not in key:  # In a file with 2 accounts, nothing shows which account a limit or a rate belongs to.
         record["details"] = _details(home, path, account, record, spec)
     if account["kind"] in MARKET_KINDS:
-        record["moves"] = moves.wrong(path, statement, home.currency)[0] if spec.get("totals") is not False else ""
+        record["moves"] = moves.wrong(path, statement, home.currency, spec)[0] if spec.get("totals") is not False else ""
     kept = home.files / account["id"] / f"{key}{path.suffix.lower()}"
     kept.parent.mkdir(parents=True, exist_ok=True)
     if not kept.exists():

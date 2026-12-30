@@ -26,7 +26,7 @@ LISTS = ("detect", "ignore", "date_formats", "period_formats")
 OPTIONS = {"id", "account", "type", "detect", "date_formats", "month_names", "decimal", "amount_means", "balance_means", "cr_means", "shares_file", "hints", "columns"}
 CSV_ONLY = {"types", "skip_rows", "header", "delimiter", "encoding", "ignore"}
 PDF_ONLY = {"period", "period_formats", "days", "opening", "closing", "line", "sections", "start_after", "stop_at", "text_continues", "sign_from_balance", "holdings",
-            "date_once_per_day", "row_tolerance", "totals", "near", "number", "money_out"}  # fmt: skip
+            "date_once_per_day", "row_tolerance", "totals", "near", "number", "money_out", "only"}  # fmt: skip
 
 
 def load_readers(home: Home) -> dict[str, dict[str, Any]]:

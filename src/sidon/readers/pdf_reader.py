@@ -122,6 +122,8 @@ def read(path: Path, spec: dict[str, Any], currency: str) -> Statement:
     closing = _printed(text, spec, "closing", currency)
     found = _column_lines(path, spec, currency, start, end) if spec["type"] == "pdf-columns" else _text_lines(text, spec, currency)
     lines = _lines(found, spec, currency, start, end)
+    if spec.get("only"):  # The table has purchases of shares too, and only the new money counts.
+        lines = [x for x in lines if x.hint == spec["only"]]
     if first_break(lines, opening):
         lines = in_order(lines, opening)
     if day := first_break(lines, opening):

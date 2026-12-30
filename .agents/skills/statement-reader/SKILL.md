@@ -160,6 +160,9 @@ The patterns are Python regular expressions. In JSON, write each `\` two times.
   makes the growth wrong.
 - Many statements print only sums, such as "Contributions 500.00". Read these rows too: give their part `"no_date": true`, and they get the last day of the period. Do not
   read a sum of the year or a "Total" of rows that you read already. `money_out` is a pattern for rows that go out without a minus, such as `"withdrawal"`.
+- A broker can print 1 table with purchases and deposits, and 2 columns for the amounts. Use `pdf-columns`, give the deposits, withdrawals, transfers and reversals the hint
+  `transfer`, and add `"only": "transfer"`. Sidon still reads every row, and checks that they lead from the cash at the start to the cash at the end.
+- If a statement prints the sum and also a list with days, read the list. A statement for 3 months has deposits in each of them.
 - If `./sidon read` says that the summary prints another sum of new money, correct the reader. If it gives `look`, the statement talks about new money and the reader finds
   none. Look at the file. Correct the reader, take the statement back with `./sidon statements`, and read it again. If the row is about something else, add `"totals": false`.
 - An investment has no check of its lines, because its value also moves without them. Compare each line with the statement yourself.
