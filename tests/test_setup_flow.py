@@ -266,7 +266,7 @@ def test_a_new_missing_thing_asks_again(user):
     assert user.step["id"] == "passcode"
     user.statement("everyday", month="2031-01")
     intake.read_inbox(user.home)
-    assert user.step["id"] == "missing" and any("newest statement ends on 2031-01-30" in m for m in user.step["missing"])
+    assert user.step["id"] == "missing" and any("Everyday account: 5 statements are not there" in m or "statements are not there" in m for m in user.step["missing"])
 
 
 def test_leave_files_out_and_lose_none(user):

@@ -51,6 +51,11 @@ The newest version is first. Each version says if Sidon calculates any number in
 - Sidon knows an account by the last 4 digits also when the statement prints the full number. The number of another account in a transfer does not count. If a bank
   statement shows another number than the account has, Sidon asks you.
 - For a file without a balance, Sidon asks which balance the bank showed at the time of the download. A balance from another moment does not fit the lines.
+- Sidon checks each month if the statement of each account is there. It learns how often each account gets one, so a card is late after 1 month, and a retirement
+  plan with 1 statement each quarter is not. If one is not there, Sidon asks: did you forget it, does it come later, or is the account closed? It also asks if you
+  opened a new account. A month closes only when each question has an answer. The tab Analysis shows the list for each month.
+- If the balance is the same before and after a forgotten statement, Sidon finds the hole now. It also says when a value that you type is old, when a closed account
+  still has a balance, and when a closed account has a new statement.
 - The setup refuses a type of account that does not exist, such as the name of a bank, and shows the types. The date of a new account counts now.
 
 **Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one. The net worth

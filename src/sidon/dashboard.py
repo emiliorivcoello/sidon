@@ -23,6 +23,7 @@ from . import (
     interview,
     labels,
     money,
+    monthly,
     regular,
     runs,
 )
@@ -73,10 +74,13 @@ class Page:
         #: The last day that the statements of each account cover, and what each investment held on the last day of a statement.
         self.reach: dict[str, str] = {}
         self.held: dict[str, dict[str, list[tuple[str, int]]]] = defaultdict(dict)
-        for s in intake.store(home).values():
+        self.statements = list(intake.store(home).values())
+        for s in self.statements:
             self.reach[s["account"]] = max(s["end"], self.reach.get(s["account"], ""))
             if s.get("holdings"):
                 self.held[s["account"]][s["end"]] = s["holdings"]
+        #: The last day for which the user said that the bank sends no statement.
+        self.quiet = {i: monthly.silent(home, i) for i in self.accounts}
         self.starts = {i: _first_full_month(a) for i, a in self.accounts.items() if a.get("opening")}
         # A typed value can be years old. It adds no empty months in front of the first statement.
         base = [i for i in self.starts if i in self.reach] or list(self.starts)
@@ -159,7 +163,7 @@ class Page:
         missing data asks if it is closed."""
         mine = {i: a for i, a in self.accounts.items() if not (spending and a["kind"] in MARKET_KINDS)}
         out = [f"{a['name']}: the statements reach {day_name(self.reach[i])}." for i, a in mine.items()
-               if i in self.reach and self.reach[i] < last_day(month) and days_apart(self.reach[i], last_day(month)) <= ASLEEP and not a.get("closed")]  # fmt: skip
+               if i in self.reach and max(self.reach[i], self.quiet[i]) < last_day(month) and days_apart(self.reach[i], last_day(month)) <= ASLEEP and not a.get("closed")]  # fmt: skip
         return out + [g["text"] for g in self.missing if g["type"] == "gap" and g["account"] in mine and of(g["from"]) <= month <= of(g["to"])]
 
 
@@ -619,7 +623,17 @@ def _analysis(page: Page, month: str) -> str:
     out += _card("What Sidon sees", found, "wide tips")
     if not written and month != page.now:
         out += _card("Notes", '<p>There are no notes for this month yet. Say to your assistant: "Write the analysis of ' + name(month) + '".</p>', "wide")
+    if month < page.now:
+        out += _accounts(page, month)
     return f'<div class="grid">{out}</div><h2 class="systems">The 2 systems</h2>{_check(page, month)}'
+
+
+def _accounts(page: Page, month: str) -> str:
+    """Each account with the state of its statement, so that nobody forgets one."""
+    look = {monthly.HERE: ("same", "Here"), monthly.MISSING: ("missing", "Missing"), monthly.LATER: ("missing", "Comes later"), monthly.NONE: ("", "No statement"), monthly.CLOSED: ("", "Closed")}
+    rows = [f'<div class="row"><span>{escape(r["name"])}<small>{escape(r["note"])}</small></span><span class="chip {look[r["state"]][0]}">{look[r["state"]][1]}</span></div>'
+            for r in monthly.look(page.home, month, page.statements)]  # fmt: skip
+    return _card(f"Your accounts in {name(month)}", _rows(rows), "wide") if rows else ""
 
 
 def _check(page: Page, month: str) -> str:

@@ -14,7 +14,8 @@ On Windows, use `sidon.cmd` in place of `./sidon`.
    ```
    If the last command shows another commit than the one before it, this session does not have the newest data. Ask the user to merge
    that branch first. Then get it with `git pull`.
-2. Run `./sidon status`. `warnings` and `next` say what to do first.
+2. Run `./sidon status`. `warnings` and `next` say what to do first. Read each line of `missing` to the user: a forgotten statement, an old value or a
+   closed account. These are questions for the user, so never answer them yourself.
 3. If `next` is `sidon open`, or if a `vault/` folder exists, run `./sidon open`. It never replaces work that is not saved.
 4. If `my/notes.md` exists, read it. It holds the wishes of the user.
 5. Choose the skill in this table. Read its file `.agents/skills/NAME/SKILL.md` from start to end before you act, also if your program does not show it:

@@ -162,6 +162,6 @@ def test_an_old_card_and_a_quarterly_fund_do_not_stop_the_forecast(look):
     assert forecast.make(page, "2031-07")["amount"] == 43_000
     # The value of the fund can still change in May. The card is only in the list of missing data, with a question.
     assert page.not_complete("2031-05") == ["Example Retirement: the statements reach 31 Mar 2031."] and page.not_complete("2031-05", spending=True) == []
-    assert [g["text"] for g in page.missing if g["name"] == "Old card"] == ["Old card: the newest statement ends on 2031-01-05. Add a newer one. If the account is closed, tell your assistant."]
+    assert [g["text"] for g in page.missing if g["name"] == "Old card"] == ["Old card: 5 statements are not there, from 6 Jan 2031 to about 5 Jun 2031. Did you forget them, do they come later, or is the account closed?"]
     # A card that is only a few weeks late keeps its month open.
     assert page.not_complete("2031-02", spending=True) == ["Old card: the statements reach 5 Jan 2031."]

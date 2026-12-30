@@ -309,7 +309,7 @@ def test_coverage_of_each_account(bank):
     put(bank, JAN)
     intake.read_inbox(bank)
     [old] = [m for m in intake.coverage(bank) if m["account"] == "everyday"]
-    assert old["type"] == "old" and "newest statement ends on 2031-01-31" in old["text"]
+    assert old["type"] == "old" and "5 statements are not there, from 1 Feb 2031 to about 30 Jun 2031" in old["text"]
     bank.update_account("everyday", closed=True)
     bank.update_account("card", source="manual")
     assert [(m["account"], m["type"]) for m in intake.coverage(bank)] == [("card", "no-balance")]

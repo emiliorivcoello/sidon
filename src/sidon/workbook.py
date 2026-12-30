@@ -29,7 +29,8 @@ TABS = ("Balances", "One-Time Expenses", "Cash Flow", "Recurring Expenses", "Sum
 LONG = ("Transactions", "Ledger")
 #: Form 14 of a spreadsheet: the program shows a date as the computer of the user writes dates.
 DATE = "mm-dd-yy"
-HEAD, HEAD_FILL = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="1F4E79")
+HEAD, HEAD_FILL, HEAD_PLACE = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="1F4E79"), Alignment(wrap_text=True, vertical="top")
+LEFT = Alignment(horizontal="left")
 
 
 def put(cell: Cell, value: Any) -> None:
@@ -73,9 +74,9 @@ def write(home: Home) -> Path:
                 cell = sheet.cell(n, column)
                 put(cell, x)
                 if n == 1:
-                    cell.font, cell.fill, cell.alignment = HEAD, HEAD_FILL, Alignment(wrap_text=True, vertical="top")
+                    cell.font, cell.fill, cell.alignment = HEAD, HEAD_FILL, HEAD_PLACE
                 elif isinstance(x, date):
-                    cell.number_format, cell.alignment = DATE, Alignment(horizontal="left")
+                    cell.number_format, cell.alignment = DATE, LEFT
                 elif column in amounts:
                     cell.number_format = number
         for column in range(1, len(header) + 1):

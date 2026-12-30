@@ -50,7 +50,7 @@ def page(home):
     return home.dashboard.read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("args", [{"command": "refresh"}, {"command": "close", "month": "2031-06"}])
+@pytest.mark.parametrize("args", [{"command": "refresh"}, {"command": "close", "month": "2031-06", "accounts": '{"card": "later", "new": "no"}'}])
 def test_both_systems_run_at_each_refresh_and_each_close(ready, args, capsys):
     cli.cmd_refresh(ready, Namespace(**args))
     started, finished = runs.log(ready)

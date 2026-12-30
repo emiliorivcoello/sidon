@@ -13,7 +13,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from . import interview, money, printed
+from . import interview, money, monthly, printed
 from .home import MARKET_KINDS, Home, SidonError, is_liability, read_json, write_json
 from .months import day_name, day_shift
 from .readers import ReadError, find_readers, load_readers, read_with
@@ -362,22 +362,26 @@ def coverage(home: Home) -> list[dict[str, Any]]:
     own_start = home.load("setup").get("openings", {})
     out = []
     for account in home.load("accounts"):
+        mine = sorted((r for r in records.values() if r["account"] == account["id"]), key=lambda r: (r["start"], r["end"]))
         if account.get("closed"):
+            if strange := monthly.after_the_end(account, mine, lambda v: money.show(v, home.currency)):
+                out.append({"account": account["id"], "name": account["name"], "type": "closed", "text": strange})
             continue
         if account["source"] == "manual":
-            typed = [b for b in home.load("balances") if b["account"] == account["id"]]
+            typed = [b["date"] for b in home.load("balances") if b["account"] == account["id"]]
             if not typed:
                 out.append({"account": account["id"], "name": account["name"], "type": "no-balance",
                             "text": f"{account['name']}: type a balance."})  # fmt: skip
+            elif ask := monthly.old_value(home, account, typed, day_shift(today, -monthly.WAIT)):
+                out.append({"account": account["id"], "name": account["name"], "type": "old-value", "text": ask})
             continue
-        mine = sorted((r for r in records.values() if r["account"] == account["id"]), key=lambda r: (r["start"], r["end"]))
         if not mine:
             out.append({"account": account["id"], "name": account["name"], "type": "no-statement",
                         "text": f"{account['name']}: there is no statement yet."})  # fmt: skip
             continue
         if early := _too_early(account, mine, own_start):
             out.append(early)
-        reach, closing = mine[0]["end"], mine[0]["closing"]
+        reach, closing, lost = mine[0]["end"], mine[0]["closing"], monthly.overdue(home, account, mine)
         for r in mine[1:]:
             # Days without a line are not a gap when the next file opens with the last balance.
             joined = closing is not None and r["opening"] == closing
@@ -386,16 +390,17 @@ def coverage(home: Home) -> list[dict[str, Any]]:
                 out.append({"account": account["id"], "name": account["name"], "type": "gap",
                             "from": first, "to": last,
                             "text": f"{account['name']}: no statement covers {first} to {last}."})  # fmt: skip
+                lost = [x for x in lost if not first <= x[0] <= last]
             elif r["start"] == day_shift(reach, 1) and None not in (closing, r["opening"]) and not joined and account["kind"] not in MARKET_KINDS:
                 out.append({"account": account["id"], "name": account["name"], "type": "break", "from": r["start"], "to": r["start"],
                             "text": f"{account['name']}: the statement from {r['start']} opens with {money.show(r['opening'], home.currency)}, but the one before it "
                                     f"closed with {money.show(closing, home.currency)}. One of the 2 can belong to another account."})  # fmt: skip
             if r["end"] >= reach:
                 reach, closing = r["end"], r["closing"]
-        if reach < day_shift(today, -45):
-            out.append({"account": account["id"], "name": account["name"], "type": "old",
-                        "from": day_shift(reach, 1), "to": today,
-                        "text": f"{account['name']}: the newest statement ends on {reach}. Add a newer one. If the account is closed, tell your assistant."})  # fmt: skip
+        # The balance before and after the hole is the same, but the bank sends a statement for each month.
+        for kind, some in (("gap", [x for x in lost if x[0] <= reach]), ("old", [x for x in lost if x[0] > reach])):
+            if some:
+                out.append({"account": account["id"], "name": account["name"], "type": kind, "from": some[0][0], "to": some[-1][1], "text": monthly.text(account, some)})
     for name, text in sorted(problems(home).items()):
         if text.startswith(NO_READER) and _has_reader(home, home.inbox / name):
             text = "There is a reader for it now. Run `sidon read`."

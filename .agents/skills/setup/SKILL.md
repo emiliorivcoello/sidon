@@ -162,7 +162,7 @@ Show the list: the name, the amount in `shown`, the date, and "you owe" for a de
 1. Run `./sidon refresh`. `tracker`, `books` and `comparison` must all say `done`.
 2. Look at the categories before you show the page. Sidon chooses many of them itself. Follow "Categories" in the skill `monthly-update` for the rest.
 3. Look at the differences. `TIMING` is normal. For `ERROR`, use the skill `reconcile`.
-4. Run `./sidon close YYYY-MM` for the newest complete month. From then on, Sidon warns when a later month is not closed.
+4. Run `./sidon close YYYY-MM` for the newest complete month. It asks about the state of each account first. Follow "Close the month" in the skill `monthly-update`. From then on, Sidon warns when a later month is not closed.
 5. Write the first notes for the tab **Analysis**. Follow "Notes for the month" in the skill `monthly-update`.
 6. Show the result:
    - On a computer, open `my/dashboard.html` in the browser.

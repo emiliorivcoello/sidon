@@ -25,6 +25,7 @@ from . import (
     labels,
     migrate,
     money,
+    monthly,
     passcode,
     publish,
     runs,
@@ -190,6 +191,12 @@ def cmd_refresh(home: Home, args: argparse.Namespace) -> None:
         month = month_check(args.month)
         if month >= home.today()[:7]:
             raise SidonError(f"{month_name(month)} has not ended yet.")
+        if getattr(args, "accounts", None):
+            monthly.answer(home, month, value(args.accounts))
+        if ask := monthly.questions(home, month):
+            out({"closed": False, "why": f"{month_name(month)} is not closed yet. Sidon must know the state of each account first.", "ask": ask, "accounts": monthly.look(home, month),
+                 "how": monthly.HOW.format(month=month)})  # fmt: skip
+            raise SystemExit(3)
     intake.look_again(home)
     row = runs.run_both(home, args.command, month, getattr(args, "changed", False))
     make(home)
@@ -205,7 +212,8 @@ def cmd_refresh(home: Home, args: argparse.Namespace) -> None:
         result["differences"] = [f"{i['why'].upper()}: {i['text']}" for i in found if not month or i["month"] == month]
         result["open"] = row["open"]
     if month:
-        result["not_complete"] = dashboard.Page(home).not_complete(month)
+        result |= {"closed": all(v == "done" for v in row["systems"].values()), "not_complete": dashboard.Page(home).not_complete(month),
+                   "accounts": {a["name"]: f"{a['state']}. {a['note']}." for a in monthly.look(home, month)}}  # fmt: skip
     out(result)
     if any(v != "done" for v in row["systems"].values()):
         raise SystemExit(3)
@@ -590,6 +598,7 @@ def parser() -> argparse.ArgumentParser:
     add("refresh", cmd_refresh, "Run both systems, compare them, and make the dashboard and the workbook.")
     q = add("close", cmd_refresh, "Close a month: the same as refresh, with a record for the month.")
     q.add_argument("month", help="YYYY-MM")
+    q.add_argument("--accounts", metavar="JSON", help='what the user said about the accounts of this month, such as {"old-card": "closed 2031-06-17", "new": "no"}')
     q.add_argument("--changed", action="store_true", help="also close again each closed month that changed, after the user said yes")
     q = add("review", cmd_review, "List the texts that are not clear, and the categories that Sidon guessed.")
     q.add_argument("--lines", action="store_true", help="show each line with its id")

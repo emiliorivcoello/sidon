@@ -10,7 +10,8 @@ A good day is about 20 days after the end of the month, because then most statem
 
 ## 1. Ask for the files
 
-`./sidon status` shows the accounts and what is `missing`. Ask for everything in one short list:
+`./sidon status` shows the accounts and what is `missing`. Read each line of `missing` to the user. Sidon knows how often each account gets a statement, so
+it names an account when its statement is 7 days late. Ask for everything in one short list:
 
 - The new statements of all accounts with the source `statements`, in 1 place. The order and the file names do not matter. A statement period of a card
   often ends in the middle of a month. Then the month is complete only with the next statement.
@@ -86,9 +87,26 @@ Sidon gives each line a category: first with the rules of the user, then with ge
 
 ## 5. Close the month
 
-Run `./sidon close 2031-06`. Then read the answer:
+Run `./sidon close 2031-06`. A month closes only when Sidon knows the state of each account. If the answer has `"closed": false`, nothing is wrong. Read
+each question in `ask` to the user. Never answer one yourself, and never guess an answer. Give all answers in 1 command:
+
+```
+./sidon close 2031-06 --accounts '{"juniper-card": "later", "old-card": "closed 2031-06-17", "new": "no"}'
+```
+
+| The user says | What you do |
+|---|---|
+| "I forgot it" | Take the file. Run `sort` and `read` again, and then `close` |
+| "It comes later" | `"later"`. The month closes and says that it is not complete. Sidon asks again in the next month |
+| "The bank sends no statement for this time", for example for a card without a purchase | `"none"` |
+| "I closed the account" | `"closed 2031-06-17"`, with its last day. Ask for its last statement too, because the balance must end at 0 |
+| "The value did not change", for an account without statements | `"same"`. For a new value, run `./sidon balance` first |
+| "I have a new account" | Add it with the skill `setup`, "Add an account later". Then `"new": "no"`. When there is no new account, also `"new": "no"` |
+
+Then read the rest of the answer:
 
 - `systems`: `tracker`, `books` and `comparison` must say `done`. If one says `failed`, use the skill `reconcile`. The month is not closed.
+- `accounts` shows the state of each account in this month. The dashboard shows the same list in the tab Analysis.
 - `not_complete`: the statements of these accounts stop before the month ends. Say which lines are still missing. The user can wait, or accept the
   month for now. When the next statement is there, run the same `close` again. It is always possible to close a month again.
 - `differences`: `TIMING` is normal and needs one sentence. `MISSING DATA` needs a file. `ERROR` needs the skill `reconcile`.
