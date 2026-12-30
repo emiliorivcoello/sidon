@@ -64,7 +64,7 @@ def test_a_wide_range_says_that_it_is_a_rough_guess(look, food, rough):
 def test_a_new_user_waits_for_4_months(look, count, good):
     page = look(FOOD[:count], today=f"2031-{count + 1:02d}-05")
     assert bool(forecast.make(page, f"2031-{count + 1:02d}")) is good
-    assert ("Forecast of your spending" in dashboard._overview(page, f"2031-{count:02d}")) is good
+    assert ("Forecast of your spending" in dashboard._cash(page, f"2031-{count:02d}")) is good
 
 
 @pytest.mark.parametrize(("wrong", "size"), [([5, -9, 3], 9), ([1, 2, 3, -4], 4), ([1, 2, 3, 4, 5, 6, 7, 8, -99], 8), (list(range(1, 13)), 11)])
@@ -107,12 +107,12 @@ def test_the_first_forecast_stays_and_gets_a_grade(look, two):
     page = look([*FOOD[:5], 80_000, 90_000], today="2031-07-20")  # June changed, and July is on its way.
     forecast.remember(two, "2031-06")
     assert forecast.read(two) == first and forecast.grade(page, "2031-07") is None
-    seen = dashboard._overview(page, "2031-07")
+    seen = dashboard._cash(page, "2031-07")
     assert "Forecast of your spending in July 2031" in seen and "Spending so far" in seen and "Until 9 Jul 2031" in seen
 
     page = look([*FOOD, 90_000], today="2031-08-05")
     assert forecast.grade(page, "2031-07")["outside"] == 90_000 - 47_700 and forecast.record(page, "2031-07") == (0, 1)
-    seen = dashboard._overview(page, "2031-07")
+    seen = dashboard._cash(page, "2031-07")
     assert "Was the forecast for July 2031 right?" in seen and "above</span>" not in seen and "above the range" in seen
     fact = next(f for f in analysis.facts(page, "2031-07") if "forecast" in f["title"])
     assert fact["title"] == "July 2031 cost $423.00 more than the forecast allows" and fact["text"] == "The forecast was $383 to $477. Groceries went up most: $470.00."

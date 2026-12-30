@@ -9,7 +9,9 @@
   var lists = { month: all("[data-pick-month]"), year: all("[data-pick-year]") }, modes = all("[data-pick-mode]"), mode = "month", tabs = all("[data-pick-tab]"), steps = all("[data-step]");
   var row = doc.querySelector("nav div"), title = doc.getElementById("title"), when = doc.getElementById("when"), updated = when && when.textContent;
   var at = { month: Math.max(0, lists.month.findIndex(function (b) { return b.getAttribute("aria-pressed") === "true"; })), year: lists.year.length - 1 }, tab = 0;
-  var still = matchMedia("(prefers-reduced-motion:reduce)");
+  var still = matchMedia("(prefers-reduced-motion:reduce)"), wide = matchMedia("(min-width:768px)"), lens = "all";
+  // The bar of a phone has no place for the last tab, the Analysis. The Overview opens it and stays marked.
+  var inBar = tabs.filter(function (b) { return !b.classList.contains("side"); }).length;
 
   function yearOf(b) { return (b.dataset.pickMonth || b.dataset.pickYear).slice(0, 4); }
   function show() {
@@ -22,12 +24,16 @@
       if (lists[m].length) lists[m][0].parentNode.hidden = m !== mode;
     });
     modes.forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.pickMode === mode); });
-    tabs.forEach(function (b, n) { b.setAttribute("aria-pressed", n === tab); });
+    var mark = wide.matches || tab < inBar ? tab : 0;
+    tabs.forEach(function (b, n) { b.setAttribute("aria-pressed", n === mark); });
+    // All spending or only the bills. A month without bills has no such choice.
+    all("[data-lens]").forEach(function (e) { e.hidden = e.dataset.lens !== lens; });
+    all("[data-pick-lens]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.pickLens === lens); });
     title.textContent = pick.dataset.name;
     if (when) when.textContent = pick.dataset.when || updated;
     steps[0].disabled = !at[mode]; steps[1].disabled = at[mode] === lists[mode].length - 1;
     steps[0].setAttribute("aria-label", "The " + mode + " before"); steps[1].setAttribute("aria-label", "The next " + mode);
-    row.style.setProperty("--tab-i", tab);
+    row.style.setProperty("--tab-i", mark);
     hide();
   }
   function center(smooth) {
@@ -58,6 +64,8 @@
   ["month", "year"].forEach(function (m) { lists[m].forEach(function (b, n) { b.addEventListener("click", function () { toPeriod(n); }); }); });
   modes.forEach(function (b) { b.addEventListener("click", function () { toMode(b.dataset.pickMode); }); });
   tabs.forEach(function (b, n) { b.addEventListener("click", function () { toTab(n); }); });
+  all("[data-pick-lens]").forEach(function (b) { b.addEventListener("click", function () { lens = b.dataset.pickLens; show(); }); });
+  wide.addEventListener("change", show);
   steps.forEach(function (b, n) { b.addEventListener("click", function () { toPeriod(at[mode] + (n ? 1 : -1)); }); });
   doc.addEventListener("keydown", function (e) {
     if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && /^Arrow(Left|Right)$/.test(e.key)) toPeriod(at[mode] + (e.key === "ArrowLeft" ? -1 : 1));
@@ -79,7 +87,7 @@
 
   // A finger can hold the lens of the tab bar and move it.
   var held = null;
-  function place(e) { var b = row.getBoundingClientRect(); return Math.max(0, Math.min(tabs.length - 1, (e.clientX - b.left) / b.width * tabs.length - 0.5)); }
+  function place(e) { var b = row.getBoundingClientRect(); return Math.max(0, Math.min(inBar - 1, (e.clientX - b.left) / b.width * inBar - 0.5)); }
   if (row) {
     row.addEventListener("pointerdown", function (e) { held = getComputedStyle(row).flexDirection === "row" ? { x: e.clientX } : null; });
     row.addEventListener("pointermove", function (e) {
@@ -141,7 +149,7 @@
   // Hidden amounts. 1 tap hides them. In the locked page, they come back only with Face ID or the passcode.
   var eye = doc.getElementById("eye"), lock = window.sidonLock, off = false, masked = [], sign = doc.querySelector("main").dataset.sign || "";
   var FIGURE = new RegExp("[+\u2212-]?(?:" + sign.replace(/[$.*+?^()|[\]\\]/g, "\\$&") + ")\\s?[\\d.,]*\\d[KM]?|[+\u2212-]?\\d[\\d.,]*\\s?%", "g");
-  function points(s) { return s.replace(/^[+\u2212-]/, "").replace(/\d/g, "\u2022"); }
+  function points(s) { return s.replace(/^(?:[+\u2212-]|[\u2191\u2193] )/, "").replace(/\d/g, "\u2022"); }
   function hideText(s, whole) { return whole ? points(s) : s.replace(FIGURE, points); }
   function amounts(hidden) {
     off = hidden;
@@ -199,11 +207,12 @@
     b.type = "button"; b.id = "face"; draw(); doc.querySelector("footer").appendChild(b);
     b.addEventListener("click", function () { if (lock.ready()) { lock.forget(); draw(); } else lock.add().then(draw); });
   });
-  all("[data-go]").forEach(function (b) {
+  // A card of the Overview opens a tab. A row can also name the card on that tab.
+  all("[data-to]").forEach(function (b) {
     b.addEventListener("click", function () {
-      var to = doc.querySelector("[data-month]:not([hidden]) ." + b.dataset.go), home = to.closest("[data-tab]").dataset.tab;
-      toTab(tabs.findIndex(function (t) { return t.dataset.pickTab === home; }));
-      to.scrollIntoView();
+      var to = b.dataset.go && doc.querySelector("[data-month]:not([hidden]) ." + b.dataset.go);
+      toTab(tabs.findIndex(function (t) { return t.dataset.pickTab === b.dataset.to; }));
+      if (to) to.scrollIntoView();
     });
   });
 

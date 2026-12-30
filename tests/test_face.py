@@ -80,7 +80,8 @@ const out = { errors: [] };
   await p.screenshot({ path: shots + "/hidden.png" });
   await p.reload(); await tap(p, digits); await opened(p);
   out.hidden_after_reload = await amounts(p);
-  for (const tab of ["spending", "worth", "portfolio", "analysis"]) { await p.tap(`[data-pick-tab=${tab}]`); out["hidden_" + tab] = await amounts(p); }
+  for (const tab of ["cash", "spending", "worth", "portfolio"]) { await p.tap(`[data-pick-tab=${tab}]`); out["hidden_" + tab] = await amounts(p); }
+  await p.tap("[data-pick-tab=overview]"); await p.locator("[data-tab=overview] .all:visible").tap(); out.hidden_analysis = await amounts(p);
   await p.tap("#eye"); await p.waitForSelector("#pin");
   await p.screenshot({ path: shots + "/pin.png" });
   await tap(p, "1111111111", "#pin .pad"); await p.waitForFunction(() => document.querySelector("#pin p").textContent);
@@ -149,7 +150,7 @@ def test_the_wrong_face_opens_nothing(seen):
 def test_hidden_amounts(seen):
     assert seen["before"] > 50
     assert seen["hidden"] == [0, "Show amounts"] and seen["hidden_after_reload"] == 0
-    assert [seen[f"hidden_{t}"] for t in ("spending", "worth", "portfolio", "analysis")] == [0] * 4
+    assert [seen[f"hidden_{t}"] for t in ("cash", "spending", "worth", "portfolio", "analysis")] == [0] * 5
     assert seen["wrong_pin"] == ["Wrong passcode", 0]
     assert seen["shown_with_passcode"] and seen["shown_with_face"]
 

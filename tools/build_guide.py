@@ -83,7 +83,7 @@ def few(found: Image.Image, count: int) -> Image.Image:
 def small(folder: Path, end: str) -> None:
     """Fewer colors make a small file. The pictures have flat colors, so nobody sees the difference."""
     for path in sorted(folder.glob("*.png")):
-        if path.stem == "phone-worth" or path.stem.startswith("film-"):  # Only the moving picture shows it.
+        if path.stem in ("phone-cash", "phone-worth") or path.stem.startswith("film-"):  # Only the moving picture shows it.
             continue
         with Image.open(path) as picture:
             less = picture.convert("RGB").quantize(palette=few(picture, 256), dither=Image.Dither.FLOYDSTEINBERG)
@@ -94,7 +94,7 @@ def tour(folder: Path, end: str) -> None:
     """A short moving picture for the README: the opening, and then each part of the page."""
     film = sorted(folder.glob("film-*.png"))
     parts = [(path, 50) for path in film[:-1]] + [(film[-1], 1800)]
-    parts += [(folder / f"phone-{name}.png", 2000) for name in ("spending", "worth", "portfolio", "analysis", "hidden")]
+    parts += [(folder / f"phone-{name}.png", 2000) for name in ("cash", "spending", "worth", "portfolio", "analysis", "hidden")]
     # The film has 1 list of colors for all its pictures. Most of a picture is soft light, so the logo gets extra room in the list.
     colors = Image.new("RGB", (PHONE[0] * 4, PHONE[1] * 2))
     for n, path in enumerate([film[len(film) * n // 4] for n in range(4)] + film[-1:]):

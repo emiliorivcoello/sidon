@@ -36,7 +36,9 @@ def test_the_page_shows_nothing_and_opens_again(ready):
     assert publish.unlock(page, PASSCODE, CODE) == html
     assert {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()} == guard.PUBLISHED
     shell = re.sub(r'(<script id="sealed"[^>]*>)[^<]+', r"\1", page)
-    private = words(html) - words((publish.ASSETS / "lock.html").read_text(encoding="utf-8")) - words(design.css())
+    # A word that is also a part of the code of the lock screen, such as "Property" in "setProperty", says nothing.
+    own = (publish.ASSETS / "lock.html").read_text(encoding="utf-8") + design.css()
+    private = {w for w in words(html) if w not in own}
     assert len(private) > 20
     everything = shell + "".join((root / n).read_text(encoding="utf-8") for n in guard.PUBLISHED if not n.endswith((".png", ".html")))
     assert not [w for w in private if w in everything]
