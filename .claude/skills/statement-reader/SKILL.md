@@ -117,11 +117,15 @@ An option with a wrong name, or an option of another type, stops the reader with
 The patterns are Python regular expressions. In JSON, write each `\` two times.
 
 - `period` needs the groups `start` and `end`. The end must have a year. `period_formats` is for a period with another date format than the lines.
+- `days`: for a statement that prints only the last day and the number of days, such as `"Days in billing period: (?P<days>\\d+)"`. Then `period` needs
+  only the group `end`.
 - `opening` and `closing` need the group `amount`. Take the sign, the brackets or a CR mark into the group. The first place in the file counts. If each page prints
   "Carried forward", start the pattern of `closing` with `(?s:.*)`. Then the last place counts.
 - `line` needs the groups `date`, `text` and `amount`. You can add `posted` and `balance`. With `balance`, Sidon checks every line.
 - `sections`: the parts of the statement that hold lines. Each part has `start` and `stop`. Add `"sign": -1` or `"sign": 1` when the title gives
   the sign, such as "Payments". Add `"hint"` when all its lines are of one kind. For only one part, you can use `start_after` and `stop_at`.
+  A part whose rows look different can have its own `"line"`. `"no_date": true` is for interest or fees without a date: they count on the last day of the
+  period. `"text"` puts a word before the text, such as `"Check"` for a part that prints only the numbers of the checks.
 - `text_continues`: `true` when a long text goes on in the next row. Then `stop` must end the section before a page footer.
 - `sign_from_balance`: `true` when the amounts have no sign, but each line has a balance. It needs `opening`.
 - `cr_means`: for amounts with CR or DR, also in a CSV. On a bank account, CR is `"plus"`. On a card, CR is `"minus"`.

@@ -131,6 +131,26 @@ def test_sections_give_the_sign_and_the_hint(read):
     assert changes_of(found) == [-5000, 2000, -500] and found.gap() == 0 and [x.hint for x in found.lines] == ["payment", "", ""]
 
 
+def test_a_part_with_its_own_rows(read):
+    """Checks have the number first, and interest has no date."""
+    rows = [*top("100.00"), [(50, "Checks")], [(50, "1021 05/01/2031 30.00")], [(50, "Purchases")], [(50, "06/01/2031 Shop 20.00")],
+            [(50, "Interest")], [(50, "Interest on purchases 1.50")], [(50, "Interest on cash 0.00")], [(50, "Closing 48.50")]]  # fmt: skip
+    number, no_date = r"^(?P<text>\d{4}) (?P<date>\S+) (?P<amount>[\d.]+)$", r"^(?P<text>Interest .+) (?P<amount>[\d.]+)$"
+    sections = [{"start": "^Checks", "sign": -1, "line": number, "text": "Check"}, {"start": "^Purchases", "sign": -1},
+                {"start": "^Interest$", "stop": "^Closing", "sign": -1, "hint": "interest", "line": no_date, "no_date": True}]  # fmt: skip
+    found = read(rows, sections=sections)
+    assert [(x.date, x.change, x.text) for x in found.lines] == [("2031-01-05", -3000, "Check 1021"), ("2031-01-06", -2000, "Shop"), ("2031-01-31", -150, "Interest on purchases")]
+    assert found.gap() == 0 and found.lines[2].hint == "interest"
+
+
+def test_only_the_last_day_and_the_number_of_days(read):
+    rows = [[(50, BANK)], [(50, "Last day 17/03/2031")], [(50, "Days in period: 28")], [(50, "Opening 100.00")], [(50, "20/02/2031 Shop -20.00")], [(50, "Closing 80.00")]]
+    found = read(rows, period=r"Last day (?P<end>\S+)", days=r"Days in period: (?P<days>\d+)")
+    assert (found.start, found.end, found.gap()) == ("2031-02-18", "2031-03-17", 0)
+    with pytest.raises(ReadError, match="number of days"):
+        read(rows, period=r"Last day (?P<end>\S+)", days=r"Days in cycle: (?P<days>\d+)")
+
+
 def test_the_sign_comes_from_the_balance(read):
     pattern = r"^(?P<date>\S+) (?P<text>.+?) (?P<amount>[\d.]+) (?P<balance>[\d.]+)$"
     rows = simple("05/01/2031 Shop 30.00 70.00", "06/01/2031 Pay 10.00 80.00")

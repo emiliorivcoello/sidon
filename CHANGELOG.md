@@ -19,6 +19,8 @@ The newest version is first. Each version says if Sidon calculates any number in
   If only 1 of the 2 texts says that it is a transfer, Sidon asks you.
 - Sidon finds a slow transfer. The 2 sides can be 10 days apart if the texts are clear, and not only 5 days.
 - A refund from a shop to your bank account lowers your spending. Before, it was income.
+- Sidon reads more statements without help: statements with a title for each kind of line and no plus or minus, a list of checks, interest without
+  a date, a reward on each row, a loan without transactions, and a card that prints only the last day. A file still counts only if it is right to the cent.
 
 **Numbers:** Income and spending can change for a purchase or a salary that looked like a transfer, for a transfer that needed 6 to 10 days, and for
 a refund to a bank account. The balance of an account with typed values and statements comes from the statements for their time. No other number that
