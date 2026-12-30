@@ -104,7 +104,7 @@ summary.fall{cursor:pointer;list-style:none}summary.fall::-webkit-details-marker
 .ask>i{display:grid;place-items:center;width:36px;height:36px;border-radius:var(--r-medium);font-style:normal;font-size:var(--t-lead);line-height:1}.ask.watch>i{background:var(--warn-wash)}.ask.error>i{background:var(--bad-wash)}.ask.idea>i{background:var(--idea-wash)}
 
 /* 8b. What changed most: the category, and 1 or 2 changes in columns. */
-.move{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,max(72px,26cqw));align-items:center;gap:2px 8px;min-height:44px;padding:8px 0;border-top:1px solid var(--line);font-size:var(--t-text);font-weight:600}.one .move{grid-template-columns:minmax(0,1fr) max(72px,34cqw)}.move>:first-child{font-weight:500}.move>:not(:first-child){text-align:right}.move.long>:first-child{grid-column:1/-1}.move.long:not(.one *){grid-template-columns:1fr 1fr}
+.move{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,max(72px,26cqw));align-items:center;gap:2px 8px;min-height:44px;padding:8px 0;border-top:1px solid var(--line);font-size:var(--t-text);font-weight:600}.one .move{grid-template-columns:minmax(0,1fr) max(72px,34cqw)}.move>:first-child{font-weight:500}.move>:not(:first-child){text-align:right}.move.long>:first-child{grid-column:1/-1}.move.long:not(.one *){grid-template-columns:repeat(2,minmax(0,1fr))}.move.long .num{font-size:max(var(--t-small),min(var(--t-text),5.2cqw))}
 .names{min-height:0;border-top:0;font-size:var(--t-small);font-weight:500;color:var(--text3)}.names+.move{border-top:1px solid var(--line)}
 
 /* 8c. The switch above the spending. */
