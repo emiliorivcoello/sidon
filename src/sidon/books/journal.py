@@ -337,15 +337,17 @@ def revalue(real: chart.Real, posted: list[Entry], typed: list[dict[str, Any]],
 
 def report(entries: list[Entry], accounts: dict[str, chart.Real]) -> dict[str, Any]:
     if not entries and not accounts:
-        return {"balances": {}, "months": {}, "changes": {}, "lines": {}, "growth": {}, "entries": [], "trial_balance": 0}
+        return {"balances": {}, "months": {}, "changes": {}, "lines": {}, "growth": {}, "accounts": {}, "entries": [], "trial_balance": 0}
     days = [e.booked for e in entries] + [r.opening_day for r in accounts.values()]
     months = between(of(min(days)), of(max(days)))
     # The statement day decides the balance. The day of the transaction decides income and spending.
     moved: dict[str, dict[str, int]] = defaultdict(lambda: dict.fromkeys(months, 0))
     flows: dict[str, dict[str, Any]] = {}
+    shown: dict[str, dict[str, int]] = defaultdict(lambda: dict.fromkeys(months, 0))
     for e in entries:
         for p in e.postings:
             moved[p.account][of(e.booked)] += p.units
+            shown[chart.ONE_SIDE if p.account == chart.CLEARING and e.alone else p.account][of(e.booked)] += p.units
             if p.account == chart.INCOME or p.account.startswith(chart.SPENDING):
                 flow = flows.setdefault(of(e.day), {"income": 0, "spending": defaultdict(int)})
                 if p.account == chart.INCOME:
@@ -376,5 +378,6 @@ def report(entries: list[Entry], accounts: dict[str, chart.Real]) -> dict[str, A
         "balances": balances, "months": dict(sorted(flows.items())), "changes": changes(entries, accounts, months),
         "lines": lines, "growth": growth,
         "in_transit": running.get(chart.CLEARING, still), "entries": [e.to_json() for e in entries],
+        "accounts": {account: dict(zip(months, accumulate(by_month.values()), strict=True)) for account, by_month in shown.items()},
         "trial_balance": sum(p.units for e in entries for p in e.postings),
     }  # fmt: skip

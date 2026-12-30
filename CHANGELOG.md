@@ -31,6 +31,9 @@ The newest version is first. Each version says if Sidon calculates any number in
 - Sidon tells you when the newest statement prints another limit or interest rate than the one that you typed.
 - Sidon asks you about each shop 1 time. Before, each store number was a new text, such as "Example Foods #1234" and "Example Foods #0871".
   It remembers what you said about a shop, and it warns when a rule also fits another shop.
+- The workbook has 3 new tabs. "Transactions" has every transaction with a real date, and you can sort and filter it. "Ledger" says for each entry where the
+  money came from and where it went. "Trial Balance" shows every account of the ledger in each month, with a total that is always 0.
+- The Analysis tab shows how the ledger gets from your starting balances to your net worth.
 - "Your bank accounts cover ... months" counts the interest of a loan 1 time. Before, it was in your spending and in the payment too.
 
 **Numbers:** Income and spending can change for a purchase or a salary that looked like a transfer, for a transfer that needed 6 to 10 days, for

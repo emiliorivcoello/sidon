@@ -93,12 +93,12 @@ def test_the_version(run):
     assert run("--version").out.strip() == __version__
 
 
-def test_setup_makes_a_blank_workbook_with_8_tabs(run, tmp_path):
+def test_setup_makes_a_blank_workbook_with_11_tabs(run, tmp_path):
     assert run("setup").json()["id"] == "track"
     home = Home()
     assert home.path == tmp_path / "my" and home.exists
     book = load_workbook(home.workbook)
-    assert book.sheetnames == ["Balances", "One-Time Expenses", "Cash Flow", "Recurring Expenses", "Summary", "Net Worth Changes", "Accounts", "Portfolio"]
+    assert book.sheetnames == ["Balances", "One-Time Expenses", "Cash Flow", "Recurring Expenses", "Summary", "Net Worth Changes", "Accounts", "Portfolio", "Transactions", "Ledger", "Trial Balance"]
     assert all(sheet.max_row == 1 and sheet["A1"].value for sheet in book)
 
 

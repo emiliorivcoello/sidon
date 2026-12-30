@@ -53,6 +53,6 @@ class Entry:
     def to_json(self) -> dict[str, object]:
         return {
             "day": self.day, "booked": self.booked, "text": self.text, "kind": self.kind,
-            "line": self.line, "statement": self.statement, "flags": self.flags,
+            "line": self.line, "statement": self.statement, "flags": self.flags, "alone": self.alone,
             "postings": [[p.account, p.units] for p in self.postings],
         }  # fmt: skip

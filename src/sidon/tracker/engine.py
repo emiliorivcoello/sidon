@@ -49,7 +49,7 @@ def run(home: Home) -> dict[str, Any]:
         "portfolio": portfolio(accounts, lines, balances, {s["account"] for s in statements}),
         "lines": {x["id"]: {"account": x["account"], "date": x["date"], "booked": x["counts_from"], "month": of(x["date"]),
                             "text": x["text"], "flow": x["flow"], "category": x["category"],
-                            "flags": x["flags"], "alone": x["alone"]} | ({"loan": x["loan"]} if "loan" in x else {}) for x in lines},
+                            "flags": x["flags"], "alone": x["alone"]} | {k: x[k] for k in ("loan", "other") if x.get(k)} for x in lines},
     }  # fmt: skip
     write_json(home.data / "tracker.json", result)
     return result
@@ -171,7 +171,9 @@ def sort_lines(lines: list[dict[str, Any]], accounts: dict[str, Any], rules: dic
         else:
             line["category"] = "Uncategorized"
             line["flags"].append("no rule")
+    owner = {x["id"]: x["account"] for x in lines}
     for line in lines:
+        line["other"] = owner.get(paired.get(line["id"], ""))  # The account that shows the other half of a transfer.
         # Money that left or came in, and no other account of the user shows it.
         line["alone"] = line["category"] == "Transfer" and line["flow"] != 0 and line["id"] not in paired
     return falls

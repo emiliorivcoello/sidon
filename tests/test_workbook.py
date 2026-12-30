@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 the owner of https://github.com/emiliorivcoello/sidon and the contributors
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The workbook: 8 tabs with plain values, and never a formula."""
+"""The workbook: 11 tabs with plain values, and never a formula."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from openpyxl import load_workbook
 from sidon import dashboard, interview, runs, setup_flow, workbook
 from sidon.home import Home, SidonError
 
-TABS = ["Balances", "One-Time Expenses", "Cash Flow", "Recurring Expenses", "Summary", "Net Worth Changes", "Accounts", "Portfolio"]
+TABS = ["Balances", "One-Time Expenses", "Cash Flow", "Recurring Expenses", "Summary", "Net Worth Changes", "Accounts", "Portfolio", "Transactions", "Ledger", "Trial Balance"]
 
 
 def tables(home):
@@ -27,10 +27,10 @@ def no_formula(home):
     with zipfile.ZipFile(home.workbook) as z:
         sheets = [z.read(n).decode() for n in z.namelist() if n.startswith("xl/worksheets/sheet")]
     assert len(sheets) == len(TABS) and not any("<f>" in s or "<f " in s for s in sheets)
-    return all(c.data_type in "sn" for s in load_workbook(home.workbook) for row in s for c in row)
+    return all(c.data_type in "snd" for s in load_workbook(home.workbook) for row in s for c in row)
 
 
-def test_a_blank_workbook_has_8_tabs(home):
+def test_a_blank_workbook_has_11_tabs(home):
     found = tables(home)
     assert all(len(rows) == 1 and rows[0][0] for rows in found.values())
     assert found["Balances"] == [["Month", "Net worth"]] and no_formula(home)
@@ -109,6 +109,7 @@ def test_text_never_becomes_a_formula(home, bad):
     found = tables(home)
     text = bad.replace("\x07", "")  # A spreadsheet cannot hold a control character.
     assert found["Balances"][0][1] == found["One-Time Expenses"][1][1] == found["Recurring Expenses"][1][0] == text
+    assert found["Transactions"][1][1] == found["Transactions"][1][3] == found["Trial Balance"][1][0] == text and found["Ledger"][2][3] == f"Spending: {text}"
     assert no_formula(home)
     if bad[0] in "=+-@":  # The program shows it as text also after the user edits the cell.
         assert load_workbook(home.workbook)["Balances"]["B1"].quotePrefix
