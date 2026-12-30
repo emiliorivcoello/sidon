@@ -12,8 +12,13 @@ The newest version is first. Each version says if Sidon calculates any number in
 - The Analysis tab warns you when money left and no other account shows it.
 - The workbook has a new tab with the same parts for each month.
 - Both systems calculate the new parts in their own way, and Sidon compares them.
+- A purchase or a salary is no longer half of a transfer, only because another account shows the same amount in the same week.
+  If only 1 of the 2 texts says that it is a transfer, Sidon asks you.
+- Sidon finds a slow transfer. The 2 sides can be 10 days apart if the texts are clear, and not only 5 days.
+- A refund from a shop to your bank account lowers your spending. Before, it was income.
 
-**Numbers:** No number that Sidon showed before changes. The parts of the change in net worth are new numbers.
+**Numbers:** Income and spending can change for a purchase or a salary that looked like a transfer, for a transfer that needed 6 to 10 days, and for
+a refund to a bank account. Balances and net worth do not change. The parts of the change in net worth are new numbers.
 
 ## 0.1.0
 

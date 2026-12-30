@@ -5,9 +5,9 @@
 from __future__ import annotations
 
 import pytest
-from conftest import approve, keep
+from conftest import approve, keep, systems
 
-from sidon import setup_flow
+from sidon import guess, setup_flow
 from sidon.tracker import engine
 
 
@@ -107,6 +107,85 @@ def test_a_purchase_does_not_hide_behind_a_card_payment(two):
     keep(two, "card", "2031-06-01", "2031-06-30", 7_000, [("2031-06-11", "Payment received", -7_000)])
     result = run(two)
     assert category(result, "Demo Noodle Bar") == "Uncategorized" and category(result, "Card payment") == "Transfer"
+
+
+@pytest.fixture
+def pair(two):
+    """What both systems say about 2 lines with the same amount, on 2 accounts of the user."""
+
+    def check(out, came, late=2, kind="bank", name="Rainy day"):
+        other = add(two, kind, name)
+        keep(two, "everyday", "2031-06-01", "2031-06-30", 90_000, [("2031-06-10", out, -7_000)])
+        keep(two, other, "2031-06-01", "2031-06-30", 50_000, [(f"2031-06-{10 + late}", came, 7_000 if kind == "bank" else -7_000)])
+        approve(two)
+        guess.fill(two)
+        found = systems(two)
+        assert found.compared["open"] == []
+        ours, theirs = ({x["text"]: (x["category"], x["flags"], x["alone"]) for x in r["lines"].values()} for r in (found.tracker, found.books))
+        assert ours == theirs
+        return ours[out], ours[came], found.tracker["months"].get("2031-06", {"income": 0, "spending": {}})
+
+    return check
+
+
+MOVE = ("Transfer", [], False)
+
+
+@pytest.mark.parametrize("out, came, kind", [
+    ("Example Foods", "Transfer from a friend", "bank"),
+    ("Demo Noodle Bar", "Payment received", "card"),  # Somebody else paid the card, or an account that is not in Sidon.
+])  # fmt: skip
+def test_a_purchase_is_not_half_of_a_move(pair, out, came, kind):
+    first, second, month = pair(out, came, kind=kind)
+    assert sum(month["spending"].values()) == 7_000 and second == ("Transfer", ["other side not seen"], True)
+    assert first[1:] == ([], False)
+
+
+def test_a_salary_is_not_half_of_a_move(pair):
+    first, second, month = pair("Transfer to a friend", "Sample Payroll")
+    assert first == ("Transfer", ["other side not seen"], True) and second == ("Income", [], False) and month["income"] == 7_000
+
+
+def test_a_move_that_only_1_side_shows_is_a_question(pair):
+    first, second, _ = pair("Unknown Place", "Transfer from a friend")
+    assert first == ("Transfer", ["only the other side looks like a transfer"], False) and second == MOVE
+
+
+@pytest.mark.parametrize("out, came, name", [
+    ("Transfer to rainy-day", "Incoming funds", "Rainy day"),  # The text names the other account.
+    ("Transfer 11", "Transfer 12", "Rainy day"),
+])  # fmt: skip
+@pytest.mark.parametrize("late", [6, 10])
+def test_a_slow_move(pair, out, came, name, late):
+    assert pair(out, came, late=late, name=name)[:2] == (MOVE, MOVE)
+
+
+@pytest.mark.parametrize("came, late", [("Transfer 12", 11), ("Incoming funds", 6)])
+def test_too_late_or_not_clear(pair, came, late):
+    assert pair("Transfer 11", came, late=late)[0] == ("Transfer", ["other side not seen"], True)
+
+
+def test_the_near_move_comes_before_the_slow_one(two):
+    add(two, "bank", "Savings")
+    keep(two, "everyday", "2031-06-01", "2031-06-30", 90_000, [("2031-06-03", "Transfer to savings", -7_000), ("2031-06-10", "Transfer to savings", -7_000)])
+    keep(two, "savings", "2031-06-01", "2031-06-30", 0, [("2031-06-11", "From everyday", 7_000)])
+    approve(two)
+    for result in systems(two).tracker, systems(two).books:
+        assert [x["date"] for x in result["lines"].values() if x["alone"]] == ["2031-06-03"]
+
+
+@pytest.mark.parametrize("text, category, flags", [
+    ("Example Foods refund", "Groceries", []), ("Unknown Place REFUND", "Uncategorized", ["no rule"]),
+    ("Tax refund", "Income", ["no rule"]), ("Example Foods", "Income", ["no rule"]),
+])  # fmt: skip
+def test_a_shop_sends_money_back(two, text, category, flags):
+    keep(two, "everyday", "2031-06-01", "2031-06-30", 90_000, [("2031-06-10", text, 500)])
+    approve(two)
+    guess.fill(two)
+    found = systems(two)
+    for result in found.tracker, found.books:
+        assert [(x["category"], x["flags"]) for x in result["lines"].values()] == [(category, flags)]
+    assert found.compared["open"] == [] and found.tracker["months"]["2031-06"]["income"] == (500 if category == "Income" else 0)
 
 
 def test_the_longest_rule_wins_and_a_line_rule_beats_it(two):

@@ -17,7 +17,12 @@ TRANSFER_WORDS = re.compile(
     r"credit card pmt|direct debit payment|loan payment|mortgage payment|standing order to savings)\b",
     re.I,
 )
-PAIR_DAYS = 5
+#: The 2 sides of a move are at most this many days apart. A slow bank needs more, so then both sides must be clear.
+PAIR_DAYS, SLOW_DAYS = 5, 10
+#: A shop sends money back. A tax refund is not from a shop.
+SENT_BACK, TAX = re.compile(r"\b(refund|refunded|reversal|chargeback)\b", re.I), re.compile(r"\btax(es)?\b", re.I)
+#: The user must look at a move when only 1 side shows that it is one.
+HALF_SURE = "only the other side looks like a transfer"
 #: Money only moves in and out of these when the user borrows or pays back.
 BORROWED = ("loan", "mortgage", "other-debt")
 
@@ -141,7 +146,7 @@ def sort_lines(lines: list[dict[str, Any]], accounts: dict[str, Any], rules: dic
             line["category"] = "Income" if earned else "Fees and interest"
         else:
             unsure.append(line)
-    paired = match_transfers(lines, accounts)
+    paired = match_transfers(lines, accounts, guesses)
     for line in unsure:
         if line["category"]:
             continue
@@ -149,7 +154,7 @@ def sort_lines(lines: list[dict[str, Any]], accounts: dict[str, Any], rules: dic
         if says_transfer(line) or (line["flow"] > 0 and accounts[line["account"]]["kind"] in BORROWED):
             line["category"] = "Transfer"
             line["flags"].append("other side not seen")
-        elif line["flow"] > 0 and not debt:
+        elif line["flow"] > 0 and not debt and not sent_back(line):
             line["category"] = "Income"
             if guess != "Income":
                 line["flags"].append("no rule")
@@ -167,22 +172,50 @@ def says_transfer(line: dict[str, Any]) -> bool:
     return bool(TRANSFER_WORDS.search(re.sub(r"[\W_]+", " ", line["text"])))
 
 
-def match_transfers(lines: list[dict[str, Any]], accounts: dict[str, Any]) -> dict[str, str]:
+def sent_back(line: dict[str, Any]) -> bool:
+    """Money from a shop that comes back lowers the spending. It is not income."""
+    return bool(SENT_BACK.search(line["text"])) and not TAX.search(line["text"])
+
+
+def named(text: str, account: dict[str, Any]) -> bool:
+    """Does this text say the name of the account, or of its bank?"""
+    words = re.findall(r"[^\W_]+", text.casefold())
+    for known in (account["name"], account.get("details", {}).get("institution") or ""):
+        part = re.findall(r"[^\W_]+", known.casefold())
+        if part and any(words[n : n + len(part)] == part for n in range(len(words))):
+            return True
+    return False
+
+
+def match_transfers(lines: list[dict[str, Any]], accounts: dict[str, Any], guesses: dict[str, str]) -> dict[str, str]:
     """Find the two sides of a move between the user's own accounts. The answer has the partner of each line."""
     arrived = defaultdict(list)
     for x in lines:
         x["sure"] = x["category"] == "Transfer" or says_transfer(x) or accounts[x["account"]]["kind"] in BORROWED
+        # A text that says what the money was for, such as "pharmacy", is not a move.
+        x["other"] = not x["sure"] and (bool(guesses.get(x["text"])) or bool(SENT_BACK.search(x["text"])))
         if x["category"] in (None, "Transfer") and x["flow"] > 0:
             arrived[x["flow"]].append(x)
-    options = []
+    options, slow, half = [], [], set()
     for a in lines:
         if a["category"] not in (None, "Transfer") or a["flow"] >= 0:
             continue
         for b in arrived[-a["flow"]]:
             days = days_apart(a["date"], b["date"])
-            pays_card = is_liability(accounts[b["account"]]) and "PAYMENT" in f"{a['text']} {b['text']}".upper()
-            if a["account"] != b["account"] and days <= PAIR_DAYS and (a["sure"] or b["sure"] or pays_card):
-                options.append((2 - a["sure"] - b["sure"], days, min(a["date"], b["date"]), a["id"], b["id"]))
+            if a["account"] == b["account"] or days > SLOW_DAYS:
+                continue
+            here, there = accounts[a["account"]], accounts[b["account"]]
+            said = named(a["text"], there) or named(b["text"], here)
+            pays_card = is_liability(there) and "PAYMENT" in f"{a['text']} {b['text']}".upper()
+            loan = here["kind"] in BORROWED or there["kind"] in BORROWED
+            row = (2 - a["sure"] - b["sure"], days, min(a["date"], b["date"]), a["id"], b["id"])
+            if days > PAIR_DAYS:
+                if (a["sure"] and b["sure"]) or (said and (a["sure"] or b["sure"])):
+                    slow.append(row)
+            elif (a["sure"] or b["sure"] or pays_card) and (said or loan or not (a["other"] or b["other"])):
+                options.append(row)
+                if not (said or loan or is_liability(there) or (a["sure"] and b["sure"])):
+                    half.add((a["id"], b["id"]))
     options.sort()
     partner: dict[str, str] = {}
     can = defaultdict(list)
@@ -198,9 +231,15 @@ def match_transfers(lines: list[dict[str, Any]], accounts: dict[str, Any]) -> di
             if free:
                 partner |= {a_id: b_id, b_id: a_id, other: free, free: other}
                 break
+    for *_, a_id, b_id in sorted(slow):
+        if a_id not in partner and b_id not in partner:
+            partner[a_id], partner[b_id] = b_id, a_id
     for x in lines:
         if x["id"] in partner:
+            unclear = x["category"] is None and not x["sure"]
             x["category"] = "Transfer"
+            if unclear and ((x["id"], partner[x["id"]]) in half or (partner[x["id"]], x["id"]) in half):
+                x["flags"].append(HALF_SURE)
     return partner
 
 
