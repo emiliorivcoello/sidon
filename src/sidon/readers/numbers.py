@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 the owner of https://github.com/emiliorivcoello/sidon and the contributors
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The last digits of the account number that a statement prints. Sidon never keeps more digits than these 4."""
+"""The last digits of the account number that a statement prints. Sidon keeps only the last 4. It keeps more of them only for
+2 accounts of the user whose last 4 digits are the same, and then only as many as it takes to tell them apart."""
 
 from __future__ import annotations
 
@@ -22,8 +23,8 @@ STARTS = re.compile(rf"(?:{'|'.join(form for form, _ in (*auto.FULL, *auto.SHORT
 MONEY = re.compile(r"\d[.,]\d{2}(?!\d)")
 
 
-def numbers(rows: list[str]) -> list[str]:
-    """The last digits of each account number above the first transaction, the most frequent one first."""
+def numbers(rows: list[str], keep: int = 4) -> list[str]:
+    """The last digits of each account number above the first transaction, the most frequent one first. `keep`: how many digits."""
     found: Counter[str] = Counter()
     for n, row in enumerate(rows):
         if STARTS.match(row) and MONEY.search(row):
@@ -34,11 +35,28 @@ def numbers(rows: list[str]) -> list[str]:
         whole = [m[1] for m in WHOLE.finditer(row)]
         if not here and not whole and n + 1 < len(rows) and ABOVE.search(row) and (m := BELOW.match(rows[n + 1])):
             whole = [m[1]]
-        here |= {digits[-4:] for w in whole if len(digits := re.sub(r"\D", "", w)) >= 5}
+        here |= {digits[-keep:] for w in whole if len(digits := re.sub(r"\D", "", w)) >= 5}
         found.update(here)
     if not found:  # The first page can print only the label. On the next pages, the number stands below it, and nothing else is in the 2 rows.
-        found.update(digits[-4:] for a, b in zip(rows, rows[1:], strict=False) if re.fullmatch(rf"{LABEL}[\s:.#]*", a, re.I) and re.fullmatch(DIGITS, b, re.I) and len(digits := re.sub(r"\D", "", b)) >= 8)
-    return [n for n, _ in found.most_common()]
+        found.update(digits[-keep:] for a, b in zip(rows, rows[1:], strict=False) if re.fullmatch(rf"{LABEL}[\s:.#]*", a, re.I) and re.fullmatch(DIGITS, b, re.I) and len(digits := re.sub(r"\D", "", b)) >= 8)
+    # 1 row can print the whole number, and another row only its end.
+    return [n for n, _ in found.most_common() if not any(other != n and other.endswith(n) for other in found)]
+
+
+def whole(rows: list[str]) -> str:
+    """All digits that the statement prints of its number, to compare 2 files. Sidon does not save them."""
+    found = numbers(rows, 99)
+    return found[0] if found else ""
+
+
+def differ(a: str, b: str) -> bool:
+    """Are these 2 different accounts? One of them can be only the end of the other one."""
+    return bool(a and b) and not a.endswith(b) and not b.endswith(a)
+
+
+def apart(mine: str, others: list[str]) -> str:
+    """The last 4 digits, or as many as it takes to tell this number from the others."""
+    return next((mine[-n:] for n in range(4, len(mine) + 1) if not any(differ(mine, o) and o.endswith(mine[-n:]) for o in others)), mine)
 
 
 def number(rows: list[str]) -> str:

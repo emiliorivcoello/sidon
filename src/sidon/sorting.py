@@ -21,7 +21,7 @@ from .home import LIABILITY_KINDS, MARKET_KINDS, Home, SidonError, write_json
 from .months import day_name
 from .readers import ReadError, auto, csv_reader, find_reader, load_readers, pdf_reader, read_with
 from .readers.dates import parse_date
-from .readers.numbers import MONEY, STARTS, number, numbers
+from .readers.numbers import MONEY, STARTS, apart, differ, number, numbers
 
 #: Words that a statement of each kind prints. They are general words, and never the name of a company.
 WORDS = {
@@ -51,10 +51,15 @@ class Look:
     head: list[str] = field(default_factory=list)  # The first rows, before the transactions. In a CSV file, the names of the columns.
     above: list[str] = field(default_factory=list)  # The rows of a CSV file above the names of the columns, such as the name of the account.
     rest: str = ""  # Everything before and after the transactions, because a payment can name another account.
-    ends: list[str] = field(default_factory=list)  # The last digits of the account number. A transfer names another account, so it does not count.
+    numbers: list[str] = field(default_factory=list)  # The numbers of the account. A transfer names another account, so it does not count.
     first: str = ""
     last: str = ""
     problem: str = ""
+
+    @property
+    def ends(self) -> list[str]:
+        """The last 4 digits of each number."""
+        return list(dict.fromkeys(n[-4:] for n in self.numbers))
 
     @property
     def pdf(self) -> bool:
@@ -121,13 +126,13 @@ def look(path: Path) -> Look:
     if out.pdf:
         before, after = _around(rows)
         out.head, out.rest = before[:10] or after[:10], " ".join(before + after).casefold()
-        out.ends = (numbers(before) or numbers(after) or numbers(rows))[:3]
+        out.numbers = (numbers(before, 99) or numbers(after, 99) or numbers(rows, 99))[:3]
     else:
         out.head = rows[:1]
         for n, row in enumerate(rows[:40]):
             cells = {c.strip().lower() for c in next(csv.reader([row], delimiter=csv_reader._delimiter(row)), [])}
             if len(csv_reader.NAMES & cells) >= 2:
-                out.head, out.above, out.ends = [row], rows[:n], numbers(rows[:n])[:3]
+                out.head, out.above, out.numbers = [row], rows[:n], numbers(rows[:n], 99)[:3]
                 break
     out.first, out.last = _dates(out.text)
     return out
@@ -180,7 +185,7 @@ def same_layout(a: Look, b: Look) -> bool:
     if not a.pdf:
         return a.head == b.head and _titles(a) == _titles(b)
     x, y = _words(a), _words(b)
-    return bool(x and y) and len(x & y) / len(x | y) >= 0.6 and not (a.ends and b.ends and a.ends[0] != b.ends[0])
+    return bool(x and y) and len(x & y) / len(x | y) >= 0.6 and not (a.numbers and b.numbers and differ(a.numbers[0], b.numbers[0]))
 
 
 def kind_of(item: Look) -> str:
@@ -205,6 +210,8 @@ def score(home: Home, account: dict[str, Any], group: list[Look], kind: str) -> 
     details, head, text = account.get("details", {}), " ".join(group[0].above + group[0].head).casefold(), group[0].rest
     if first_bank(home, group[0]) not in ("", details.get("institution", "").casefold()) and "institution" in details:
         return -5  # The first rows name another bank of the user.
+    if group[0].pdf and intake.other_number(home, account["id"], group[0].path):
+        return -5  # Only the last 4 digits are the same.
     names = " ".join(re.sub(r"[\W_]+", " ", p.path.stem.casefold()) for p in group)
     bank, last = details.get("institution", ""), details.get("number", "")
     known = bool(last) and (last[-4:] == _number(group[0]) or (_has(names, last) and not re.fullmatch(r"(?:19|20)\d\d", last)))
@@ -337,6 +344,18 @@ def _known(home: Home, path: Path) -> str:
     return spec["account"] if spec and _agrees(home, path, spec) else ""
 
 
+def _ends_in(item: Look, mark: str) -> bool:
+    return any(n.endswith(mark) for n in item.numbers)
+
+
+def _mark(home: Home, account_id: str, group: list[Look], others: list[Look]) -> str:
+    """The last 4 digits that each file of the group prints. If another account of the user has the same 4, as many digits as it takes."""
+    mine = next((n for n in group[0].numbers if all(_ends_in(p, n[-4:]) for p in group)), "")
+    there = [p.numbers[0] for p in others if p.numbers] + [intake.kept_number(home, a["id"]) for a in home.load("accounts") if a["id"] != account_id]
+    mark = apart(mine, [n for n in there if n]) if mine else ""
+    return mark if all(_ends_in(p, mark) for p in group) else mine[-4:]
+
+
 def _build(home: Home, account_id: str, group: list[Look], others: list[Look], mine: list[Look]) -> str:
     """Make a reader for the group and save it, if it reads every file to the cent. Returns its name.
 
@@ -349,8 +368,8 @@ def _build(home: Home, account_id: str, group: list[Look], others: list[Look], m
     copy = _like(home, paths[0])
     spec = {k: v for k, v in load_readers(home)[copy].items() if k not in ("id", "number")} if copy else auto.build(paths, home.currency, home.today(), *side)
     detect = _detect(group, account.get("details", {}).get("institution", ""))
-    mark = next((n for n in group[0].ends if all(n in p.ends for p in group)), "") if group[0].pdf else ""
-    if not spec or not detect or any(all(w in " ".join(p.text.split()) for w in detect) and (not mark or mark in p.ends) for p in others if p.pdf and group[0].pdf):
+    mark = _mark(home, account_id, group, others) if group[0].pdf else ""
+    if not spec or not detect or any(all(w in " ".join(p.text.split()) for w in detect) and (not mark or _ends_in(p, mark)) for p in others if p.pdf and group[0].pdf):
         return ""
     before = [p.path for p in mine if _known(home, p.path)]
     name, number = account_id, 2
@@ -395,6 +414,8 @@ def sort(home: Home, build: bool = True, account_id: str = "", names: list[str] 
             # The words are the same, but the reader does not read this file to the cent. The bank can have a new layout.
             old.append(path)
             account_of = spec["account"]
+        elif spec and not account_id and intake.other_number(home, spec["account"], path):
+            account_of = ""  # 2 accounts have the same last 4 digits.
         elif spec:
             ready.setdefault(spec["account"], []).append(path.name)
             continue
@@ -420,7 +441,8 @@ def sort(home: Home, build: bool = True, account_id: str = "", names: list[str] 
         days = [d for p in group for d in (p.first, p.last) if d]
         row: dict[str, Any] = {"files": [p.path.name for p in group], "looks_like": kind or "not clear", "first_rows": (group[0].above + group[0].head)[:4]}
         row |= {"from": min(days), "to": max(days)} if days else {}
-        row |= {"number_ends_in": group[0].ends} if group[0].ends else {}
+        near = [p.numbers[0] for p in everything if p not in group and p.numbers]
+        row |= {"number_ends_in": [apart(n, near) for n in group[0].numbers]} if group[0].numbers else {}
         when = f", from {day_name(min(days))} to {day_name(max(days))}" if days else ""
         if account:
             home.account(account)

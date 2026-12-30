@@ -16,8 +16,9 @@ from typing import Any
 from . import interview, money, monthly, printed
 from .home import MARKET_KINDS, Home, SidonError, is_liability, read_json, write_json
 from .months import day_name, day_shift
-from .readers import ReadError, find_readers, load_readers, moves, read_with
+from .readers import ReadError, find_readers, load_readers, moves, pdf_reader, read_with
 from .readers.base import Line, Statement, to_json
+from .readers.numbers import differ, numbers
 from .readers.totals import missing_pair
 
 SUFFIXES = {".pdf", ".csv", ".tsv", ".txt"}
@@ -97,6 +98,63 @@ def check(home: Home, account: dict[str, Any], statement: Statement, path: Path 
     return out
 
 
+def _own_number(path: Path) -> str:
+    """The number of the account, if this PDF prints only 1. Sidon compares it and does not save it."""
+    try:
+        found = numbers([" ".join(r.split()) for r in "\n".join(pdf_reader.page_texts(path)).splitlines()], 99) if path.suffix.lower() == ".pdf" else []
+    except ReadError:
+        return ""
+    return found[0] if len(found) == 1 else ""
+
+
+def kept_number(home: Home, account_id: str) -> str:
+    """The number that the newest statement of this account prints."""
+    mine = sorted(((r["end"], r["file"]) for r in store(home).values() if r["account"] == account_id and r["file"].lower().endswith(".pdf")), reverse=True)
+    return next((n for _, file in mine[:3] if (home.path / file).is_file() and (n := _own_number(home.path / file))), "")
+
+
+def other_number(home: Home, account_id: str, path: Path) -> bool:
+    """Do the last 4 digits agree, and the digits in front of them do not? Then the file belongs to another account at the same bank."""
+    here, kept = _own_number(path), kept_number(home, account_id)
+    return here[-4:] == kept[-4:] and differ(here, kept)
+
+
+#: Banks print the day of the purchase or of the posting, so a balance can be some days early or late.
+NEAR = 4
+
+
+def _through(sheet: Any, day: str) -> set[int]:
+    """Each balance that the account had around this day, line by line."""
+    first, last = day_shift(day, -NEAR), day_shift(day, NEAR)
+    now, out = sheet["opening"], {sheet["opening"]} if sheet["start"] >= first else set()
+    for x in sorted(sheet["lines"], key=lambda x: x["posted"]):
+        out |= {now} if x["posted"] >= first else set()
+        now += x["change"]
+        out |= {now} if first <= x["posted"] <= last else set()
+        if x["posted"] > last:
+            break
+    else:
+        out.add(now)
+    return out
+
+
+def _clash(home: Home, account: dict[str, Any], record: dict[str, Any]) -> str:
+    """Another statement of this account for the same days, and their balances do not fit. Then 1 of them belongs to another account."""
+    if account["kind"] in MARKET_KINDS or None in (record["opening"], record["closing"]) or record.get("typed_balance"):
+        return ""
+    for key, r in store(home).items():
+        if r["account"] != account["id"] or None in (r["opening"], r["closing"]) or r.get("typed_balance"):
+            continue
+        a, b = sorted((r, record), key=lambda s: (s["start"], s["end"]))
+        if day_shift(b["start"], 2 * NEAR) > min(a["end"], b["end"]):
+            continue  # The day of a bill can move, so the first days say nothing.
+        early, late = (a, b) if a["end"] <= b["end"] else (b, a)
+        if b["opening"] not in _through(a, b["start"]) and early["closing"] not in _through(late, early["end"]):
+            return (f"Sidon already has a statement of {account['name']} from {day_name(r['start'])} to {day_name(r['end'])}, and the balances of the 2 files do not fit together. "
+                    f"So 1 of them belongs to another account. Sort this file with its account: `sidon sort --account ID FILE`. If the other file is wrong, take it back first: `sidon statements --take-back {key}`.")  # fmt: skip
+    return ""
+
+
 def with_balance(statement: Statement, closing: int, day: str) -> Statement:
     """Use a balance that the user reads on the bank's site for a file that prints none."""
     if statement.closing is not None:
@@ -152,8 +210,13 @@ def add_file(home: Home, path: Path, account_id: str | None = None, balance: tup
             raise ReadError(f"{NO_READER}{wanted} knows this layout yet. Build one with the user's file.")
         for spec in specs:
             account = _account_of(home, spec)
+            if not account_id and other_number(home, account["id"], path):
+                raise ReadError(f"The last 4 digits of the account number are the same as for {account['name']}, but the digits before them are not. "
+                                "So this is another account. Run `sidon sort`.")  # fmt: skip
             found.append((spec, account, _full(home, path, spec, balance, period)))
             issues += check(home, account, found[-1][2], path, spec)
+            if clash := _clash(home, account, to_json(account["id"], found[-1][2]) | ({"typed_balance": balance} if balance else {})):
+                issues.append(clash)
     except ReadError as exc:
         return _problem(home, path, str(exc))
     if issues:

@@ -121,7 +121,7 @@ The patterns are Python regular expressions. In JSON, write each `\` two times.
   only the group `end`. For a bill that prints only its own date, write `"days": "month"`. The bill then covers the month before this date.
 - `near`: for a period without a year, such as "3/21 - 4/20". It is a pattern with the group `date` on another date of the file that has a year, such as
   `"Statement date (?P<date>\\S+)"`. `period_formats` needs the forms of both dates.
-- `number`: the last 4 digits of the account number that the statement prints above its lines. The reader takes only files with this number. A number in a
+- `number`: the last 4 digits of the account number that the statement prints above its lines. If 2 accounts have the same 4, take more digits. The reader takes only files with this number. A number in a
   transfer does not count.
 - `opening` and `closing` need the group `amount`. Take the sign, the brackets or a CR mark into the group. The first place in the file counts. If each page prints
   "Carried forward", start the pattern of `closing` with `(?s:.*)`. Then the last place counts.

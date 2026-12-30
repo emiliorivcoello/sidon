@@ -64,7 +64,7 @@ def find_readers(home: Home, path: Path, account: str | None = None) -> list[dic
 
     @cache
     def printed() -> list[str]:
-        return numbers([" ".join(r.split()) for r in "\n".join(pdf_reader.page_texts(path)).splitlines()])
+        return numbers([" ".join(r.split()) for r in "\n".join(pdf_reader.page_texts(path)).splitlines()], 99)
 
     @cache
     def text(encoding: str | None) -> str:
@@ -76,9 +76,12 @@ def find_readers(home: Home, path: Path, account: str | None = None) -> list[dic
     def fits(spec: dict[str, Any]) -> bool:
         wanted = [" ".join(str(d).split()) for d in spec.get("detect") or []]
         return (any(wanted) and spec["type"].split("-")[0] in (kind, "python") and account in (None, spec["account"])
-                and all(d in text(spec.get("encoding")) for d in wanted) and (kind != "pdf" or not spec.get("number") or str(spec["number"]) in printed()))  # fmt: skip
+                and all(d in text(spec.get("encoding")) for d in wanted) and (kind != "pdf" or not spec.get("number") or any(n.endswith(str(spec["number"])) for n in printed())))  # fmt: skip
 
     found = [spec for spec in load_readers(home).values() if fits(spec)]
+    # 2 accounts can have the same last 4 digits. Then the reader that knows more digits of this number is right.
+    marks = [str(s.get("number") or "") for s in found]
+    found = [s for s, mark in zip(found, marks, strict=True) if not any(mark and other != mark and other.endswith(mark) for other in marks)]
     if not found:
         head(path)  # It raises an error with the cause when nobody can read the file, such as a scan.
     if len(found) > 1 and all(s.get("shares_file") for s in found) and len({s["account"] for s in found}) == len(found):
