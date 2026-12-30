@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 the owner of https://github.com/emiliorivcoello/sidon and the contributors
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The workbook: 11 tabs with plain values, and never a formula."""
+"""The workbook: 12 tabs with plain values, and never a formula."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from openpyxl import load_workbook
 from sidon import dashboard, interview, runs, setup_flow, workbook
 from sidon.home import Home, SidonError
 
-TABS = ["Balances", "One-Time Expenses", "Cash Flow", "Recurring Expenses", "Summary", "Net Worth Changes", "Accounts", "Portfolio", "Transactions", "Ledger", "Trial Balance"]
+TABS = ["Balances", "One-Time Expenses", "Cash Flow", "Recurring Expenses", "Summary", "Net Worth Changes", "Years", "Accounts", "Portfolio", "Transactions", "Ledger", "Trial Balance"]
 
 
 def tables(home):

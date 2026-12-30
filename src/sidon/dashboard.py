@@ -172,6 +172,8 @@ def logo() -> str:
 
 
 def render(home: Home, demo: bool = False) -> str:
+    from . import year  # It uses the parts of this module.
+
     page = Page(home)
     demo = demo or (home.path / "THIS-IS-A-DEMO").exists()
     latest = page.latest()
@@ -180,8 +182,11 @@ def render(home: Home, demo: bool = False) -> str:
     shown = [t for t in TABS if t[0] != "portfolio" or any(a["kind"] in PORTFOLIO_KINDS and a.get("opening") for a in page.accounts.values())]
     if page.months:
         tabs = "".join(f'<button type="button" data-pick-tab="{k}" aria-pressed="{"true" if k == "overview" else "false"}"><svg viewBox="0 0 24 24" aria-hidden="true">{icon}</svg>{v}</button>' for k, v, icon in shown)
+        years = {year.months(page, y)[-1]: y for y in year.years(page)}  # The year comes after its last month that is over.
         pills = "".join(f'<button type="button" data-pick-month="{m}" data-name="{name(m)}" aria-pressed="{"true" if m == latest else "false"}"{" class=part" if m == page.now else ""}>'
-                        f'{name(m, True)[:3]} <span class="yr">{m[:4]}</span></button>' for m in page.months)  # fmt: skip
+                        f'{name(m, True)[:3]} <span class="yr">{m[:4]}</span></button>'
+                        + (f'<button type="button" class="whole" data-pick-month="{y}" data-name="The year {y}" aria-pressed="false">Year <span class="yr">{y}</span></button>' if (y := years.get(m)) else "")
+                        for m in page.months)  # fmt: skip
         menu = f'<nav aria-label="Sections"><div style="--tabs:{len(shown)}">{tabs}</div></nav><div class="months" role="group" aria-label="Month">{pills}</div>'
         steps = (EYE + '<button type="button" class="step" data-step="-1" aria-label="The month before">&#8249;</button>'
                  '<button type="button" class="step" data-step="1" aria-label="The next month">&#8250;</button>')  # fmt: skip
@@ -192,6 +197,7 @@ def render(home: Home, demo: bool = False) -> str:
         for tab, title, _ in shown:
             blocks = "".join(f'<div data-month="{m}"{" class=wait" if m == page.now else ""}{"" if m == latest else " hidden"}>'
                              f'{_state(page, m) if m == page.now or tab == "overview" else ""}{parts[tab](page, m)}</div>' for m in page.months)  # fmt: skip
+            blocks += "".join(f'<div data-month="{y}" hidden>{year.PARTS[tab](page, y)}</div>' for y in year.years(page))
             body.append(f'<section data-tab="{tab}"><h2>{title}</h2>{blocks}</section>')
     else:
         body.append('<div class="card"><h3>No numbers</h3><p>The last run gave no result. The warning above says why.</p></div>' if page.starts else
@@ -287,8 +293,10 @@ def _worth_card(page: Page, month: str, more: bool = False) -> str:
 def _why(page: Page, month: str) -> str:
     """The way from the net worth of the month before to this one. Each bar starts where the bar above it ends."""
     why = page.why(month)
-    if not why:
-        return ""
+    return _way(page, month, why, page.worth(shift(month, -1)) or 0, name(month)) if why else ""
+
+
+def _way(page: Page, month: str, why: dict[str, Any], start: int, title: str) -> str:
     typed = any(v["growth"] is None for v in page.tracker["portfolio"].get(month, {}).values())
     moves = [page.tracker["lines"][i] for i in why["moves"]]
     items = "".join(f'<li><span>{escape(x["text"])} <span class="muted">{escape(page.accounts[x["account"]]["name"])}, {day_name(x["date"])}</span></span>{page.m(x["flow"], True)}</li>'
@@ -318,9 +326,8 @@ def _why(page: Page, month: str) -> str:
             rows += f'<details><summary {inside}</summary><ul class="items">{items}</ul></details>'
         elif value:
             rows += f"<div {row(label, text, path[n], path[n + 1], color)}</div>"
-    start = page.worth(shift(month, -1)) or 0
     rows += f'<div {row("Net worth", f"From {page.m(start)} to {page.m(start + path[-1])}", 0, path[-1], "--put", " sum")}</div>'
-    return _card(f"Why your net worth changed in {name(month)}", f'<div class="rows">{rows}</div>', "wide why")
+    return _card(f"Why your net worth changed in {title}", f'<div class="rows">{rows}</div>', "wide why")
 
 
 def _overview(page: Page, month: str) -> str:
@@ -425,7 +432,13 @@ def _donut(values: list[int], total: str, label: str = "The parts of the spendin
 
 
 def _worth(page: Page, month: str) -> str:
-    row, before = page.tracker["balances"].get(month, {}), page.tracker["balances"].get(shift(month, -1), {})
+    out = _worth_card(page, month) + _card("Net worth by month", _line(page, month)) + _why(page, month)
+    return f'<div class="grid">{out}{_sheet(page, month, shift(month, -1))}{_debts(page, month)}</div>'
+
+
+def _sheet(page: Page, month: str, since: str) -> str:
+    """Each account with its balance in this month, and the change since another month."""
+    row, before = page.tracker["balances"].get(month, {}), page.tracker["balances"].get(since, {})
     order = {k: n for n, k in enumerate(ASSET_KINDS)}
     sheet = ""
     for title, debt in (("What you own", False), ("What you owe", True)):
@@ -443,8 +456,7 @@ def _worth(page: Page, month: str) -> str:
             rows += f'<div class="row"><span>{escape(a["name"])}<small>Balance of {day_name(seen["date"])}</small></span><span>{page.m(seen["amount"])}{step}</span></div>'
         if rows:
             sheet += f'<div class="{"owe" if debt else "own"}"><div class="bd"><h3>{title}</h3>{page.m(total)}</div>{rows}</div>'
-    out = _worth_card(page, month) + _card("Net worth by month", _line(page, month)) + _why(page, month)
-    return f'<div class="grid">{out}<div class="card wide"><div class="split">{sheet}</div></div>{_debts(page, month)}</div>'
+    return f'<div class="card wide"><div class="split">{sheet}</div></div>'
 
 
 def _debts(page: Page, month: str) -> str:
@@ -630,9 +642,9 @@ def _bar(left: float, wide: float, zero: float, end: float, color: str) -> str:
             f'q{r:.1f} 0 {r:.1f} {-way * r:.1f}V{zero:.1f}z"/>')  # fmt: skip
 
 
-def _bars(page: Page, month: str) -> str:
+def _bars(page: Page, month: str, only: list[str] | None = None) -> str:
     """Income goes up from the zero line and spending goes down, so the place shows it, and not only the color."""
-    shown = [m for m in page.months if m <= month][-12:]
+    shown = only or [m for m in page.months if m <= month][-12:]
     data = [(m, page.flow(m)[0], sum(page.flow(m)[1].values())) for m in shown]
     ends = [v for _, income, spent in data for v in (income, -spent)]
     ticks = _ticks(min(0, *ends), max(1, *ends), page.currency)
@@ -655,22 +667,22 @@ def _bars(page: Page, month: str) -> str:
     return f'{legend}<div class="chart bars"><svg viewBox="0 0 {W} {H}" role="group" aria-label="Income and spending by month">{out}</svg></div>'
 
 
-def _line(page: Page, month: str) -> str:
-    data = [(m, w) for m in page.months if m <= month and (w := page.worth(m)) is not None][-24:]
+def _line(page: Page, month: str, only: list[str] | None = None) -> str:
+    data = [(m, w) for m in only or page.months if m <= month and (w := page.worth(m)) is not None][-24:]
     if len(data) < 2:
         return '<p class="muted">The line appears after 2 months with a balance for every account.</p>'
-    return _curve(page, f"fade-{month}", data, "Net worth by month")
+    return _curve(page, f"fade-{month}{len(only or [])}", data, "Net worth by month")
 
 
-def _two_lines(page: Page, month: str) -> str:
+def _two_lines(page: Page, month: str, only: list[str] | None = None) -> str:
     """The value of the investments, and the money that went in. The space between them is growth."""
-    data = [(m, p["value"], p["put_in"]) for m in page.months if m <= month and (p := page.portfolio(m))][-24:]
+    data = [(m, p["value"], p["put_in"]) for m in only or page.months if m <= month and (p := page.portfolio(m))][-24:]
     if len(data) < 2:
         return '<p class="muted">The lines appear after 2 months with a value.</p>'
     # A typed value has no money put in, so with such an account the 2 lines are not about the same accounts.
     whole = all(v["growth"] is not None for m, *_ in data for v in page.tracker["portfolio"][m].values())
     legend = '<div class="legend"><span><i style="background:var(--mint)"></i>Value</span><span><i style="background:var(--put)"></i>Money put in</span></div>' if whole else ""
-    return legend + _curve(page, f"folio-{month}", [(m, v) for m, v, _ in data], "Value of the investments by month", [p for *_, p in data] if whole else None)
+    return legend + _curve(page, f"folio-{month}{len(only or [])}", [(m, v) for m, v, _ in data], "Value of the investments by month", [p for *_, p in data] if whole else None)
 
 
 def _curve(page: Page, fade: str, data: list[tuple[str, int]], label: str, under: list[int] | None = None) -> str:

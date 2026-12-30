@@ -101,6 +101,9 @@ Run `./sidon close 2031-06`. Then read the answer:
 If `facts` in `./sidon analysis 2031-06` says that money left and no other account shows it, ask the user where it went. A payment gets a category
 with `./sidon rule`. For an account of the user that Sidon does not know yet, use the skill `setup`.
 
+If a fact says that something looks like a regular bill, ask the user if it is one. When it is, add it to the list: `./sidon setup again bills`, and give
+the complete list with the new bill. If a fact says that a bill did not come, ask the user before you say more. The bill can be paid from another account.
+
 ## 6. Notes for the month
 
 The tab **Analysis** has 2 parts: what Sidon finds by itself, and your notes. Write the notes after the month is closed.
@@ -134,6 +137,9 @@ The tab **Analysis** has 2 parts: what Sidon finds by itself, and your notes. Wr
 3. The net worth and its change. `why_net_worth_changed` has the parts of the change. Name the largest one that is not `kept`.
    If there are investments: what the user put in, and the growth.
 4. What is missing or not certain.
+
+If December is closed, or the user asks about a year, run `./sidon analysis 2031`. It has the sums of the year, the same months of the year before, the
+largest purchases and the facts of the year. On the dashboard, the button **Year 2031** is next to the last month of that year.
 
 Open `my/dashboard.html` for the user on a computer. The spreadsheet is `my/workbook.xlsx`.
 

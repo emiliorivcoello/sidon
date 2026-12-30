@@ -73,7 +73,7 @@ def _world() -> dict[str, list[tuple[str, str, int]]]:
     for n, m in enumerate(MONTHS):
         bank += [(f"{m}-01", "Sample Studio Salary", 420_000), (f"{m}-03", f"{HOUSE} payment", -118_000),
                  (f"{m}-07", "Demo Power and Water", -(9_200 + dice.randrange(3_600))), (f"{m}-10", "Demo Fiber", -4_500),
-                 (f"{m}-12", "Transfer to savings", -35_000), (f"{m}-15", f"Transfer to {FUND}", -20_000), (f"{m}-21", "Corner Market Sample", -(3_100 + dice.randrange(2_400)))]  # fmt: skip
+                 (f"{m}-12", "Transfer to savings", -35_000), (f"{m}-15", f"Transfer to {FUND}", -20_000), (f"{m}-{(20, 25, 19, 27, 22, 18)[n]}", "Corner Market Sample", -(3_100 + dice.randrange(2_400)))]  # fmt: skip
         save += [(f"{m}-12", "Transfer from everyday", 35_000), (last_day(m), "Interest earned", 2_100 + 90 * n)]
         interest = owed * 4 // 1200
         owed += interest - 118_000
@@ -220,7 +220,7 @@ ANSWERS: list[Any] = [
     "America/Denver",
     [{"name": "Sample Studio Salary", "amount": "4200.00", "every": "month"}],
     [{"name": "Home loan", "amount": "1180.00", "day": 3, "match": HOUSE}, {"name": "Power and water", "amount": "110.00", "day": 7, "match": "Demo Power and Water"},
-     {"name": "Internet", "amount": "45.00", "day": 10, "match": "Demo Fiber"}, {"name": "Mobile phone", "amount": "29.00", "day": 15, "match": "Sample Mobile"}],
+     {"name": "Mobile phone", "amount": "29.00", "day": 15, "match": "Sample Mobile"}],
 ]  # fmt: skip
 
 

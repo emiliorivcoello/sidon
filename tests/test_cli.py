@@ -98,7 +98,7 @@ def test_setup_makes_a_blank_workbook_with_11_tabs(run, tmp_path):
     home = Home()
     assert home.path == tmp_path / "my" and home.exists
     book = load_workbook(home.workbook)
-    assert book.sheetnames == ["Balances", "One-Time Expenses", "Cash Flow", "Recurring Expenses", "Summary", "Net Worth Changes", "Accounts", "Portfolio", "Transactions", "Ledger", "Trial Balance"]
+    assert book.sheetnames == ["Balances", "One-Time Expenses", "Cash Flow", "Recurring Expenses", "Summary", "Net Worth Changes", "Years", "Accounts", "Portfolio", "Transactions", "Ledger", "Trial Balance"]
     assert all(sheet.max_row == 1 and sheet["A1"].value for sheet in book)
 
 

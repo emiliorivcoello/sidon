@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -34,6 +35,7 @@ from . import (
     update,
     vault,
     workbook,
+    year,
 )
 from .home import BLANK, Home, SidonError, read_json, repo_root, write_json
 from .months import check as month_check
@@ -316,6 +318,13 @@ def cmd_analysis(home: Home, args: argparse.Namespace) -> None:
     need_home(home)
     page = dashboard.Page(home)
     over = [m for m in page.months if m < page.now]
+    if args.month and re.fullmatch(r"\d{4}", args.month):
+        if args.notes is not None:
+            raise SidonError("Notes are for a month. Give the month as YYYY-MM.")
+        if args.month not in year.years(page):
+            raise SidonError(f"Sidon shows a year when {year.LEAST} of its months are over. It has {len(year.months(page, args.month))} for {args.month}.")
+        out(year.readable(page, args.month))
+        return
     month = month_check(args.month) if args.month else over[-1] if over else ""
     if month not in page.months:
         raise SidonError(f"Sidon has no numbers for {month_name(month)}." if month else "No month is over yet.")
@@ -584,8 +593,8 @@ def parser() -> argparse.ArgumentParser:
     q.add_argument("--changed", action="store_true", help="also close again each closed month that changed, after the user said yes")
     q = add("review", cmd_review, "List the texts that are not clear, and the categories that Sidon guessed.")
     q.add_argument("--lines", action="store_true", help="show each line with its id")
-    q = add("analysis", cmd_analysis, "Show the numbers of a month as text, or save the notes of Claude about it.")
-    q.add_argument("month", nargs="?", metavar="YYYY-MM", help="the last month that is over, if you leave it out")
+    q = add("analysis", cmd_analysis, "Show the numbers of a month or of a year as text, or save the notes of Claude about it.")
+    q.add_argument("month", nargs="?", metavar="YYYY-MM", help="the last month that is over, if you leave it out. A year, such as 2031, shows the whole year")
     q.add_argument("--notes", metavar="JSON", help="a list of notes, each with kind, title and text. [] takes them away")
     q = add("rule", cmd_rule, "Save a rule: every line with this text gets this category. Or many rules at once.")
     q.add_argument("rule", nargs="+", metavar="TEXT CATEGORY", help="or a JSON object with many")

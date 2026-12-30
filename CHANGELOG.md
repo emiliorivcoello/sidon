@@ -18,6 +18,9 @@ The newest version is first. Each version says if Sidon calculates any number in
   together, with their sum. Open the shop to see each line as the bank prints it. You can choose another name. The workbook has the names too.
 - Sidon finds the bills that you did not name, also if the amount changes each month, as for electricity. It looks at the days between 2 payments. So a
   bill on 1 May and 31 May is right, and a cafe that you visit each month is not a bill. It says when a bill costs more, and when one did not come.
+- You can look at a whole year. After the months, press **Year 2031**: what came in, what went out and what you kept, an average month, each category with
+  its shops, the largest purchases, what your bills cost in 12 months, and why your net worth changed. It compares the year with the same months
+  of the year before, if Sidon has them. The workbook has a new tab, Years. Claude can read a year too.
 
 **Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one.
 

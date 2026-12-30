@@ -9,6 +9,12 @@
   var bar = doc.querySelector(".months"), row = doc.querySelector("nav div"), title = doc.getElementById("title");
   var at = Math.max(0, months.findIndex(function (b) { return b.getAttribute("aria-pressed") === "true"; })), tab = 0;
 
+  // The arrows go from month to month, or from year to year.
+  function whole(b) { return b.classList.contains("whole"); }
+  function beside(way) {
+    for (var n = at + way; n >= 0 && n < months.length; n += way) if (whole(months[n]) === whole(months[at])) return n;
+    return -1;
+  }
   function show() {
     if (!months.length) return;
     var pick = months[at];
@@ -17,7 +23,7 @@
     months.forEach(function (b, n) { b.setAttribute("aria-pressed", n === at); });
     tabs.forEach(function (b, n) { b.setAttribute("aria-pressed", n === tab); });
     title.textContent = pick.dataset.name;
-    steps[0].disabled = !at; steps[1].disabled = at === months.length - 1;
+    steps[0].disabled = beside(-1) < 0; steps[1].disabled = beside(1) < 0;
     row.style.setProperty("--tab-i", tab);
     hide();
   }
@@ -29,7 +35,7 @@
   function toTab(n) { tab = n; show(); scrollTo(0, 0); }
   months.forEach(function (b, n) { b.addEventListener("click", function () { toMonth(n); }); });
   tabs.forEach(function (b, n) { b.addEventListener("click", function () { toTab(n); }); });
-  steps.forEach(function (b, n) { b.addEventListener("click", function () { toMonth(at + (n ? 1 : -1)); }); });
+  steps.forEach(function (b, n) { b.addEventListener("click", function () { toMonth(beside(n ? 1 : -1)); }); });
 
   // A finger can hold the lens of the tab bar and move it.
   var held = null;
