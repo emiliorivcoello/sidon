@@ -84,6 +84,9 @@ Run `./sidon close 2031-06`. Then read the answer:
 - `differences`: `TIMING` is normal and needs one sentence. `MISSING DATA` needs a file. `ERROR` needs the skill `reconcile`.
 - `details` is there only if the newest statement prints another limit, rate or payment than the user typed. Read it to the user. If the statement is
   right, run the command that it shows.
+- `closed_months` is there if a month that the user closed before is not the same now. A text with "Expected" is about lines that were still missing at that
+  close, such as the rest of a card period. For another text, tell the user what changed and ask if it is right. When it is right, add `--changed` to the
+  close: `./sidon close 2031-06 --changed`. If it is not right, find the statement, the rule or the balance that changed it.
 - `open` must be empty. Do not call a month finished while a difference is open.
 
 If `facts` in `./sidon analysis 2031-06` says that money left and no other account shows it, ask the user where it went. A payment gets a category

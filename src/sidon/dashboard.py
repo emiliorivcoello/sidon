@@ -11,7 +11,7 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
-from . import NOTICE, SOURCE, __version__, analysis, compare, intake, interview, money, runs
+from . import NOTICE, SOURCE, __version__, analysis, closed, compare, intake, interview, money, runs
 from .home import ASSET_KINDS, PORTFOLIO_KINDS, Home, is_liability, read_json, write_text
 from .months import day_name, day_shift, last_day, name, of, shift
 from .setup_flow import EVERY
@@ -40,6 +40,7 @@ class Page:
         for x in self.tracker["lines"].values():
             self.lines[x["month"]].append(x)
         self.notes = home.load("analysis")
+        self.changed = closed.changes(home)
         #: The last day that the statements of each account cover, and what each investment held on the last day of a statement.
         self.reach: dict[str, str] = {}
         self.held: dict[str, dict[str, list[tuple[str, int]]]] = defaultdict(dict)
@@ -203,6 +204,10 @@ def _warnings(found: list[str], page: Page) -> str:
     open_items = [i["text"] for i in found_open["items"] if i["id"] in found_open["open"]]
     if open_items:
         out += f'<div class="note err"><b>&#9888; {len(open_items)} open difference{"s" * (len(open_items) > 1)} between the systems</b>{_list(open_items[:5] + [f"The tab Analysis shows {len(open_items) - 5} more, in their months."] * (len(open_items) > 5))}</div>'
+    changed = [c["text"] for c in page.changed if not c["late"]]
+    if changed:
+        rest = [f"{len(changed) - 4} more closed months changed too."] if len(changed) > 5 else []
+        out += f'<div class="note warn"><b>{"A closed month" if len(changed) == 1 else f"{len(changed)} closed months"} changed</b>{_list(changed[:4] + rest if rest else changed)}<p>If this is right, say to Claude: "Close it again".</p></div>'
     missing = [m["text"] for m in page.missing]
     # An account counts from the day on which the user approves its starting balance.
     waiting = {b["account"] for b in page.home.load("balances")} | set(page.reach)

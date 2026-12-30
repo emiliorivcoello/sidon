@@ -6,6 +6,8 @@ The newest version is first. Each version says if Sidon calculates any number in
 
 - The money of a new loan is not income. Sidon joins the deposit with the loan, also when the first statement of the loan opens with the
   whole debt. If a new loan pays back an old loan or a card, that is not spending. Only the part that the lender keeps is a cost.
+- Sidon remembers what a month looked like when you closed it. If a late statement, a new rule or a corrected balance changes it, the dashboard
+  says which month changed, by how much, and which lines are new. The message stays until you close the month again.
 
 **Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one.
 

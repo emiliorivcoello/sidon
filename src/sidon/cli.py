@@ -15,6 +15,7 @@ from typing import Any
 from . import (
     __version__,
     analysis,
+    closed,
     compare,
     dashboard,
     guess,
@@ -186,11 +187,13 @@ def cmd_refresh(home: Home, args: argparse.Namespace) -> None:
         if month >= home.today()[:7]:
             raise SidonError(f"{month_name(month)} has not ended yet.")
     intake.look_again(home)
-    row = runs.run_both(home, args.command, month)
+    row = runs.run_both(home, args.command, month, getattr(args, "changed", False))
     make(home)
     result = {"run": row["run"], "systems": row["systems"], "errors": row["errors"], "status": row.get("status"),
               "warnings": runs.warnings(home), "missing": [m["text"] for m in intake.coverage(home)],
               "dashboard": str(home.dashboard), "workbook": str(home.workbook)}  # fmt: skip
+    if months := closed.changes(home):
+        result["closed_months"] = [("Expected: " if c["late"] else "") + c["text"] for c in months]
     if changed := interview.differs(home):
         result["details"] = changed
     if row["systems"]["comparison"] == "done":
@@ -442,7 +445,7 @@ def cmd_status(home: Home, args: argparse.Namespace) -> None:
     out({"version": __version__, **place, "started": True, "setup": "done" if step["id"] == "done" else step,
          "accounts": [f"{a['id']}: {a['name']} ({a['kind']}, {a['source']})" for a in home.load("accounts")],
          "statements": len(intake.store(home)), "missing": [m["text"] for m in intake.coverage(home)], "not_known": interview.gaps(home), "details": interview.differs(home),
-         "warnings": warnings + runs.warnings(home), "passcode": passcode.state(home),
+         "closed_months": [c["text"] for c in closed.changes(home)], "warnings": warnings + runs.warnings(home), "passcode": passcode.state(home),
          "saved_before": vault.exists(), "unsaved_work": not home.blank and vault.unsaved(home)})  # fmt: skip
 
 
@@ -548,6 +551,7 @@ def parser() -> argparse.ArgumentParser:
     add("refresh", cmd_refresh, "Run both systems, compare them, and make the dashboard and the workbook.")
     q = add("close", cmd_refresh, "Close a month: the same as refresh, with a record for the month.")
     q.add_argument("month", help="YYYY-MM")
+    q.add_argument("--changed", action="store_true", help="also close again each closed month that changed, after the user said yes")
     q = add("review", cmd_review, "List the texts that are not clear, and the categories that Sidon guessed.")
     q.add_argument("--lines", action="store_true", help="show each line with its id")
     q = add("analysis", cmd_analysis, "Show the numbers of a month as text, or save the notes of Claude about it.")
