@@ -164,6 +164,20 @@ def test_statements_from_before_this_version(user, secret):
     assert sum("details" in r for r in read_json(user.data / "statements.json").values()) == 1  # Only the newest file opens again.
 
 
+PLAIN = "7" * 5 + "4321"
+
+
+@pytest.mark.parametrize("rows, found", [
+    (["Account Number:", PLAIN], "4321"), (["Page 1 of 3 Account number", f": {PLAIN} USD"], "4321"),
+    (["Account Number Statement period Page", f"{PLAIN} 1 June to 30 June 1"], "4321"),
+    ([f"Loan Number EX-{PLAIN}"], "4321"), ([f"Loan number: EX{PLAIN}"], "4321"), (["Loan Number", f"EX-{PLAIN}"], "4321"),
+    (["Example Card, 350 Example St., #610"], ""), (["Example Card #6100"], "6100"), (["Card number ... 6100"], "6100"), (["Your card, page #1234"], ""),
+    (["Account Number:", "06/30/2031"], ""), (["Account Number:", "1,234.56"], ""), (["Account number and other facts", "350 Example Street"], ""),
+])  # fmt: skip
+def test_more_forms_of_a_number(rows, found):
+    assert printed.number(rows) == found
+
+
 def test_the_number_finds_the_card(home):
     home.save("settings", home.settings | {"currency": "USD", "time_zone": "UTC"})
     setup_flow.add_accounts(home, "card", [{"name": "Blue card", "institution": CARDS, "number": "x4417"}, {"name": "Green card", "institution": CARDS, "number": 9034}])

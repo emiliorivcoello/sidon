@@ -69,6 +69,9 @@ The newest version is first. Each version says if Sidon calculates any number in
 - 1 higher month does not end a regular bill: a phone bill of 80, 80, 88 and 80 stays in the list.
 - Sidon finds an account number also when it stands below its label, or has letters in front of it. A number in an address does not count. Your name and your address
   are no longer a mark of a layout, so a reader still works after you move.
+- Sidon reads many more statements without a new reader: a card with a bill for every year, a card with 2 balances, a store card, a loan with a table, a bank account
+  and a savings account in 1 file, an investment account and a retirement plan. Each one must still agree to the cent, or Sidon does not accept it.
+- For a CSV of a card without a balance, Sidon looks at your payments to know which sign a purchase has. It asks you only if the file does not show it.
 
 **Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one. The net worth
 changes in each month in which a statement ends before the last day of the month. The spending grows by the interest of payments that Sidon did not join

@@ -35,6 +35,9 @@ WORDS = {
 }  # fmt: skip
 GENERAL = {"bank", "banks", "card", "cards", "credit", "union", "national", "first", "federal", "financial", "finance", "savings", "trust", "group", "company", "loan", "loans",
            "home", "mortgage", "invest", "investments", "insurance", "community", "american", "international", "online", "direct", "house", "the", "and", "services", "service"}  # fmt: skip
+#: The rows of an address: the street, and the place with its code. The name of the user stands above them.
+STREET = re.compile(r"(?i)(?:p\.? ?o\.? box|apt|unit|suite)\b|\d{1,5}[a-z]? (?!of\b|days?\b|page)[^\W\d_]{2,}(?! \d{4}\b)")
+PLACE = re.compile(r"\b[A-Z]{2},? \d{5}(?:-\d{4})?$|\b[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2}$")
 EDGE = " :-\u2013#*.$\u20ac\u00a3"
 MOST_FILES, MOST_BYTES = 2_000, 400_000_000
 
@@ -118,7 +121,7 @@ def look(path: Path) -> Look:
     if out.pdf:
         before, after = _around(rows)
         out.head, out.rest = before[:10] or after[:10], " ".join(before + after).casefold()
-        out.ends = (numbers(before) or numbers(after))[:3]
+        out.ends = (numbers(before) or numbers(after) or numbers(rows))[:3]
     else:
         out.head = rows[:1]
         for n, row in enumerate(rows[:40]):
@@ -268,6 +271,15 @@ def choose(home: Home, group: list[Look], kind: str) -> tuple[str, list[str]]:
     return "", possible
 
 
+def _personal(rows: list[str]) -> set[int]:
+    """The rows with the name, the address or the e-mail of the user. They say nothing about the layout, and they can change."""
+    out = {n for n, r in enumerate(rows) if "@" in r}
+    for n, r in enumerate(rows):
+        if STREET.match(r) or PLACE.search(r):
+            out |= {n, n - 1}
+    return out
+
+
 def _detect(group: list[Look], institution: str) -> list[str]:
     """Texts that every file of the group has, so that Sidon knows this layout next time."""
     texts = [" ".join(p.text.split()) for p in group]
@@ -276,7 +288,10 @@ def _detect(group: list[Look], institution: str) -> list[str]:
     wanted = []
     if found := re.search(re.escape(institution), texts[0], re.I) if institution else None:
         wanted.append(found[0])
-    for row in group[0].head:
+    skip = _personal(group[0].head)
+    for n, row in enumerate(group[0].head):
+        if n in skip:
+            continue
         label = re.sub(rf"\b{auto.MONTH}$", "", re.split(r"\d", row)[0].strip(EDGE)).strip(EDGE)  # Another month prints another name.
         if len(label) >= 6 and not any(label in w for w in wanted):
             wanted.append(label)

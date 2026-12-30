@@ -26,6 +26,34 @@ from .dates import parse_date as read_date
 
 #: Some banks hide marks for their own programs in the page: "*end*details". On the page, such a mark can touch the next date.
 MARK = r"(\*(?:start|begin|end)\*[^\W\d]*)[^\S\n]*(?=\d{1,4}[/.-]\d)"
+OPEN_MARK, END_MARK = re.compile(r"(?m)^\*(?:start|begin)\*(?P<name>[^\W\d_][^\d\n]{2,40}?)\s*$"), re.compile(r"(?m)^(?P<mark>\*(?:start|begin|end)\*)(?P<rest>\S.*)$")
+
+
+def _mixed(row: str, names: list[str]) -> tuple[str, str] | None:
+    """The mark and the text below it, if the page mixes their letters: "*end*transac0tion detail3/26" is "*end*transaction
+    detail" on top of "03/26". `names` are the marks that stand alone in another row."""
+    found = END_MARK.match(row)
+    for name in names if found else ():
+        text, extra, n = found["rest"], "", 0  # type: ignore[index]
+        while n < len(name) and text and len(extra) < 3:
+            if text[0] == name[n]:
+                n += 1
+            else:
+                extra += text[0]
+            text = text[1:]
+        if n == len(name) and (extra or text.strip()):
+            return found["mark"] + name, (extra + text).strip()  # type: ignore[index]
+    return None
+
+
+def _clean(texts: list[str]) -> list[str]:
+    """The pages, with each hidden mark in a row of its own."""
+    names = sorted({m["name"] for t in texts for m in OPEN_MARK.finditer(t)}, key=len, reverse=True)
+    out = []
+    for text in texts:
+        rows = [(_mixed(r, names) if names and r.startswith("*") else None) or (r,) for r in text.split("\n")]
+        out.append(re.sub(rf"(?m)^{MARK}", r"\1\n", "\n".join(p for r in rows for p in r)))
+    return out
 
 
 def parse_date(text: str, spec: dict[str, Any], start: str = "", end: str = "", formats: Any = None) -> str:
@@ -46,7 +74,7 @@ def _texts(path: Path, changed: int, size: int) -> list[str]:
     """The search for a reader opens the same file many times, so the text of an unchanged file stays in memory."""
     try:
         with pdfplumber.open(path) as pdf:
-            texts = [re.sub(rf"(?m)^{MARK}", r"\1\n", page.extract_text() or "") for page in pdf.pages]
+            texts = _clean([page.extract_text() or "" for page in pdf.pages])
     except Exception as exc:
         name = type(exc).__name__
         if "Password" in name or "password" in str(exc).lower():

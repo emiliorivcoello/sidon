@@ -154,6 +154,19 @@ def test_two_groups_of_one_account_do_not_stop_each_other(user, monkeypatch):
     assert [found[f"{n}.pdf"]["next"] for n in "abc"] == ["read", "build", "read"] and len(list(user.readers.iterdir())) == 1
 
 
+@pytest.mark.parametrize("person", [
+    ("Sam Sample", "350 Example St", "Springfield, EX 12345"), ("SAM SAMPLE", "PO Box 42"), ("sam@example.com",), ("Sam Sample", "12 Demo Road", "Fable Town", "SHELBY EX1 2MP"),
+])  # fmt: skip
+def test_the_name_and_the_address_of_the_user_are_no_mark(user, person):
+    """After a move, the same bank prints another address. The reader must still know the layout."""
+    demo.pdf(user.inbox / "a.pdf", page(BANK, *person, "Checking account statement", "Statement period 06/01/2031 to 06/28/2031", "Beginning balance $100.00",
+                                        "06/13/2031 Corner Shop -20.00 80.00", "06/14/2031 Salary 50.00 130.00", "Ending balance $130.00"))  # fmt: skip
+    [row] = sorting.sort(user)
+    [reader] = [json.loads(p.read_text()) for p in user.readers.iterdir()]
+    assert row["next"] == "read" and "Checking account statement" in reader["detect"]
+    assert not [w for w in reader["detect"] if any(w.casefold() in p.casefold() for p in person)]
+
+
 def test_a_transfer_does_not_give_the_number_of_the_account(user):
     """The first number in the file belongs to another account of the user."""
     long = "0" * 6 + "12345"
