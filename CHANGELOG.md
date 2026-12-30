@@ -21,10 +21,14 @@ The newest version is first. Each version says if Sidon calculates any number in
 - A refund from a shop to your bank account lowers your spending. Before, it was income.
 - Sidon reads more statements without help: statements with a title for each kind of line and no plus or minus, a list of checks, interest without
   a date, a reward on each row, a loan without transactions, and a card that prints only the last day. A file still counts only if it is right to the cent.
+- Sidon splits a loan payment. The part that lowers the debt is a transfer, and the interest, the escrow and the fees are spending. This works when
+  the statement of the loan shows only the principal, and when you type the balance of the loan.
+- "Your bank accounts cover ... months" counts the interest of a loan 1 time. Before, it was in your spending and in the payment too.
 
-**Numbers:** Income and spending can change for a purchase or a salary that looked like a transfer, for a transfer that needed 6 to 10 days, and for
-a refund to a bank account. The balance of an account with typed values and statements comes from the statements for their time. No other number that
-Sidon showed before changes. The parts of the change in net worth are new numbers.
+**Numbers:** Income and spending can change for a purchase or a salary that looked like a transfer, for a transfer that needed 6 to 10 days, for
+a refund to a bank account, and for a loan payment that is larger than the fall of the debt. The balance of an account with typed values and statements
+comes from the statements for their time. The months that your bank accounts cover can change if you have a loan. No other number that Sidon showed
+before changes. The parts of the change in net worth are new numbers.
 
 ## 0.1.0
 

@@ -11,6 +11,7 @@ from typing import Any
 from ..home import MARKET_KINDS, PORTFOLIO_KINDS, Home, is_liability, read_json, write_json
 from ..months import between, day_shift, days_apart, last_day, of
 from .change import changes
+from .loans import BORROWED, NO_COST, in_text, split_payments
 
 TRANSFER_WORDS = re.compile(
     r"\b(transfer|payment received|payment thank you|thank you|autopay|auto pay|card payment|"
@@ -23,8 +24,6 @@ PAIR_DAYS, SLOW_DAYS = 5, 10
 SENT_BACK, TAX = re.compile(r"\b(refund|refunded|reversal|chargeback)\b", re.I), re.compile(r"\btax(es)?\b", re.I)
 #: The user must look at a move when only 1 side shows that it is one.
 HALF_SURE = "only the other side looks like a transfer"
-#: Money only moves in and out of these when the user borrows or pays back.
-BORROWED = ("loan", "mortgage", "other-debt")
 
 
 def run(home: Home) -> dict[str, Any]:
@@ -39,17 +38,17 @@ def run(home: Home) -> dict[str, Any]:
                 continue
             flow = -line["change"] if is_liability(account) else line["change"]
             lines.append({**line, "account": account_id, "flow": flow, "category": None, "flags": []})
-    sort_lines(lines, accounts, rules, read_json(home.data / "guesses.json", {}))
+    falls = sort_lines(lines, accounts, rules, read_json(home.data / "guesses.json", {}), {s["account"] for s in statements}, home.load("balances"))
     balances, months = month_balances(home, accounts, statements), totals(lines)
     duplicates = {i for i, c in rules["lines"].items() if c == "Duplicate"}
     result = {
         "balances": balances,
         "months": months,
-        "changes": changes(accounts, statements, lines, balances, months, duplicates),
+        "changes": changes(accounts, statements, lines, balances, months, duplicates, falls),
         "portfolio": portfolio(accounts, lines, balances, {s["account"] for s in statements}),
         "lines": {x["id"]: {"account": x["account"], "date": x["date"], "booked": x["counts_from"], "month": of(x["date"]),
                             "text": x["text"], "flow": x["flow"], "category": x["category"],
-                            "flags": x["flags"], "alone": x["alone"]} for x in lines},
+                            "flags": x["flags"], "alone": x["alone"]} | ({"loan": x["loan"]} if "loan" in x else {}) for x in lines},
     }  # fmt: skip
     write_json(home.data / "tracker.json", result)
     return result
@@ -67,7 +66,7 @@ def pick_lines(statements: list[dict[str, Any]]) -> list[dict[str, Any]]:
         balanced = s["opening"] is not None and s["closing"] is not None
         clash = any(s["start"] <= p["end"] and p["start"] <= s["end"] for p in proven)
         (loose if clash or not balanced else proven).append(s)
-    out = [{**x, "counts_from": within(x["posted"], s)} for s in proven for x in s["lines"]]
+    out = [{**x, "counts_from": within(x["posted"], s), "sheet": (s["start"], s["end"])} for s in proven for x in s["lines"]]
     for n, s in enumerate(loose):
         out += new_lines(s, proven + loose[:n], out)
     return number(out, statements)
@@ -92,7 +91,7 @@ def new_lines(s: dict[str, Any], before: list[dict[str, Any]], have: list[dict[s
         )  # fmt: skip
 
     # The lines on days that are already covered come first, so they find their match first.
-    mine = sorted(({**x, "counts_from": within(x["posted"], s)} for x in s["lines"]), key=new_day)
+    mine = sorted(({**x, "counts_from": within(x["posted"], s), "sheet": (s["start"], s["end"])} for x in s["lines"]), key=new_day)
     deep, edge = [], []
     for x in have:
         low, high = sorted((x["date"], x["counts_from"]))
@@ -130,7 +129,9 @@ def rule_for(text: str, rules: dict[str, Any]) -> str | None:
     return max(found, key=lambda r: len(r["match"]))["category"] if found else None
 
 
-def sort_lines(lines: list[dict[str, Any]], accounts: dict[str, Any], rules: dict[str, Any], guesses: dict[str, str]) -> None:
+def sort_lines(lines: list[dict[str, Any]], accounts: dict[str, Any], rules: dict[str, Any], guesses: dict[str, str],
+               printed: set[str], typed: list[dict[str, Any]]) -> dict[str, list[tuple[str, int]]]:  # fmt: skip
+    """Give each line its category. The answer has the typed balances of loans that a payment explains."""
     unsure = []
     for line in lines:
         kind = accounts[line["account"]]["kind"]
@@ -147,6 +148,8 @@ def sort_lines(lines: list[dict[str, Any]], accounts: dict[str, Any], rules: dic
         else:
             unsure.append(line)
     paired = match_transfers(lines, accounts, guesses)
+    costs = {**rules, "text": [r for r in rules["text"] if r["category"] not in NO_COST]}
+    falls = split_payments(lines, accounts, paired, printed, typed, lambda x: rules["lines"].get(x["id"]) or rule_for(x["text"], costs))
     for line in unsure:
         if line["category"]:
             continue
@@ -166,6 +169,7 @@ def sort_lines(lines: list[dict[str, Any]], accounts: dict[str, Any], rules: dic
     for line in lines:
         # Money that left or came in, and no other account of the user shows it.
         line["alone"] = line["category"] == "Transfer" and line["flow"] != 0 and line["id"] not in paired
+    return falls
 
 
 def says_transfer(line: dict[str, Any]) -> bool:
@@ -179,12 +183,7 @@ def sent_back(line: dict[str, Any]) -> bool:
 
 def named(text: str, account: dict[str, Any]) -> bool:
     """Does this text say the name of the account, or of its bank?"""
-    words = re.findall(r"[^\W_]+", text.casefold())
-    for known in (account["name"], account.get("details", {}).get("institution") or ""):
-        part = re.findall(r"[^\W_]+", known.casefold())
-        if part and any(words[n : n + len(part)] == part for n in range(len(words))):
-            return True
-    return False
+    return in_text(text, account["name"]) or in_text(text, account.get("details", {}).get("institution") or "")
 
 
 def match_transfers(lines: list[dict[str, Any]], accounts: dict[str, Any], guesses: dict[str, str]) -> dict[str, str]:

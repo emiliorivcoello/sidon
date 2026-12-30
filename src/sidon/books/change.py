@@ -22,7 +22,7 @@ def changes(entries: list[Entry], accounts: dict[str, chart.Real], months: list[
     market = {r.ledger for r in accounts.values() if r.market}
     out = {m: {"value": 0, "one_side": 0, "no_reason": 0} for m in months}
     for e in entries:
-        real, other = e.postings
+        real, other = e.postings[:2]
         if other.account == chart.VALUE:
             # A balance that the user types can also move a bank account. That is not a change in value.
             part = "value" if e.line or real.account in market else "no_reason"

@@ -229,7 +229,7 @@ def _cash(page: Page, month: str, past: list[str], show: Any) -> list[dict[str, 
     cash = sum(v["amount"] for i, v in seen.items() if page.accounts[i]["kind"] == "bank")
     loans = sum(a.get("details", {}).get("payment") or 0 for i, a in page.accounts.items() if i in seen and is_liability(a) and a["kind"] != "card" and not a.get("closed"))
     whole = [m for m in [*past, month] if not page.not_complete(m)]
-    need = average([sum(page.flow(m)[1].values()) for m in whole or [month]]) + loans
+    need = average([sum(page.flow(m)[1].values()) - _in_payments(page, m) for m in whole or [month]]) + loans
     if cash <= 0 or need <= 0:
         return []
     long = cash / need
@@ -237,6 +237,12 @@ def _cash(page: Page, month: str, past: list[str], show: Any) -> list[dict[str, 
     also = " and the payments of your loans" if loans else ""
     return [{"kind": kind, "icon": "\U0001f3e6", "title": f"Your bank accounts cover {long:.1f} months", "text": f"They hold {show(cash)}. Your average spending{also} need {show(need)} each month." if loans else
              f"They hold {show(cash)}. Your average spending is {show(need)} each month."}]  # fmt: skip
+
+
+def _in_payments(page: Page, month: str) -> int:
+    """The interest and the escrow of the loans in the spending of a month. The payments of these loans hold them already."""
+    known = {i for i, a in page.accounts.items() if a["kind"] != "card" and is_liability(a) and a.get("details", {}).get("payment") and not a.get("closed")}
+    return -sum(x["flow"] for x in page.lines[month] if x.get("loan", x["account"]) in known and x["category"] not in NOT_SPENT)
 
 
 def _interest(debts: list[dict[str, Any]], show: Any) -> list[dict[str, str]]:

@@ -73,7 +73,9 @@ def test_the_vault_shows_nothing(mine, root):
     assert re.fullmatch(r"(vault/(key|index|files/[0-9a-f]{40})\.sidon ?)+", names)
     everything = b"".join(sealed(root).values())
     for word in (b"Harbor", b"Noodle", b"41.50", b"2031", b"512345", b"settings", b"currency", b".pdf", PASSCODE.encode(), CODE.encode()):
-        assert word not in everything and word.decode() not in names
+        assert word not in everything
+        # The name of a file is a random number with the signs 0-9 and a-f. So it can have "2031" in it by chance.
+        assert re.fullmatch(rb"[0-9a-f]+", word) or word.decode() not in names
 
 
 def test_a_save_without_changes_writes_nothing(mine, root):
