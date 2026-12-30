@@ -11,7 +11,19 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
-from . import NOTICE, SOURCE, __version__, analysis, closed, compare, intake, interview, money, runs
+from . import (
+    NOTICE,
+    SOURCE,
+    __version__,
+    analysis,
+    closed,
+    compare,
+    intake,
+    interview,
+    labels,
+    money,
+    runs,
+)
 from .home import ASSET_KINDS, PORTFOLIO_KINDS, Home, is_liability, read_json, write_text
 from .months import day_name, day_shift, last_day, name, of, shift
 from .setup_flow import EVERY
@@ -39,6 +51,7 @@ class Page:
         self.lines: dict[str, list[dict[str, Any]]] = defaultdict(list)
         for x in self.tracker["lines"].values():
             self.lines[x["month"]].append(x)
+        self.shops = labels.names({labels.base(x) for x in self.tracker["lines"].values()}, home.load("rules").get("names"))
         self.notes = home.load("analysis")
         self.changed = closed.changes(home)
         #: The last day that the statements of each account cover, and what each investment held on the last day of a statement.
@@ -57,6 +70,11 @@ class Page:
         found = sorted(m for m in set(self.tracker["balances"]) | set(self.tracker["months"]) if part <= m <= now)
         #: The current month shows once it has a line. A new user has no full month yet, and sees the part that is there.
         self.months = [m for m in found if m >= first and (m in self.tracker["months"] or m < now)] or found
+
+    def shop(self, line: dict[str, Any]) -> str:
+        """The name to show for a line. The text of the bank stays in the lists."""
+        name = self.shops.get(labels.base(line), line["text"])
+        return f"{name}: {line['part']}" if line.get("part") else name
 
     def m(self, units: int, sign: bool = False) -> str:
         return f'<span class="num">{money.show(units, self.currency, sign)}</span>'
@@ -350,10 +368,7 @@ def _spending(page: Page, month: str) -> str:
     whole = sum(v for _, v in spending if v > 0)
     rows = ""
     for n, (category, value) in enumerate(spending):
-        items = "".join(
-            f'<li><span>{escape(x["text"])} <span class="muted">{day_name(x["date"])}</span></span>{page.m(-x["flow"])}</li>'
-            for x in sorted(lines[category], key=lambda x: x["flow"])
-        )  # fmt: skip
+        items = _items(page, lines[category])
         part = f' <span class="muted">{round(100 * value / whole)}%</span>' if value > 0 else ""
         rows += (f'<details><summary class="cat"><i style="--c:var(--c{n + 1 if n < 9 else 0})"></i><span>{escape(category)}</span><span><b>{page.m(value)}</b>{part}</span>'
                  f'<span aria-hidden="true">&#8250;</span></summary><ul class="items">{items}</ul></details>')  # fmt: skip
@@ -366,6 +381,24 @@ def _spending(page: Page, month: str) -> str:
         rows = _rows([f'<div class="row"><span>{escape(x["text"])}<small>{escape(x["category"])}, {escape(", ".join(x["flags"]))}</small></span><span>{page.m(x["flow"], True)}</span></div>' for x in unsure])
         out += _card("Sidon is not sure about these", rows + '<p class="muted">Tell Claude what they are. Sidon keeps the answer as a rule.</p>', "wide")
     return f'<div class="grid">{out}</div>'
+
+
+def _items(page: Page, lines: list[dict[str, Any]]) -> str:
+    """The shops of a category, the largest sum first. A shop with more than 1 line opens, and shows each of them as the bank prints it."""
+    out = ""
+    for shop, own in sorted(labels.groups([(page.shop(x), x) for x in lines]), key=lambda g: (sum(x["flow"] for x in g[1]), g[0])):
+        total = page.m(-sum(x["flow"] for x in own))
+        inside = ""
+        for x in sorted(own, key=lambda x: (x["date"], x["flow"])):
+            printed = "" if x["text"].casefold() == shop.casefold() else f" <small>{escape(x['text'])}</small>"
+            inside += f'<li><span>{day_name(x["date"])}{printed}</span>{page.m(-x["flow"])}</li>'
+        if len(own) > 1:
+            out += (f'<li><details class="shop"><summary><span>{escape(shop)} <span class="muted">{len(own)} times <b aria-hidden="true">&#8250;</b></span></span>{total}</summary>'
+                    f"<ul>{inside}</ul></details></li>")  # fmt: skip
+        else:
+            text = "" if own[0]["text"].casefold() == shop.casefold() else f"<small>{escape(own[0]['text'])}</small>"
+            out += f'<li><span>{escape(shop)} <span class="muted">{day_name(own[0]["date"])}</span>{text}</span>{total}</li>'
+    return out
 
 
 def _donut(values: list[int], total: str, label: str = "The parts of the spending") -> str:

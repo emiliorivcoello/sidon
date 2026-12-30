@@ -24,7 +24,8 @@ def divide(lines: list[dict[str, Any]], rules: dict[str, Any]) -> tuple[list[dic
         for n, p in enumerate(parts, 1):
             key = x["id"] if n == 1 else f"{x['id']}{PART}{n}"
             size = p["amount"]
-            out.append({**x, "id": key, "text": f"{x['text']}: {p.get('note') or f'part {n} of {len(parts)}'}", "flags": [],
+            part = p.get("note") or f"part {n} of {len(parts)}"
+            out.append({**x, "id": key, "text": f"{x['text']}: {part}", "part": part, "flags": [],
                         "flow": size if x["flow"] > 0 else -size, "change": size if x["change"] > 0 else -size})  # fmt: skip
             chosen[key] = p["category"]
             if p.get("account"):

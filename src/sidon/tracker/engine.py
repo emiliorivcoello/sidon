@@ -52,7 +52,7 @@ def run(home: Home) -> dict[str, Any]:
         "portfolio": portfolio(accounts, lines, balances, {s["account"] for s in statements}),
         "lines": {x["id"]: {"account": x["account"], "date": x["date"], "booked": x["counts_from"], "month": of(x["date"]),
                             "text": x["text"], "flow": x["flow"], "category": x["category"],
-                            "flags": x["flags"], "alone": x["alone"]} | {k: x[k] for k in ("loan", "other") if x.get(k)} for x in lines},
+                            "flags": x["flags"], "alone": x["alone"]} | {k: x[k] for k in ("loan", "other", "part") if x.get(k)} for x in lines},
     }  # fmt: skip
     write_json(home.data / "tracker.json", result)
     return result

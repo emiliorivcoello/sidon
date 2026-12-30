@@ -38,22 +38,22 @@ def tab(home: Home, name: str) -> list[list]:
 
 def test_every_transaction_with_a_real_date(three):
     rows = tab(three, "Transactions")
-    assert rows[0] == ["Date", "Account", "Text", "Category", "Amount", "Other account", "Day on the statement", "Question"]
+    assert rows[0] == ["Date", "Account", "Text", "Shop", "Category", "Amount", "Other account", "Day on the statement", "Question"]
     assert rows[1:] == [
-        ["2031-07-03", "Everyday", "Demo Foods", "Groceries", -10, None, "2031-07-03", None],
-        ["2031-07-02", "Reserve", "Transfer from Everyday", "Transfer", 100, "Everyday", "2031-07-02", None],
-        ["2031-06-30", "Everyday", "Transfer to Reserve", "Transfer", -100, "Reserve", "2031-06-30", None],
-        ["2031-06-25", "Everyday", "Transfer to a friend", "Transfer", -70, None, "2031-06-25", "other side not seen"],
-        ["2031-06-21", "Card", "Payment received", "Transfer", 30, "Everyday", "2031-06-21", None],
-        ["2031-06-20", "Everyday", "Transfer to card", "Transfer", -30, "Card", "2031-06-20", None],
-        ["2031-06-05", "Card", "Specimen Taxi", "Transport", -15, None, "2031-06-05", None],
-        ["2031-06-04", "Everyday", "Demo Foods", "Groceries", -50, None, "2031-06-04", None],
-        ["2031-06-02", "Everyday", "Salary", "Income", 2000, None, "2031-06-02", None],
+        ["2031-07-03", "Everyday", "Demo Foods", "Demo Foods", "Groceries", -10, None, "2031-07-03", None],
+        ["2031-07-02", "Reserve", "Transfer from Everyday", "Transfer from Everyday", "Transfer", 100, "Everyday", "2031-07-02", None],
+        ["2031-06-30", "Everyday", "Transfer to Reserve", "Transfer to Reserve", "Transfer", -100, "Reserve", "2031-06-30", None],
+        ["2031-06-25", "Everyday", "Transfer to a friend", "Transfer to a friend", "Transfer", -70, None, "2031-06-25", "other side not seen"],
+        ["2031-06-21", "Card", "Payment received", "Payment received", "Transfer", 30, "Everyday", "2031-06-21", None],
+        ["2031-06-20", "Everyday", "Transfer to card", "Transfer to card", "Transfer", -30, "Card", "2031-06-20", None],
+        ["2031-06-05", "Card", "Specimen Taxi", "Specimen Taxi", "Transport", -15, None, "2031-06-05", None],
+        ["2031-06-04", "Everyday", "Demo Foods", "Demo Foods", "Groceries", -50, None, "2031-06-04", None],
+        ["2031-06-02", "Everyday", "Salary", "Salary", "Income", 2000, None, "2031-06-02", None],
     ]
     book = load_workbook(three.workbook)
     # The computer of the user chooses how a date looks. The buttons to filter are on the 2 long tabs.
     assert book["Transactions"]["A2"].is_date and book["Transactions"]["A2"].number_format == "mm-dd-yy"
-    assert (book["Transactions"].auto_filter.ref, book["Ledger"].auto_filter.ref, book["Balances"].auto_filter.ref) == ("A1:H10", "A1:F12", None)
+    assert (book["Transactions"].auto_filter.ref, book["Ledger"].auto_filter.ref, book["Balances"].auto_filter.ref) == ("A1:I10", "A1:F12", None)
 
 
 def test_every_entry_says_from_where_and_to_where(three):

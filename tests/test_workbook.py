@@ -109,7 +109,7 @@ def test_text_never_becomes_a_formula(home, bad):
     found = tables(home)
     text = bad.replace("\x07", "")  # A spreadsheet cannot hold a control character.
     assert found["Balances"][0][1] == found["One-Time Expenses"][1][1] == found["Recurring Expenses"][1][0] == text
-    assert found["Transactions"][1][1] == found["Transactions"][1][3] == found["Trial Balance"][1][0] == text and found["Ledger"][2][3] == f"Spending: {text}"
+    assert found["Transactions"][1][1] == found["Transactions"][1][4] == found["Trial Balance"][1][0] == text and found["Ledger"][2][3] == f"Spending: {text}"
     assert no_formula(home)
     if bad[0] in "=+-@":  # The program shows it as text also after the user edits the cell.
         assert load_workbook(home.workbook)["Balances"]["B1"].quotePrefix

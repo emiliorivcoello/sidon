@@ -241,7 +241,7 @@ const { chromium } = require('playwright');
           if (r.width && (r.left < b.left - 1 || r.right > b.right + 1)) bad.push('out of its box: ' + e.tagName + ' ' + e.textContent.slice(0, 30));
           if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible') bad.push('cut off: ' + e.textContent.slice(0, 30));
         });
-        document.querySelectorAll('[data-month]:not([hidden]) .row, [data-month]:not([hidden]) .cat, [data-month]:not([hidden]) .bd, [data-month]:not([hidden]) .items li').forEach(e => {
+        document.querySelectorAll('[data-month]:not([hidden]) .row, [data-month]:not([hidden]) .cat, [data-month]:not([hidden]) .bd, [data-month]:not([hidden]) .items li:not(:has(> .shop)), [data-month]:not([hidden]) .shop summary').forEach(e => {
           if (!e.getClientRects().length) return;
           const parts = [...e.children].map(c => c.getBoundingClientRect());
           if (parts.length < 2 || parts.some((a, i) => i && parts[i - 1].right > a.left + 1)) bad.push('2 texts overlap: ' + e.textContent.slice(0, 30));

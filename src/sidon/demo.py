@@ -81,8 +81,10 @@ def _world() -> dict[str, list[tuple[str, str, int]]]:
     for m in between("2030-12", "2031-07"):
         for text, low, high, times in (("Example Foods", 4_200, 9_800, 4), ("Demo Noodle Bar", 1_800, 5_600, 3), ("Sample Bakery", 450, 1_300, 3),
                                        ("City Transit Demo", 3_000, 3_001, 1), ("Fuel Stop Sample", 3_400, 5_200, 1), ("Sample Mobile", 2_900, 2_901, 1)):  # fmt: skip
-            for _ in range(times):
-                card.append((f"{m}-{dice.randrange(1, 28):02d}", text, dice.randrange(low, high)))
+            for n in range(times):
+                # A bank prints a shop in different ways. The dashboard shows 1 name.
+                printed = ("Example Foods #0042 SPRINGFIELD", "EX *Example Foods")[n % 2] if text == "Example Foods" else text
+                card.append((f"{m}-{dice.randrange(1, 28):02d}", printed, dice.randrange(low, high)))
         text, low, high = dice.choice([("Example Outfitters", 6_000, 14_000), ("Sample Home Goods", 3_500, 12_000), ("Demo Cinema", 1_800, 3_600)])
         card.append((f"{m}-{dice.randrange(1, 28):02d}", text, dice.randrange(low, high)))
     card += [("2031-02-08", "Demo Dental Studio", 18_500), ("2031-04-11", "Specimen Rail Travel", 26_400), ("2031-04-24", "Example Outfitters refund", -4_800),

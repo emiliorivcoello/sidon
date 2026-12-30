@@ -169,7 +169,7 @@ def facts(page: Page, month: str) -> list[dict[str, str]]:
             f"You put in {show(p['put_in_this_month'])} in {name(month)}." if p["put_in_this_month"] > 0 else
             f"You took out {show(p['put_in_this_month'])} in {name(month)}." if p["put_in_this_month"] < 0 else "No new money went in.")  # fmt: skip
     if big := max((x for x in _spent(page, month) if not _bill(page, x)), key=lambda x: -x["flow"], default=None):
-        add("info", "\U0001f9fe", f"The largest purchase was {show(big['flow'])}", f"{big['text']}, {big['category']}.")
+        add("info", "\U0001f9fe", f"The largest purchase was {show(big['flow'])}", f"{page.shop(big)}, {big['category']}.")
     order = {"watch": 0, "good": 1, "info": 2}
     return sorted(out, key=lambda f: order[f["kind"]])
 

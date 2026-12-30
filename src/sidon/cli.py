@@ -21,6 +21,7 @@ from . import (
     guess,
     intake,
     interview,
+    labels,
     migrate,
     money,
     passcode,
@@ -273,6 +274,21 @@ def cmd_split(home: Home, args: argparse.Namespace) -> None:
     else:
         found = split.find(home, args.line)
         out("\n".join([*found[:20], *([f"and {len(found) - 20} more. Use a longer text."] if len(found) > 20 else [])]) or f"No line has the text {args.line!r}.")
+
+
+def cmd_name(home: Home, args: argparse.Namespace) -> None:
+    """The name that the dashboard shows for a shop. It changes no number and no category."""
+    need_home(home)
+    if args.off:
+        labels.remove(home, args.text or "")
+        out(f"Taken away: the name for {args.text!r}. Run `sidon refresh` to use it.")
+    elif args.text and args.name:
+        labels.save(home, args.text, args.name)
+        out(f"Saved: a text with {args.text!r} shows as {args.name!r}. Run `sidon refresh` to use it.")
+    elif args.text:
+        raise SidonError('Give the text and the name: `sidon name "EXMPL FDS" "Example Foods"`.')
+    else:
+        out({r["match"]: r["name"] for r in home.load("rules").get("names", [])})
 
 
 def cmd_category(home: Home, args: argparse.Namespace) -> None:
@@ -579,6 +595,10 @@ def parser() -> argparse.ArgumentParser:
     q.add_argument("line", metavar="ID or TEXT")
     q.add_argument("parts", nargs="?", metavar="JSON", help='such as \'{"Groceries": "60.00", "Family": "rest"}\'')
     q.add_argument("--off", action="store_true", help="take the parts away")
+    q = add("name", cmd_name, "Choose the name that the dashboard shows for a shop, or list the names.")
+    q.add_argument("text", nargs="?", help="a part of the text that the bank prints")
+    q.add_argument("name", nargs="?")
+    q.add_argument("--off", action="store_true", help="take the name away")
     q = add("category", cmd_category, "List the categories, add one, or remove one.")
     q.add_argument("action", nargs="?", choices=["add", "remove"])
     q.add_argument("name", nargs="?")

@@ -14,6 +14,8 @@ The newest version is first. Each version says if Sidon calculates any number in
   Claude asks you first and saves nothing.
 - You can divide 1 line into parts, such as 60.00 for food and the rest for a gift. Each part has its own category, and both systems count each part.
   Say to Claude: "Divide the 100.00 of Example Foods on 5 June".
+- The dashboard shows 1 name for each shop, without the number of the store, the town or the code of a payment service. The purchases in the same shop are
+  together, with their sum. Open the shop to see each line as the bank prints it. You can choose another name. The workbook has the names too.
 
 **Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one.
 

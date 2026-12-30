@@ -142,9 +142,9 @@ def write(home: Home) -> Path:
 
     # Every transaction, the newest first. For income and spending, the date decides the month. For a balance, the day on the statement decides.
     called = {a["id"]: a["name"] for a in accounts}
-    rows = [[date.fromisoformat(x["date"]), called[x["account"]], x["text"], x["category"], value(x["flow"]), called.get(x.get("other")), date.fromisoformat(x["booked"]),
+    rows = [[date.fromisoformat(x["date"]), called[x["account"]], x["text"], page.shop(x), x["category"], value(x["flow"]), called.get(x.get("other")), date.fromisoformat(x["booked"]),
              ", ".join(x["flags"]) or None] for x in sorted(tracker["lines"].values(), key=lambda x: (x["date"], x["account"]), reverse=True)]  # fmt: skip
-    fill("Transactions", ["Date", "Account", "Text", "Category", "Amount", "Other account", "Day on the statement", "Question"], rows, {5})
+    fill("Transactions", ["Date", "Account", "Text", "Shop", "Category", "Amount", "Other account", "Day on the statement", "Question"], rows, {6})
 
     # The other system in its own words: each entry says where the money came from and where it went.
     ledger, by_account = page.ledger, page.ledger.get("accounts", {})

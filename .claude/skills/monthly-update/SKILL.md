@@ -57,6 +57,9 @@ Sidon gives each line a category: first with the rules of the user, then with ge
 
 - A rule fits every line with this text, in the past and in the future. Use the part of the text that stays the same each month. The longest rule wins.
 - For one line only, and not for every line with this text: `./sidon review --lines` shows the ids. Then run `./sidon rule --line 0123456789abcdef Travel`.
+- The dashboard shows 1 name for each shop, and the text of the bank below it. If a name is not good, or if 2 names are the same shop, choose the name:
+  `./sidon name "EXMPL FDS" "Example Foods"`. The first text is a part of what the bank prints. This changes no number and no category. `./sidon name` lists
+  the names, and `--off` takes one away.
 - 1 line can be 2 things, such as food and a gift in the same shop, or a dinner that a friend pays back in part. `./sidon split "Example Foods"` shows the lines
   with this text and their ids. Then divide 1 line: `./sidon split 0123456789abcdef '{"Groceries": "60.00", "Family": "rest"}'`. With a note, use a list:
   `./sidon split 0123456789abcdef '[{"category": "Groceries", "amount": "60.00"}, {"category": "Family", "amount": "rest", "note": "Gift"}]'`. A part can also
