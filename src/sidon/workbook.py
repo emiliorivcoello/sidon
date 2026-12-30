@@ -124,6 +124,8 @@ def write(home: Home) -> Path:
         spent, was = sum(spending.values()), sum(was_out.values()) if old else None
         sums = [("Income", income, was_in), ("Spending", spent, was), ("Kept", income - spent, was_in - was if was_in is not None and was is not None else None)]
         sums += [(f"Spending: {c}", v, was_out.get(c, 0) if old else None) for c, v in sorted(spending.items(), key=lambda i: (-i[1], i[0]))]
+        owed, owed_then = year.debts(page, shown), {d["name"]: d for d in year.debts(page, old)} if old else {}
+        sums += [(f"{what}: {d['name']}", d[key], owed_then.get(d["name"], {}).get(key, 0) if old else None) for d in owed for what, key in (("Paid for the debt", "paid"), ("Interest, escrow and fees", "cost"))]
         rows += [[y, year.span(shown), what, value(now), value(round(now / len(shown))), value(before)] for what, now, before in sums]
         first = year.start(page, shown)
         rows += [[y, year.span(shown), what, value(v), None, None] for what, v in ((f"Net worth in {name(first)}" if first else "", page.worth(first) if first else None),

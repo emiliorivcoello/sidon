@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from html import escape
+from itertools import accumulate
 from typing import Any
 
 from . import analysis, compare, dashboard, labels, money, regular
@@ -43,6 +44,11 @@ def when(page: Page, year: str) -> str:
     return f"{name(shown[0]).split()[0]} to {name(shown[-1]).split()[0]}, {len(shown)} months"
 
 
+def so_far(page: Page, year: str) -> str:
+    """The words after a sum of a year that is not over."""
+    return " so far" if page.now[:4] == year else ""
+
+
 def add_up(page: Page, shown: list[str]) -> tuple[int, dict[str, int]]:
     income, spending = 0, defaultdict(int)
     for m in shown:
@@ -58,15 +64,36 @@ def start(page: Page, shown: list[str]) -> str | None:
     return next((m for m in (shift(shown[0], -1), *shown[:-1]) if m in page.months and page.worth(m) is not None), None)
 
 
-def bills(page: Page, shown: list[str]) -> list[tuple[str, str, int]]:
-    """Each regular bill: its name, how often it comes, and what it costs in a year."""
+def bills(page: Page, shown: list[str]) -> list[tuple[str, str, int, int]]:
+    """Each regular bill: its name, how often it comes, what it costs in 12 months, and what the user paid in these months."""
     out = []
     for b in page.bills:
         times = [v for m, (_, v) in regular.paid(page, b).items() if m in shown]
         usual = analysis.average(times[-3:]) if times and b["every"] == "month" else b["amount"]
-        out.append((b["name"], b["every"], usual * EVERY[b["every"]]))
-    out += [(b.name, b.every, b.usual * EVERY[b.every]) for b in regular.find(page, shown[-1])]
+        out.append((b["name"], b["every"], usual * EVERY[b["every"]], sum(times)))
+    for b in regular.find(page, shown[-1]):
+        out.append((b.name, b.every, b.usual * EVERY[b.every], -sum(x["flow"] for i in b.ever if (x := page.tracker["lines"][i])["month"] in shown)))
     return sorted(out, key=lambda b: (-b[2], b[0]))
+
+
+def debts(page: Page, shown: list[str]) -> list[dict[str, Any]]:
+    """For each debt, the sums of these months: what the user paid, how much of it was interest, escrow and fees, and what the debt lost.
+
+    `fell` compares 2 balances, so it does not use the payments. It is None if 1 of the balances is not there."""
+    out = []
+    lines = [x for m in shown for x in page.lines[m]]
+    for i, a in page.accounts.items():
+        if not is_liability(a) or not a.get("opening"):
+            continue
+        # A payment has 2 sides if Sidon knows both accounts. Then the side of the account that paid counts.
+        paid = -sum(x["flow"] for x in lines if x.get("other") == i and x["flow"] < 0 and not is_liability(page.accounts[x["account"]]))
+        paid += sum(x["flow"] for x in lines if x["account"] == i and x["flow"] > 0 and x["category"] == "Transfer" and not x.get("other"))
+        cost = -sum(x["flow"] for x in lines if x.get("loan") == i or (x["account"] == i and (x["category"] == "Fees and interest" or (a["kind"] != "card" and x["category"] not in analysis.NOT_SPENT))))
+        now = page.tracker["balances"].get(shown[-1], {}).get(i)
+        old = page.tracker["balances"].get(shift(shown[0], -1), {}).get(i) or a["opening"]
+        if paid or cost or (now and now["amount"]):
+            out.append({"name": a["name"], "loan": a["kind"] != "card", "paid": paid, "cost": cost, "fell": old["amount"] - now["amount"] if now else None})
+    return sorted(out, key=lambda d: (-d["paid"], d["name"]))
 
 
 def purchases(page: Page, shown: list[str]) -> list[dict[str, Any]]:
@@ -95,9 +122,9 @@ def _overview(page: Page, year: str) -> str:
     kept, count, m = income - spent, len(shown), page.m
     share = f"{analysis.percent(kept, income)}%".replace("-", "\u2212") if income > 0 else "-"
     tile = dashboard._tile
-    out = dashboard._card(f"Kept in {year}", dashboard._big(m(kept, True), f'<div class="muted">Income minus spending, {span(shown)}</div>', "good" if kept >= 0 else "bad")
+    out = dashboard._card(f"Kept in {year}{so_far(page, year)}", dashboard._big(m(kept, True), f'<div class="muted">Income minus spending, {span(shown)}</div>', "good" if kept >= 0 else "bad")
                           + f'<div class="tiles">{tile("Income", m(income), "--up")}{tile("Spending", m(spent), "--down")}{tile("Share kept", share)}</div>', "lead")  # fmt: skip
-    out += _net(page, shown, True) + dashboard._card("Income and spending by month", dashboard._bars(page, shown[-1], shown))
+    out += _net(page, shown, True) + dashboard._card("Income and spending, added up", _both(page, shown))
     each = {x: page.flow(x)[0] - sum(page.flow(x)[1].values()) for x in shown}
     best, worst = max(shown, key=lambda x: each[x]), min(shown, key=lambda x: each[x])
     out += dashboard._card("Month by month", f'<p class="muted kept">An average month</p><div class="tiles">{tile("Income", m(round(income / count)))}{tile("Spending", m(round(spent / count)))}{tile("Kept", m(round(kept / count), True))}</div>'
@@ -111,12 +138,49 @@ def _overview(page: Page, year: str) -> str:
         rows += [f'<div class="row"><span>{escape(c)}<small>{m(was_out.get(c, 0))} in {old[0][:4]}</small></span><span class="{tone(v, False)}">{m(v, True)}</span></div>' for v, c in moves if v]
         out += dashboard._card(f"Compared with {span(old)}", dashboard._rows(rows))
     if found := bills(page, shown):
-        rows = [_row(n, "Every 2 weeks" if e == "two weeks" else f"Each {e}", m(v)) for n, e, v in found[:8]]
-        rest = sum(v for *_, v in found[8:])
-        rows += [_row(f"{len(found) - 8} more", "", m(rest))] if rest else []
-        rows.append(f'<div class="row sum"><span>In 12 months</span><span>{m(sum(v for *_, v in found))}</span></div>')
-        out += dashboard._card("What your regular bills cost in a year", dashboard._rows(rows))
+        often = lambda e: "About" if e == "month" else "Every 2 weeks, about" if e == "two weeks" else f"Each {e}, about"  # noqa: E731
+        rows = [_row(n, f"{often(e)} {m(v)} in 12 months", m(paid)) for n, e, v, paid in found[:8]]
+        rows += [_row(f"{len(found) - 8} more", f"About {m(sum(b[2] for b in found[8:]))} in 12 months", m(sum(b[3] for b in found[8:])))] if len(found) > 8 else []
+        rows.append(f'<div class="row sum"><span>Paid in {year}{so_far(page, year)}</span><span>{m(sum(b[3] for b in found))}</span></div>')
+        rows.append(f'<div class="row"><span>In 12 months, about</span><span>{m(sum(b[2] for b in found))}</span></div>')
+        out += dashboard._card(f"Your regular bills in {year}", dashboard._rows(rows))
     return f'{_state(page, shown)}<div class="grid">{out}</div>'
+
+
+def _both(page: Page, shown: list[str]) -> str:
+    """The income and the spending since the first month of the year. The space between the 2 lines is what the user kept."""
+    show = lambda v, sign=False: money.show(v, page.currency, sign)  # noqa: E731
+    got, spent = (list(accumulate(f(page.flow(m)) for m in shown)) for f in (lambda x: x[0], lambda x: sum(x[1].values())))
+    tips = [f"Income so far {show(a)}\nSpending so far {show(b)}\nKept so far {show(a - b, True)}" for a, b in zip(got, spent, strict=True)]
+    return (_legend(("Income", "--up"), ("Spending", "--down")) + dashboard._curve(page, f"sum-{shown[-1]}", list(zip(shown, got, strict=True)), "Income and spending, added up from month to month", spent, tips, ("--up", "--down"))
+            + '<p class="muted">Each month adds to the months before it. The space between the lines is what you kept.</p>')  # fmt: skip
+
+
+def _spent(page: Page, shown: list[str], old: list[str]) -> str:
+    """The spending since the first month of the year, next to the same months of the year before."""
+    show = lambda v, sign=False: money.show(v, page.currency, sign)  # noqa: E731
+    now, was = (list(accumulate(sum(page.flow(m)[1].values()) for m in months)) for months in (shown, old))
+    years = shown[0][:4], old[0][:4]
+    tips = [f"Spending so far {show(a)}\nIn {years[1]} {show(b)}\nDifference {show(a - b, True)}" for a, b in zip(now, was, strict=True)]
+    return _legend((years[0], "--down"), (years[1], "--put")) + dashboard._curve(page, f"spent-{shown[-1]}", list(zip(shown, now, strict=True)), "Spending, added up from month to month", was, tips, ("--down", "--put"))
+
+
+def _legend(*items: tuple[str, str]) -> str:
+    return '<div class="legend">' + "".join(f'<span><i style="background:var({color})"></i>{word}</span>' for word, color in items) + "</div>"
+
+
+def _debts(page: Page, shown: list[str]) -> str:
+    """What the user paid for each debt in this year, and where the money went."""
+    found, m, rows, year = debts(page, shown), page.m, [], shown[0][:4]
+    if not found:
+        return ""
+    for d in found:
+        cost = f"{'Interest, escrow and fees' if d['loan'] else 'Interest and fees'} {m(d['cost'])}" if d["cost"] else "No interest or fees" if not d["loan"] or d["paid"] == d["fell"] else "No interest known yet" if d["paid"] else ""
+        parts = [cost, f"the debt went {'down' if d['fell'] > 0 else 'up'} {m(abs(d['fell']))}" if d["fell"] else ""]
+        rows.append(_row(d["name"], ", ".join(p for p in parts if p).replace("the debt", "The debt" if not cost else "the debt"), m(d["paid"])))
+    rows.append(f'<div class="row sum"><span>Paid in {year}{so_far(page, year)}</span><span>{m(sum(d["paid"] for d in found))}</span></div>')
+    rows.append(f'<div class="row"><span>Interest, escrow and fees{so_far(page, year)}</span><span>{m(sum(d["cost"] for d in found))}</span></div>')
+    return dashboard._card(f"What you paid for your debts in {year}", dashboard._rows(rows), "wide")
 
 
 def _kept(page: Page, each: dict[str, int]) -> str:
@@ -126,6 +190,7 @@ def _kept(page: Page, each: dict[str, int]) -> str:
     low = d.BASE - 14 * (min(each.values()) < 0)  # The amount under a bar needs space above the name of the month.
     y = lambda v: low - (low - 22) * (v - ticks[0]) / (ticks[-1] - ticks[0])  # noqa: E731
     slot = d.W / len(each)
+    so_far = dict(zip(each, accumulate(each.values()), strict=True))
     out = f'<line class="zero" x1="0" x2="{d.W}" y1="{y(0):.1f}" y2="{y(0):.1f}"/>'
     for n, (month, v) in enumerate(each.items()):
         middle, wide = slot * (n + 0.5), min(26, slot - 8)
@@ -133,7 +198,7 @@ def _kept(page: Page, each: dict[str, int]) -> str:
             out += d._bar(middle - wide / 2, wide, y(0), y(v), "--up" if v > 0 else "--down")
         out += f'<text x="{middle:.1f}" y="{y(v) - 6 if v >= 0 else y(v) + 13:.1f}" text-anchor="middle">{_brief(v, page.currency)}</text>'
         out += f'<text x="{middle:.1f}" y="{d.BASE + 20}" text-anchor="middle">{name(month, True)[:3]}</text>'
-        out += d._hit(f"{name(month)}\nKept {money.show(v, page.currency, True)}", middle - slot / 2, middle + slot / 2, middle)
+        out += d._hit(f"{name(month)}\nKept {money.show(v, page.currency, True)}\nKept so far {money.show(so_far[month], page.currency, True)}", middle - slot / 2, middle + slot / 2, middle)
     return f'<p class="muted kept">Kept in each month</p><div class="chart bars"><svg viewBox="0 0 {d.W} {d.H}" role="group" aria-label="Kept in each month">{out}</svg></div>'
 
 
@@ -183,6 +248,8 @@ def _spending(page: Page, year: str) -> str:
     table = f'<div class="rows">{rows or "<p>No spending in this year.</p>"}<div class="row sum"><span>Total</span><span>{page.m(total)}</span></div></div>'
     donut = dashboard._donut([v for _, v in spending if v > 0], money.show(total, page.currency), "The parts of the spending of the year")
     out = dashboard._card(f"By category, {span(shown)}", f'<div class="split pie">{donut}{table}</div>' if donut else table, "wide")
+    if old := before(page, shown):
+        out += dashboard._card("Spending, added up", _spent(page, shown, old), "wide")
     if large := purchases(page, shown)[:8]:
         out += dashboard._card("The largest purchases", dashboard._rows([_row(page.shop(x), f"{escape(x['category'])}, {day_name(x['date'])}", page.m(-x["flow"])) for x in large]), "wide")
     return f'<div class="grid">{out}</div>'
@@ -206,7 +273,7 @@ def _worth(page: Page, year: str) -> str:
     first = start(page, shown)
     line = [m for m in (first, *shown) if m] if first and first < shown[0] else shown
     out = _net(page, shown) + dashboard._card("Net worth by month", dashboard._line(page, shown[-1], line)) + _why(page, shown)
-    return f'<div class="grid">{out}{dashboard._sheet(page, shown[-1], first or "", True)}{dashboard._debts(page, shown[-1])}</div>'
+    return f'<div class="grid">{out}{dashboard._sheet(page, shown[-1], first or "", True)}{_debts(page, shown)}</div>'
 
 
 def grown(page: Page, shown: list[str]) -> dict[str, dict[str, int]]:
@@ -265,7 +332,7 @@ def facts(page: Page, year: str) -> list[dict[str, str]]:
     if (cost := spending.get("Fees and interest", 0)) > 0:
         add("watch" if spent and cost * 20 > spent else "info", "\U0001f3e6", f"Fees and interest cost {show(cost)}", f"That is {analysis.percent(cost, spent)}% of your spending." if spent > 0 else "")
     if found := bills(page, shown):
-        add("info", "\U0001f501", f"Your regular bills cost about {show(sum(v for *_, v in found))} in 12 months", f"The largest is {found[0][0]}, {show(found[0][2])}.")
+        add("info", "\U0001f501", f"Your regular bills cost about {show(sum(b[2] for b in found))} in 12 months", f"The largest is {found[0][0]}, {show(found[0][2])}.")
     if (moved := grown(page, shown)) and (growth := sum(v["growth"] for v in moved.values())):
         add("good" if growth > 0 else "info", "\U0001f331", f"Your investments {'grew' if growth > 0 else 'lost'} {show(growth)}", f"New money that you put in: {money.show(sum(v['put_in'] for v in moved.values()), page.currency)}.")
     order = {"watch": 0, "good": 1, "info": 2}
@@ -291,14 +358,15 @@ def readable(page: Page, year: str) -> dict[str, Any]:
     shown = months(page, year)
     income, spending = add_up(page, shown)
     spent, old, show = sum(spending.values()), before(page, shown), lambda v: None if v is None else money.show(v, page.currency)
-    first = start(page, shown)
+    first, found = start(page, shown), bills(page, shown)
     out: dict[str, Any] = {
         "year": year, "months": f"{shown[0]} to {shown[-1]}", "not_complete": [m for m in shown if page.not_complete(m)],
         "income": show(income), "spending": show(spent), "kept": show(income - spent), "average_month": {"income": show(round(income / len(shown))), "spending": show(round(spent / len(shown)))},
         "categories": {c: show(v) for c, v in sorted(spending.items(), key=lambda i: -i[1])}, "net_worth": show(page.worth(shown[-1])),
         "net_worth_at_the_start": {name(first): show(page.worth(first))} if first else None,
         "debts": {page.accounts[i]["name"]: show(v["amount"]) for i, v in page.tracker["balances"].get(shown[-1], {}).items() if is_liability(page.accounts[i])},
-        "regular_bills_in_12_months": {n: show(v) for n, _, v in bills(page, shown)}, "largest_purchases": [f"{page.shop(x)}, {day_name(x['date'])}, {show(-x['flow'])}" for x in purchases(page, shown)[:8]],
+        "debts_in_these_months": {d["name"]: {"paid": show(d["paid"]), "interest_escrow_and_fees": show(d["cost"]), "debt_went_down": show(d["fell"])} for d in debts(page, shown)},
+        "regular_bills_in_12_months": {n: show(v) for n, _, v, _ in found}, "regular_bills_paid_in_these_months": {n: show(paid) for n, _, _, paid in found}, "largest_purchases": [f"{page.shop(x)}, {day_name(x['date'])}, {show(-x['flow'])}" for x in purchases(page, shown)[:8]],
     }  # fmt: skip
     if old:
         was_in, was_out = add_up(page, old)

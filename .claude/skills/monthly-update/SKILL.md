@@ -140,7 +140,7 @@ The tab **Analysis** has 2 parts: what Sidon finds by itself, and your notes. Wr
    that must come. Say the range, not only the amount. If the forecast is not there, Sidon needs 4 complete months, or a statement is missing.
 5. What is missing or not certain.
 
-If December is closed, or the user asks about a year, run `./sidon analysis 2031`. It has the sums of the year, the same months of the year before, the
+If December is closed, or the user asks about a year, run `./sidon analysis 2031`. It has the sums of the year, the same months of the year before, what the user paid for each debt and bill, the
 largest purchases and the facts of the year. On the dashboard, the switch **Month** and **Year** opens it.
 
 Open `my/dashboard.html` for the user on a computer. The spreadsheet is `my/workbook.xlsx`.

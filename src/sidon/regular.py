@@ -47,6 +47,8 @@ class Bill:
     category: str
     account: str
     lines: list[str]
+    #: `lines` are the payments of the last rhythm. After a month without a payment, the older ones are only here.
+    ever: list[str]
 
     @property
     def steady(self) -> bool:
@@ -95,7 +97,7 @@ def _bill(page: Page, rows: list[dict[str, Any]], part: bool = False) -> Bill | 
     line = run[-1]
     low, high, _ = RHYTHMS[every]
     step = {"week": 7, "two weeks": 14}.get(every) or round(sum(days_apart(a["date"], b["date"]) for a, b in zip(run, run[1:], strict=False)) / (len(run) - 1))
-    out = Bill(page.shop(line), line["text"], every, days[-1], amounts, line["date"], day_shift(line["date"], min(max(step, low), high)), line["category"], line["account"], [x["id"] for x in run])
+    out = Bill(page.shop(line), line["text"], every, days[-1], amounts, line["date"], day_shift(line["date"], min(max(step, low), high)), line["category"], line["account"], [x["id"] for x in run], [x["id"] for x in rows if -x["flow"] <= 2 * max(amounts)])
     if every in ("month", "quarter", "year") and _spread(days) > SPREAD:
         return None
     if part and (len(run) <= RHYTHMS[every][2] or (every not in ("week", "two weeks") and _spread(days) > NEAR)):

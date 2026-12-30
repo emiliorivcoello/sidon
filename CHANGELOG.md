@@ -20,9 +20,11 @@ The newest version is first. Each version says if Sidon calculates any number in
   bill on 1 May and 31 May is right, and a cafe that you visit each month is not a bill. It says when a bill costs more, and when one did not come.
 - A switch goes from **Month** to **Year**, on the phone and on the computer. Then the buttons, the arrows, the arrow keys and a finger that moves to the
   side go from month to month, or from year to year.
-- You can look at a whole year: what came in, what went out and what you kept, an average month, each category with
-  its shops, the largest purchases, what your bills cost in 12 months, and why your net worth changed. It compares the year with the same months
-  of the year before, if Sidon has them. The workbook has a new tab, Years. Claude can read a year too.
+- You can look at a whole year. Income, spending and what you kept are added up from the first month, as sums and as lines that go from month to month. The
+  same is true for your regular bills, and for each debt: what you paid, how much of it was interest, escrow and fees, and how much the debt went down.
+  There is also an average month, each category with its shops, the largest purchases, and why your net worth changed. Sidon compares the year with the
+  same months of the year before, if it has them. The workbook has a new tab, Years. Claude can read a year too.
+- In the workbook, a payment for a loan without its own statement now shows the loan as the other account.
 - Sidon says what the next month will probably cost: your regular bills, and the average of everything else. The range shows how wrong this can be. Sidon
   measures it on your own months: it does the same calculation for each month that is over, only with what it knew before. A bill that comes 1 time
   a year is in the right month. When you close a month, Sidon saves the forecast for the next one, and later the dashboard says if it was right.

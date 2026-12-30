@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from collections import defaultdict
@@ -13,7 +14,7 @@ import pytest
 from conftest import approve, keep, systems
 from openpyxl import load_workbook
 
-from sidon import dashboard, workbook, year
+from sidon import dashboard, setup_flow, workbook, year
 from sidon.cli import main
 from sidon.months import between, last_day
 
@@ -107,6 +108,60 @@ def test_claude_can_read_a_year(look, monkeypatch, capsys):
     n = json.loads(capsys.readouterr().out)
     assert n["year"] == "2031" and n["months"] == "2031-01 to 2031-06" and n["income"] == "$18,000.00"
     assert main(["analysis", "2029"]) != 0 and main(["analysis", "2031", "--notes", "[]"]) != 0
+
+
+def test_the_lines_of_the_year_add_up(look, monkeypatch):
+    page = look("2030-01", "2031-06", "2031-07-05", monkeypatch, trips=[("2031-02", 400_000)])
+    seen = year._overview(page, "2031")
+    assert "Kept in 2031 so far" in seen and "Kept in 2030<" in year._overview(page, "2030")
+    # 6 salaries of 3,500, food of 412 to 417, and 1 trip.
+    for text in ("January 2031\nIncome so far $3,500.00\nSpending so far $412.00\nKept so far +$3,088.00", "February 2031\nIncome so far $7,000.00\nSpending so far $4,825.00\nKept so far +$2,175.00",
+                 "June 2031\nIncome so far $21,000.00\nSpending so far $6,487.00\nKept so far +$14,513.00", "February 2031\nKept \u2212$913.00\nKept so far +$2,175.00"):  # fmt: skip
+        assert text in seen.replace("&#10;", "\n"), text
+    assert "June 2031\nSpending so far $6,487.00\nIn 2030 $2,415.00\nDifference +$4,072.00" in year._spending(page, "2031").replace("&#10;", "\n")
+    assert "Spending, added up" not in year._spending(page, "2030")
+
+
+def test_a_bill_shows_what_the_user_paid_in_the_year(two, monkeypatch):
+    monkeypatch.setenv("SIDON_TODAY", "2031-07-05")
+    balance = 2_000_000
+    for m in between("2030-11", "2031-06"):
+        # The gym takes no money in February.
+        lines = [(f"{m}-04", "Demo Rent", -100_000)] + ([(f"{m}-09", "Sample Gym", -4_000)] if m != "2031-02" else [])
+        keep(two, "everyday", f"{m}-01", last_day(m), balance, lines)
+        balance += sum(x[2] for x in lines)
+    two.save("money", {"income": [], "bills": [{"name": "Rent", "match": "Demo Rent", "every": "month", "amount": 100_000}]})
+    two.save("rules", {"text": [{"match": "Demo Rent", "category": "Housing"}, {"match": "Sample Gym", "category": "Leisure"}], "lines": {}})
+    approve(two)
+    two.save("accounts", [a for a in two.load("accounts") if a["id"] == "everyday"])
+    systems(two)
+    page = dashboard.Page(two)
+    assert year.bills(page, year.months(page, "2031")) == [("Rent", "month", 1_200_000, 600_000), ("Sample Gym", "month", 48_000, 20_000)]
+    seen = year._overview(page, "2031")
+    assert "Paid in 2031 so far" in seen and "$6,200.00" in seen and "$12,480.00" in seen
+
+
+def test_the_debts_of_the_year(two, monkeypatch):
+    monkeypatch.setenv("SIDON_TODAY", "2031-07-05")
+    setup_flow.add_accounts(two, "loan", [{"name": "Car loan"}])
+    have, owed, card = 2_000_000, 900_000, 0
+    for m in between("2030-11", "2031-06"):
+        lines = [(f"{m}-05", "Car loan payment", -50_000), (f"{m}-20", "Card payment", -30_000)]
+        keep(two, "everyday", f"{m}-01", last_day(m), have, lines)
+        keep(two, "car-loan", f"{m}-01", last_day(m), owed, [(f"{m}-03", "Interest charge", 6_000, "", "interest"), (f"{m}-06", "Payment received", -50_000)])
+        keep(two, "card", f"{m}-01", last_day(m), card, [(f"{m}-08", "Example Foods", 40_000), (f"{m}-21", "Payment received", -30_000), (f"{m}-28", "Interest", 100, "", "interest")])
+        have, owed, card = have - 80_000, owed - 44_000, card + 10_100
+    approve(two)
+    systems(two)
+    page = dashboard.Page(two)
+    rows = {d["name"]: (d["paid"], d["cost"], d["fell"]) for d in year.debts(page, year.months(page, "2031"))}
+    assert rows == {"Car loan": (300_000, 36_000, 264_000), "Card": (180_000, 600, -60_600)}
+    seen = re.sub("<[^>]+>", "", year._worth(page, "2031"))
+    assert "Interest, escrow and fees $360.00, the debt went down $2,640.00$3,000.00" in seen and "Interest and fees $6.00, the debt went up $606.00$1,800.00" in seen
+    assert "Paid in 2031 so far$4,800.00" in seen and "Interest, escrow and fees so far$366.00" in seen and "Payments each month" not in seen
+    assert year.readable(page, "2031")["debts_in_these_months"]["Car loan"] == {"paid": "$3,000.00", "interest_escrow_and_fees": "$360.00", "debt_went_down": "$2,640.00"}
+    book = {r[2]: r[3] for r in load_workbook(workbook.write(two))["Years"].iter_rows(values_only=True) if r[0] == "2031"}
+    assert (book["Paid for the debt: Car loan"], book["Interest, escrow and fees: Car loan"]) == (3_000, 360)
 
 
 def test_the_years_in_the_workbook(look, monkeypatch):

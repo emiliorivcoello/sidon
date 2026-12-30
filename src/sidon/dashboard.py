@@ -748,25 +748,29 @@ def _two_lines(page: Page, month: str, only: list[str] | None = None) -> str:
     return legend + _curve(page, f"folio-{month}{len(only or [])}", [(m, v) for m, v, _ in data], "Value of the investments by month", [p for *_, p in data] if whole else None)
 
 
-def _curve(page: Page, fade: str, data: list[tuple[str, int]], label: str, under: list[int] | None = None) -> str:
+def _curve(page: Page, fade: str, data: list[tuple[str, int]], label: str, under: list[int] | None = None,
+           tips: list[str] | None = None, colors: tuple[str, str] = ("--mint", "--put")) -> str:  # fmt: skip
+    """`tips` has a text of its own for each month. A line with such a text is a sum, so its scale starts at zero."""
     values = [w for _, w in data]
-    ticks = _ticks(min(values + (under or [])), max(values + (under or [])), page.currency)
+    ends = values + (under or []) + ([0] if tips else [])
+    ticks = _ticks(min(ends), max(ends + ([1] if tips else [])), page.currency)
     y = lambda v: BASE - (BASE - 10) * (v - ticks[0]) / (ticks[-1] - ticks[0])  # noqa: E731
     edge = _margin(ticks, page.currency)
     step = (W - edge - 26) / (len(data) - 1)
     points = [(edge + 12 + step * n, y(v)) for n, v in enumerate(values)]
     path = " ".join(f"{a:.1f},{b:.1f}" for a, b in points)
     second = " ".join(f"{a:.1f},{y(v):.1f}" for (a, _), v in zip(points, under or [], strict=False))
-    out = (f'<linearGradient id="{fade}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--mint);stop-opacity:.32"/><stop offset="1" style="stop-color:var(--mint);stop-opacity:0"/></linearGradient>'
+    out = (f'<linearGradient id="{fade}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var({colors[0]});stop-opacity:.32"/><stop offset="1" style="stop-color:var({colors[0]});stop-opacity:0"/></linearGradient>'
            + _frame(ticks, y, page.currency)
            + f'<polygon points="{points[0][0]:.1f},{BASE} {path} {points[-1][0]:.1f},{BASE}" fill="url(#{fade})"/>'
-           + (f'<polyline points="{second}" style="fill:none;stroke:var(--put);stroke-width:2;stroke-dasharray:5 4;stroke-linejoin:round;stroke-linecap:round"/>' if under else "")
-           + f'<polyline points="{path}" style="fill:none;stroke:var(--mint);stroke-width:2;stroke-linejoin:round;stroke-linecap:round"/>'
-           f'<circle cx="{points[-1][0]:.1f}" cy="{points[-1][1]:.1f}" r="4.5" style="fill:var(--mint);stroke:var(--bg);stroke-width:2"/>')  # fmt: skip
+           + (f'<polyline points="{second}" style="fill:none;stroke:var({colors[1]});stroke-width:2;stroke-dasharray:5 4;stroke-linejoin:round;stroke-linecap:round"/>' if under else "")
+           + f'<polyline points="{path}" style="fill:none;stroke:var({colors[0]});stroke-width:2;stroke-linejoin:round;stroke-linecap:round"/>'
+           f'<circle cx="{points[-1][0]:.1f}" cy="{points[-1][1]:.1f}" r="4.5" style="fill:var({colors[0]});stroke:var(--bg);stroke-width:2"/>')  # fmt: skip
     every = max(1, -(-len(data) // 8))
     for n, ((m, v), (x, at)) in enumerate(zip(data, points, strict=True)):
         if (len(data) - 1 - n) % every == 0:
             out += f'<text x="{x:.1f}" y="{BASE + 20}" text-anchor="middle">{name(m, True)[:3]}</text>'
         change = f"\nPut in {money.show(under[n], page.currency)}\nGrowth {money.show(v - under[n], page.currency, True)}" if under else f"\n{money.show(v - values[n - 1], page.currency, True)}" if n else ""
-        out += _hit(f"{name(m)}\n{money.show(v, page.currency)}{change}", max(edge, x - step / 2), min(W, x + step / 2), x, at)
+        text = tips[n] if tips else f"{money.show(v, page.currency)}{change}"
+        out += _hit(f"{name(m)}\n{text}", max(edge, x - step / 2), min(W, x + step / 2), x, at)
     return f'<div class="chart"><svg viewBox="0 0 {W} {H}" role="group" aria-label="{label}">{out}</svg></div>'

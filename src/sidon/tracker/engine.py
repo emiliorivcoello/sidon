@@ -181,7 +181,8 @@ def sort_lines(lines: list[dict[str, Any]], accounts: dict[str, Any], rules: dic
             line["flags"].append("no rule")
     owner = {x["id"]: x["account"] for x in lines}
     for line in lines:
-        line["other"] = owner.get(paired.get(line["id"], ""))  # The account that shows the other half of a transfer.
+        half = paired.get(line["id"], "")  # The line in the other account, or the loan that this payment is for.
+        line["other"] = half if half in accounts else owner.get(half)
         # Money that left or came in, and no other account of the user shows it.
         line["alone"] = line["category"] == "Transfer" and line["flow"] != 0 and line["id"] not in paired
     return falls
