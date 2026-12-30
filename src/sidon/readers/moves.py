@@ -29,7 +29,7 @@ COSTS = r"(?i)\b(?:fees?|charges?|expenses|costs?|loss(?:es)?|tax(?:es)?)\b"
 BACK = r"\b(?:revers(?:al|als|ed)|returned|bounced|rejected)\b"
 MOVES = rf"{GOES_IN}|{GOES_OUT}|{BACK}|\b(?:transfers?|wires?)\b"
 #: The other rows in the table of a broker. They change what the account holds, and bring no new money.
-TRADES = r"(?i)\b(?:buy|bought|purchases?d?|sell|sold|sales?|dividends?|interest|reinvest\w*|gains?|fees?|tax(?:es)?|split|redemptions?|coupons?|commissions?)\b"
+TRADES = r"(?i)\b(?:buy|bought|purchases?d?|sell|sold|sales?|dividends?|divs?|interest|int|reinvest\w*|gains?|fees?|tax(?:es)?|split|redemptions?|coupons?|commissions?)\b"
 #: The names of the 2 columns: money out and money in.
 OUT_IN = ((r"debits?", r"credits?"), (r"withdrawals?", r"deposits?"))
 #: A broker can write a deposit down some days after it was made.
@@ -171,8 +171,8 @@ def add(paths: list[Path], spec: dict[str, Any], currency: str) -> dict[str, Any
 def _tables(path: Path, spec: dict[str, Any]) -> Iterator[dict[str, Any]]:
     """The table of a broker: 1 row for each purchase and each deposit, and 2 columns for the amounts. The place of an amount says
     if the money went in or out, also for "Transfer" and "Reversal"."""
-    rows = pdf_reader.page_rows(path)
-    for n, row in enumerate(rows):
+    every = pdf_reader.page_rows(path)
+    for n, row in enumerate(every):
         names = [w["text"].casefold() for w in row]
         pair = next(((names.index(a), names.index(b)) for out, into in OUT_IN for a in names if re.fullmatch(out, a) for b in names if re.fullmatch(into, b)), None)
         if not pair or min(pair) == 0 or "date" not in names:
@@ -180,12 +180,15 @@ def _tables(path: Path, spec: dict[str, Any]) -> Iterator[dict[str, Any]]:
         first, second = sorted(pair)
         edges = [(row[first - 1]["x1"] + row[first]["x0"]) / 2, (row[first]["x1"] + row[second]["x0"]) / 2, (row[second]["x1"] + row[second + 1]["x0"]) / 2 if len(row) > second + 1 else 10_000]
         spans = [edges[:2], edges[1:]]
+        # Another table can follow, with its columns in other places. This one ends at its sums.
+        rest = every[n + 1 :]
+        rows = rest[: next((k for k, r in enumerate(rest) if re.match(SUMS, r[0]["text"])), len(rest))]
         for date, ways in (*FULL, *SHORT):
-            places = [found for r in rows[n + 1 :] if (found := _place(r, date))]
+            places = [found for r in rows if (found := _place(r, date))]
             if not places:
                 continue
             left, right = min(p[0] for p in places) - 1, max(p[1] for p in places if p[0] - 1 <= min(q[0] for q in places) + 4) + 1
-            text = [0, left] if any(w["x1"] < left for r in rows[n + 1 :] if _place(r, date) for w in r) else [right, edges[0]]
+            text = [0, left] if any(w["x1"] < left for r in rows if _place(r, date) for w in r) else [right, edges[0]]
             columns = {"text": text, "date": [left, right], "down": spans[pair[0] > pair[1]], "up": spans[pair[0] < pair[1]]}
             part = {"start": f"^{re.escape(' '.join(w['text'] for w in row))}$", "stop": r"(?i)^\s*total\b"}
             for form in sorted(ways, key=lambda w: w != spec["date_formats"]):

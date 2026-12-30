@@ -648,7 +648,7 @@ def _portfolio(page: Page, month: str) -> str:
         tiles += [_tile("In percent", f'<span class="num">{part}</span>')] if abs(p["growth_percent"]) <= MOST_GROWTH else []
         inside += f'<div class="tiles">{"".join(tiles)}</div>'
         inside += f'<p class="muted">Money that you put in is not growth. Sidon counts from your first value, on {day_name(since)}. That value counts as money that you put in.</p>'
-    out = _card("Your investments", inside, "lead") + _card("Value and money put in", _two_lines(page, month))
+    out = _card("Your investments", inside, "lead") + _two_lines(page, month)
     rows = ""
     for i, v in sorted(row.items(), key=lambda x: -x[1]["value"]):
         share = analysis.percent(v["value"], p["value"])
@@ -849,11 +849,12 @@ def _two_lines(page: Page, month: str, only: list[str] | None = None) -> str:
     """The value of the investments, and the money that went in. The space between them is growth."""
     data = [(m, p["value"], p["put_in"]) for m in only or page.months if m <= month and (p := page.portfolio(m))][-24:]
     if len(data) < 2:
-        return '<p class="muted">The lines appear after 2 months with a value.</p>'
+        return _card("Value and money put in", '<p class="muted">The lines appear after 2 months with a value.</p>')
     # A typed value has no money put in, so with such an account the 2 lines are not about the same accounts.
     whole = all(v["growth"] is not None for m, *_ in data for v in page.tracker["portfolio"][m].values())
     legend = '<div class="legend"><span><i style="background:var(--good)"></i>Value</span><span><i style="background:var(--put)"></i>Money put in</span></div>' if whole else ""
-    return legend + _curve(page, f"folio-{month}{len(only or [])}", [(m, v) for m, v, _ in data], "Value of the investments by month", [p for *_, p in data] if whole else None)
+    chart = _curve(page, f"folio-{month}{len(only or [])}", [(m, v) for m, v, _ in data], "Value of the investments by month", [p for *_, p in data] if whole else None)
+    return _card("Value and money put in" if whole else "Value by month", legend + chart)
 
 
 def _curve(page: Page, fade: str, data: list[tuple[str, int]], label: str, under: list[int] | None = None,

@@ -163,6 +163,16 @@ def test_the_notes_of_the_demo(demo_once):
     assert [len(analysis.notes(page, m)[0]) for m in ("2031-05", "2031-06")] == [1, 3]
 
 
+def test_a_loan_that_starts_later_needs_no_cash_now(home):
+    home.save("settings", home.settings | {"currency": "USD", "time_zone": "UTC"})
+    setup_flow.add_accounts(home, "bank", [{"name": "Everyday"}])
+    setup_flow.add_accounts(home, "loan", [{"name": "New loan", "rate": "12", "payment": "500"}])
+    keep(home, "everyday", "2031-05-01", "2031-06-30", 300_000, [("2031-05-05", "Corner Shop", -100_000)])
+    keep(home, "new-loan", "2031-06-01", "2031-06-30", 0, [("2031-06-20", "Loan paid out", 900_000, "", "transfer")])
+    page = page_of(home)
+    assert "Your bank accounts cover 2.0 months" in {f["title"] for f in analysis.facts(page, "2031-05")}
+
+
 def test_a_debt_that_goes_down_has_no_payment_that_is_too_small(home):
     """The payment on file can be only a part of the real one. The balances know better."""
     home.save("settings", home.settings | {"currency": "USD", "time_zone": "UTC"})

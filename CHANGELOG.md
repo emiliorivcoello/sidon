@@ -113,6 +113,8 @@ The newest version is first. Each version says if Sidon calculates any number in
   money. The cash at the start and at the end proves the table.
 - For a CSV file with the number of the card in a column, Sidon knows the account.
 - After an update that sorts shops better, Sidon says it 1 time for all closed months. A small loss of an investment shows "−0.3%" and not "0%", and has a red dot.
+- A deposit that the bank sent back is no longer in "left, and no other account shows it", because the same account shows the money again. A loan that starts later
+  does not count in the months that your bank accounts cover.
 
 **Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one. The net worth
 changes in each month in which a statement ends before the last day of the month. The spending grows by the interest of payments that Sidon did not join

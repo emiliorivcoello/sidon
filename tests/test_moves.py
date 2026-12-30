@@ -8,7 +8,7 @@ import pytest
 from conftest import approve, keep, systems
 from test_readers_forms import BROKER, PLAN, make
 
-from sidon import cli, dashboard, intake, setup_flow, sorting, year
+from sidon import analysis, cli, dashboard, intake, setup_flow, sorting, year
 from sidon.home import read_json, write_json
 from sidon.readers import auto, moves, pdf_reader
 
@@ -178,13 +178,14 @@ HEAD = "Description|@225 Symbol|@270 Acct Type|@370 Transaction Date|@460 Price|
 
 def broker(start, end, cash, value, *rows, sums):
     return "\n".join(["Example Harbor Broker", f"{start} to {end}", "Account Summary Opening Balance Closing Balance", f"Net Account Balance ${cash[0]} ${cash[1]}",
-                      f"Portfolio Value ${value[0]} ${value[1]}", "Account Activity", HEAD, *rows, f"Total Funds Paid and Received|@500 ${sums[0]}|@560 ${sums[1]}"])  # fmt: skip
+                      f"Portfolio Value ${value[0]} ${value[1]}", "Account Activity", HEAD, *rows, f"Total Funds Paid and Received|@500 ${sums[0]}|@560 ${sums[1]}",
+                      "Trades that settle later", "Trade|@120 Settle|@200 Security", "01/02/2031|@120 02/02/2031|@200 Example Index Fund|@500 $9.00"])  # fmt: skip
 
 
 BUY = "CUSIP: 00000X000 EXQ|@270 Margin Buy|@370 {}|@430 $200.00000|@500 ${}"
 USUAL = broker("05/01/2031", "05/31/2031", ("30.40", "5.10"), ("900.00", "1,104.20"), "ACH Deposit|@270 Margin ACH|@370 05/02/2031|@560 $150.00", BUY.format("05/03/2031", "100.00"),
                "Recurring", "ACH Deposit|@270 Margin ACH|@370 05/23/2031|@560 $20.00", BUY.format("05/24/2031", "95.30"), "Recurring", sums=("195.30", "170.00"))  # fmt: skip
-EARLY = broker("06/01/2031", "06/30/2031", ("5.10", "25.10"), ("1,104.20", "1,300.00"), "ACH Deposit|@270 Margin ACH|@370 05/31/2031|@560 $20.00", "ACH Deposit|@270 Margin ACH|@370 06/01/2031|@560 $150.00",
+EARLY = broker("06/01/2031", "06/30/2031", ("5.10", "25.10"), ("1,104.20", "1,300.00"), "ACH Deposit|@270 Margin ACH|@370 05/31/2031|@560 $20.00", "ACH Deposit|@270 Margin ACH|@370 06/01/2031|@560 $149.00", "Example Index Fund|@270 Margin Cash Div|@370 06/01/2031|@560 $1.00",
                BUY.format("06/02/2031", "150.00"), sums=("150.00", "170.00"))  # fmt: skip
 BACK = broker("04/01/2031", "04/30/2031", ("2.10", "10.10"), ("850.00", "900.00"), "ACH Deposit|@270 Margin ACH|@370 03/31/2031|@560 $20.00", "ACH REVERSAL|@270 Margin ACH|@370 04/02/2031|@500 $150.00",
               "External card transfer - ending in 1234|@270 Margin DCF|@370 04/02/2031|@560 $8.00", BUY.format("04/02/2031", "20.00"), "ACH Deposit|@270 Margin ACH|@370 04/02/2031|@560 $150.00",
@@ -194,7 +195,7 @@ BACK = broker("04/01/2031", "04/30/2031", ("2.10", "10.10"), ("850.00", "900.00"
 def test_the_table_of_a_broker(tmp_path):
     """A deposit from the day before the period, a deposit that came back, and a transfer that says no direction. The columns show it, and the cash proves it."""
     spec, lines = build(tmp_path, BACK, USUAL, EARLY)
-    assert [[x[2] for x in rows] for rows in lines] == [[2_000, -15_000, 800, 15_000], [15_000, 2_000], [2_000, 15_000]]
+    assert [[x[2] for x in rows] for rows in lines] == [[2_000, -15_000, 800, 15_000], [15_000, 2_000], [2_000, 14_900]]
     assert {x[3] for rows in lines for x in rows} == {"transfer"} and lines[0][0][0] == "2031-03-31"
     assert spec["only"] == "transfer"
 
@@ -211,9 +212,11 @@ def test_both_systems_with_the_table_of_a_broker(fund):
     approve(fund)
     result = systems(fund)
     assert result.compared["items"] == []
-    assert [result.tracker["portfolio"][f"2031-0{m}"][plan]["put_in"] for m in (4, 5, 6)] == [87_800, 104_800, 121_800]
+    assert [result.tracker["portfolio"][f"2031-0{m}"][plan]["put_in"] for m in (4, 5, 6)] == [87_800, 104_800, 121_700]
     assert [result.tracker["balances"][f"2031-0{m}"][plan]["amount"] for m in (4, 5, 6)] == [90_000, 110_420, 130_000]
     assert result.tracker["months"].get("2031-05", {"spending": {}})["spending"] == {}
+    # The 150.00 came back, and the same account shows it 2 times. So nothing left.
+    assert not [f for f in analysis.facts(dashboard.Page(fund), "2031-04") if "no other account" in f["title"]]
 
 
 @pytest.mark.parametrize("change", [("$150.00\nExternal", "$140.00\nExternal"), ("ACH REVERSAL", "Something else"), ("External card transfer - ending in 1234|@270 Margin DCF|@370 04/02/2031|@560 $8.00\n", "")])

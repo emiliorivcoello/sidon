@@ -14,7 +14,8 @@ from typing import TYPE_CHECKING, Any
 
 from . import forecast, money, regular
 from .home import Home, SidonError, is_liability
-from .months import day_name, day_shift, name, of, shift
+from .months import day_name, day_shift, days_apart, name, of, shift
+from .readers.moves import BACK
 from .setup_flow import EVERY
 
 if TYPE_CHECKING:
@@ -239,6 +240,12 @@ def _gone(page: Page, month: str, show: Any) -> list[dict[str, str]]:
     The other half can come some days later. So Sidon waits until the statements of all accounts reach these days."""
     reach = min((day for i, day in page.reach.items() if not page.accounts[i].get("closed")), default="")
     found = sorted((x for x in page.lines[month] if x.get("alone") and x["flow"] < 0 and day_shift(x["date"], WAIT) <= reach), key=lambda x: x["flow"])
+    # A deposit that the bank sent back did not leave: the same account shows the same amount again.
+    again = [x for m in (shift(month, -1), month, shift(month, 1)) for x in page.lines.get(m, []) if x.get("alone") and x["flow"] > 0]
+    for x in [x for x in found if re.search(BACK, x["text"], re.I)]:
+        if twin := next((y for y in again if y["account"] == x["account"] and y["flow"] == -x["flow"] and days_apart(x["date"], y["date"]) <= WAIT), None):
+            again.remove(twin)
+            found.remove(x)
     if not found:
         return []
     what = found[0]["text"] + (f" and {len(found) - 1} more" if len(found) > 1 else "")
@@ -250,7 +257,7 @@ def _cash(page: Page, month: str, past: list[str], show: Any) -> list[dict[str, 
     """How long the money in the bank lasts. The payments of loans are not spending, but they need cash too."""
     seen = page.tracker["balances"].get(month, {})
     cash = sum(v["amount"] for i, v in seen.items() if page.accounts[i]["kind"] == "bank")
-    loans = sum(a.get("details", {}).get("payment") or 0 for i, a in page.accounts.items() if i in seen and is_liability(a) and a["kind"] != "card" and not a.get("closed"))
+    loans = sum(a.get("details", {}).get("payment") or 0 for i, a in page.accounts.items() if i in seen and seen[i]["amount"] > 0 and is_liability(a) and a["kind"] != "card" and not a.get("closed"))
     whole = [m for m in [*past, month] if not page.not_complete(m, spending=True)]
     need = average([sum(page.flow(m)[1].values()) - _in_payments(page, m) for m in whole or [month]]) + loans
     if cash <= 0 or need <= 0:
