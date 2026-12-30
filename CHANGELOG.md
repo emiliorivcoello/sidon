@@ -12,8 +12,12 @@ The newest version is first. Each version says if Sidon calculates any number in
 - The Analysis tab warns you when money left and no other account shows it.
 - The workbook has a new tab with the same parts for each month.
 - Both systems calculate the new parts in their own way, and Sidon compares them.
+- Sidon says when a statement is older than the starting balance. Its lines do not count, and before, nothing told you that.
+- If you typed the value of an account and its statements came later, the statements count for their time. Before, the old typed value
+  gave an error that stayed.
 
-**Numbers:** No number that Sidon showed before changes. The parts of the change in net worth are new numbers.
+**Numbers:** The balance of an account with typed values and statements comes from the statements for their time. No other number that Sidon showed
+before changes. The parts of the change in net worth are new numbers.
 
 ## 0.1.0
 

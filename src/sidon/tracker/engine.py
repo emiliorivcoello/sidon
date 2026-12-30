@@ -214,8 +214,11 @@ def month_balances(home: Home, accounts: dict[str, Any], statements: list[dict[s
         for s in sorted(statements, key=lambda s: (s["end"], s["start"])):
             if s["account"] == account_id and s["closing"] is not None:
                 points |= {d: v for d, v in s["printed"].items() if d > first["date"]}
+        # The user types values until the first statement arrives. In the time of the statements, a typed value does not count.
+        sheets = [s for s in statements if s["account"] == account_id and s["closing"] is not None]
         for typed in home.load("balances"):
-            if typed["account"] == account_id and typed["date"] > first["date"]:
+            proven = sheets and min(s["start"] for s in sheets) <= typed["date"] <= max(s["end"] for s in sheets)
+            if typed["account"] == account_id and typed["date"] > first["date"] and not proven:
                 points[typed["date"]] = typed["amount"]
         seen[account_id] = points
     if not seen:

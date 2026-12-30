@@ -76,6 +76,33 @@ def test_a_balance_that_the_user_typed_is_not_called_printed(two):
     assert "comes from a balance that you typed" in item["text"] and "--take-back" in item["fix"]
 
 
+@pytest.mark.parametrize("kind, lines, closing", [("bank", [("2031-06-03", "Shop", -2_500)], 97_500), ("investment", [], 110_000)])
+@pytest.mark.parametrize("day", ["2031-06-01", "2031-06-20", "2031-06-30"])
+def test_a_typed_value_does_not_count_when_a_statement_has_its_day(two, kind, lines, closing, day):
+    """The user typed the balance, and later the statements came."""
+    account = setup_flow.add_accounts(two, kind, [{"name": "Other", "source": "manual"}])[0]
+    setup_flow.type_balance(two, account, "111.00", day)
+    setup_flow.change_account(two, account, "source", ["statements"])
+    keep(two, account, "2031-06-01", "2031-06-30", 100_000, lines, closing=closing)
+    approve(two)
+    found = systems(two)
+    assert found.compared["items"] == []
+    assert found.tracker["balances"]["2031-06"][account]["amount"] == found.books["balances"]["2031-06"][account] == closing
+
+
+def test_typed_values_before_and_after_the_statements_count(two):
+    account = setup_flow.add_accounts(two, "investment", [{"name": "Other", "source": "manual"}])[0]
+    for value, day in ("900.00", "2031-04-30"), ("950.00", "2031-05-31"), ("1200.00", "2031-07-15"):
+        setup_flow.type_balance(two, account, value, day)
+    two.update_account(account, opening={"date": "2031-04-30", "amount": 90_000})
+    keep(two, account, "2031-06-01", "2031-06-30", 100_000, [], closing=110_000)
+    found = systems(two)
+    want = {"2031-04": 90_000, "2031-05": 95_000, "2031-06": 110_000, "2031-07": 120_000}
+    assert found.compared["items"] == []
+    assert {m: row[account]["amount"] for m, row in found.tracker["balances"].items() if account in row} == want
+    assert {m: row[account] for m, row in found.books["balances"].items() if account in row} == want
+
+
 def test_lines_from_another_file_fill_the_hole(two):
     """No false alarm when only the file in the middle has some days."""
     lines = [(f"2031-06-{d:02d}", f"Shop {d}", -d) for d in range(1, 31)]

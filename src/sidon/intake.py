@@ -15,7 +15,7 @@ from typing import Any
 
 from . import money
 from .home import MARKET_KINDS, Home, SidonError, is_liability, read_json, write_json
-from .months import day_shift
+from .months import day_name, day_shift
 from .readers import ReadError, find_readers, load_readers, read_with
 from .readers.base import Statement, to_json
 
@@ -311,10 +311,24 @@ def _has_reader(home: Home, path: Path) -> bool:
         return False
 
 
+def _too_early(account: dict[str, Any], mine: list[dict[str, Any]], own_start: dict[str, Any]) -> dict[str, Any] | None:
+    """Statements from before the starting balance. Their lines do not count, and the user must know that.
+    If the user chose the day of the starting balance, it is right."""
+    begins = (account.get("opening") or {}).get("date", "")
+    early = [r for r in mine if r["start"] <= begins and r["opening"] is not None]
+    if not early or account["id"] in own_start:
+        return None
+    first, last = early[0]["start"], min(begins, max(r["end"] for r in early))
+    return {"account": account["id"], "name": account["name"], "type": "early", "from": first, "to": last,
+            "text": f"{account['name']}: Sidon has statements for {day_name(first)} to {day_name(last)}, but it counts this account only after {day_name(begins)}. "
+                    f"To count the earlier days too, run `sidon account {account['id']} start again`."}  # fmt: skip
+
+
 def coverage(home: Home) -> list[dict[str, Any]]:
     """What is missing, for each account: no statement, a gap in the dates, or an old statement."""
     records = store(home)
     today = home.today()
+    own_start = home.load("setup").get("openings", {})
     out = []
     for account in home.load("accounts"):
         if account.get("closed"):
@@ -330,6 +344,8 @@ def coverage(home: Home) -> list[dict[str, Any]]:
             out.append({"account": account["id"], "name": account["name"], "type": "no-statement",
                         "text": f"{account['name']}: there is no statement yet."})  # fmt: skip
             continue
+        if early := _too_early(account, mine, own_start):
+            out.append(early)
         reach, closing = mine[0]["end"], mine[0]["closing"]
         for r in mine[1:]:
             # Days without a line are not a gap when the next file opens with the last balance.

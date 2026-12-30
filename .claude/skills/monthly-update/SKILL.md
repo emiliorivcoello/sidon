@@ -27,7 +27,9 @@ On a computer, the files go in `my/inbox`. Open this folder for the user. In a c
    `./sidon read my/inbox/FILE --period 2031-06-01 2031-06-30`. The dates must start on the day after the last file and must not overlap with it.
    If the file has no column with the balance, ask for the balance on the last day too, and add `--balance 1234.56 2031-06-30`.
 3. Run `./sidon read`. The status of each file is `added`, `known` (Sidon has it already) or `problem`. For a problem, use the skill
-   `statement-reader`. Read `missing` too: a gap in the dates means that a file is not there.
+   `statement-reader`. Read `missing` too: a gap in the dates means that a file is not there. If a statement is older than the starting balance, its lines
+   do not count. Tell the user: "I can count the earlier months too. Then you approve an earlier starting balance." If the user says yes, run the command in
+   the text and then `./sidon setup`. If not, save the start that the user wants: `./sidon account ID start 900.00 2031-07-20`, and then `./sidon setup`.
 
 A file went to the wrong account? `./sidon statements` shows the ids. `./sidon statements --take-back ID` puts the file in the inbox again.
 
