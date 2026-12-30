@@ -72,6 +72,11 @@ The newest version is first. Each version says if Sidon calculates any number in
 - Sidon reads many more statements without a new reader: a card with a bill for every year, a card with 2 balances, a store card, a loan with a table, a bank account
   and a savings account in 1 file, an investment account and a retirement plan. Each one must still agree to the cent, or Sidon does not accept it.
 - For a CSV of a card without a balance, Sidon looks at your payments to know which sign a purchase has. It asks you only if the file does not show it.
+- Some CSV files print a category for each purchase. If the words of the shop say nothing, Sidon proposes the category of the bank, also for the same shop in your
+  other accounts. Your own rules always win.
+- Sidon knows more general words, such as "convenience", "salon", "laundry" and "lodging". A rented car is travel, and not housing.
+- If the bank prints a new code after the same name each time, or prints the name 2 times, it is 1 shop. For a delivery service with many restaurants, your assistant
+  sees that 1 rule can be enough for all of them.
 
 **Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one. The net worth
 changes in each month in which a statement ends before the last day of the month. The spending grows by the interest of payments that Sidon did not join

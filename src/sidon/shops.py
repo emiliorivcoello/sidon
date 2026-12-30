@@ -31,6 +31,8 @@ GENERAL = LABELS | {
     "direct", "web", "ach", "wire", "transaction", "fee", "fees", "interest", "charge", "refund", "return", "external", "internal", "recurring", "mr", "mrs", "sale",
 }  # fmt: skip
 MANY = 3  # So many shops must end with the same words before these words are a place.
+#: So many letters after a name can be a code, such as "Example Labs Ab-Txgekdn". It has another code each time.
+CODE = 6
 
 Word = tuple[str, int, int]
 
@@ -82,6 +84,10 @@ def _parts(text: str) -> tuple[str, str]:
     # "7 Example Harbor" is a name. After "Purchase", the number is a date or a store.
     if first == 1 and not lead and re.fullmatch(r"\d{1,3}", words[0][0]):
         first = 0
+    plain = [w.casefold() for w, *_ in words[first:last]]
+    # "HARBOR DINER HARBOR DINER SHELBY": the name of the shop and the name of the seller are the same.
+    if twice := next((n for n in range(len(plain) // 2, 1, -1) if plain[:n] == plain[n : 2 * n] and _names_a_shop(" ".join(plain[:n]))), 0):
+        last = first + twice
     while last > first + 1 and words[last - 1][0].casefold().strip("#.:-") in LABELS | {""}:
         last -= 1
     end = words[last - 1][1] + len(re.sub(r"[#-]?\d{2,}$", "", words[last - 1][0]))
@@ -93,6 +99,7 @@ def _parts(text: str) -> tuple[str, str]:
 def names(texts: Iterable[str]) -> dict[str, str]:
     """The name of the shop in each text. It is always a part of the text, so it can be a rule."""
     found = {t: _parts(t) for t in texts}
+    found |= _without_code(found)
     places = _places(found)
     # Only a text without a number can have the place in its name. In the others, the place comes after the number.
     short = {t: _without_place(name, places) if t.endswith(name) else name for t, (name, _) in found.items()}
@@ -100,6 +107,32 @@ def names(texts: Iterable[str]) -> dict[str, str]:
     for t, head in short.items():
         shared[head.casefold()].add(found[t][0].casefold())
     return {t: head if len(shared[head.casefold()]) > 1 else found[t][0] for t, head in short.items()}
+
+
+def _without_code(found: dict[str, tuple[str, str]]) -> dict[str, tuple[str, str]]:
+    """The same words with another last word each time, which nobody can say: that word is a code of the payment, and not a part of the name."""
+    ends = defaultdict(set)
+    for name, _ in found.values():
+        head, _, end = name.rpartition(" ")
+        if len(end) >= CODE and _names_a_shop(head):
+            ends[head.casefold(), re.sub(r"[^\W\d_]", "a", end)].add(end)
+    codes = {k for k, words in ends.items() if len(words) >= MANY and sum(bool(re.search(r"(?i)[^aeiouy\W\d_]{4}", w)) for w in words) * 2 > len(words)}
+    out = {}
+    for t, (name, after) in found.items():
+        head, _, end = name.rpartition(" ")
+        if (head.casefold(), re.sub(r"[^\W\d_]", "a", end)) in codes:
+            out[t] = (head, after)
+    return out
+
+
+def families(found: Iterable[str]) -> dict[str, set[str]]:
+    """The names with the same words before a star, such as "DEMODASH *NOODLES" and "DEMODASH *SUSHI". 1 rule can be enough for all of them."""
+    out = defaultdict(set)
+    for name in found:
+        before, star, after = name.partition("*")
+        if star and after.strip() and _names_a_shop(before):
+            out[before.casefold() + star].add(name)
+    return {k: v for k, v in out.items() if len(v) >= MANY}
 
 
 def _places(found: dict[str, tuple[str, str]]) -> set[tuple[str, ...]]:

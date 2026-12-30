@@ -43,7 +43,8 @@ command only when the user says that the balance is right.
 
 ## 4. Categories
 
-Sidon gives each line a category: first with the rules of the user, then with general words such as "pharmacy" or "supermarket".
+Sidon gives each line a category: first with the rules of the user, then with general words such as "pharmacy" or "supermarket",
+and then with the category that the bank prints in a CSV file.
 
 1. Run `./sidon refresh`, then `./sidon review`. `not_clear` has the shops without a category, with the largest sums first. `guessed` has the
    categories that Sidon chose with a general word. Each row is 1 shop, also if the statements print another store number each time:
@@ -51,6 +52,8 @@ Sidon gives each line a category: first with the rules of the user, then with ge
      after the name of a payment service, use longer texts.
    - `suggest` is what the user said before about the same shop. `because_of` is the earlier line. Use it without a question.
    - `also_fits` shows other shops that the rule would change too. Then use a longer text, or give each of them its own rule.
+   - `same_start` shows a start that many of these shops share, such as `DEMODASH *` for a delivery service. If it always means the same category, 1 rule with
+     this start is enough for all of them, also for the next ones. If it is a payment service for every kind of shop, do not use it.
 2. Save every text that is clear to you, all at once, without a question:
    `./sidon rule '{"Example Foods": "Groceries", "Demo Noodle Bar": "Eating out"}'`. Correct a wrong guess in the same way.
 3. Ask the user only about the rest, in 1 short list: "What is Sample Studio, 84.00 on 12 June?" The user answers all of them in one message.

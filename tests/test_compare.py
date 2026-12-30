@@ -171,7 +171,7 @@ def test_a_wrong_total_cannot_hide(two):
 def disagree(two):
     """1 line that the systems read in 2 ways: they compare the dotless i with different methods."""
     two.save("rules", {"text": [{"match": "KAPI", "category": "Shopping"}], "lines": {}})
-    keep(two, "card", "2031-06-01", "2031-06-30", 0, [("2031-06-02", "Demo Kap\u0131 Market", 900), ("2031-06-03", "Demo Kapi", 100)])
+    keep(two, "card", "2031-06-01", "2031-06-30", 0, [("2031-06-02", "Demo Kap\u0131 Corner", 900), ("2031-06-03", "Demo Kapi", 100)])
     approve(two)
     return two
 

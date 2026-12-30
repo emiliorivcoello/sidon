@@ -119,3 +119,28 @@ def test_a_long_list_is_short(two, capsys):
     systems(two)
     [group] = json.loads(run(capsys, "review"))["not_clear"]
     assert group["times"] == 40 and len(group["texts"]) == 7 and group["texts"][-1] == "and 34 more"
+
+
+def test_a_code_that_changes_each_time_is_no_name():
+    texts = ["Example Labs Ab-Txgekdn", "Example Labs Ab-Qrvwoxz", "Example Labs Ab-Hhplmzi", "Sample Studio Garden", "Sample Studio Window", "Sample Studio Orange"]
+    found = names(texts)
+    assert {found[t] for t in texts[:3]} == {"Example Labs"} and [found[t] for t in texts[3:]] == texts[3:]
+    assert names(texts[:2]) == {t: t for t in texts[:2]}  # 2 times can be 2 names.
+
+
+def test_a_name_that_the_bank_prints_2_times():
+    assert names(["HARBOR DINER HARBOR DINER SHELBY EX", "Example Example Foods", "New New Garden Demo"]) == {
+        "HARBOR DINER HARBOR DINER SHELBY EX": "HARBOR DINER", "Example Example Foods": "Example Example Foods", "New New Garden Demo": "New New Garden Demo"}  # fmt: skip
+
+
+def test_1_rule_for_a_delivery_service(two, capsys):
+    keep(two, "everyday", "2031-06-01", "2031-06-30", 100_000, [
+        ("2031-06-02", "DEMODASH *FABLE HOUSE", -1_000), ("2031-06-03", "DEMODASH *ORCHID", -2_000), ("2031-06-04", "DEMODASH *AMBER LANE", -3_000), ("2031-06-05", "DEMOPAY *CEDAR", -100)])  # fmt: skip
+    approve(two)
+    systems(two)
+    [start] = json.loads(run(capsys, "review"))["same_start"]
+    assert (start["text"], start["shops"]) == ("DEMODASH *", 3) and "60.00" in start["sum"]
+    run(capsys, "rule", '{"DEMODASH *": "Eating out"}')
+    systems(two)
+    left = json.loads(run(capsys, "review"))
+    assert [g["text"] for g in left["not_clear"]] == ["CEDAR"] and "same_start" not in left
