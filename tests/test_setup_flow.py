@@ -117,7 +117,8 @@ def test_questions_come_in_one_fixed_order(user):
             break
         setup_flow.answer(user.home, values.get(step["id"], []))
     kinds = list(setup_flow.KIND_QUESTIONS)
-    assert seen == ["track", "currency", "bank", "about:a:institution", "about:a:balance", *kinds[1:], "time_zone", *LAST, "statements", "missing", "passcode"]
+    # The statement prints the balance. So Sidon asks for it only when the user has no statement.
+    assert seen == ["track", "currency", "bank", "about:a:institution", *kinds[1:], "time_zone", *LAST, "statements", "about:a:balance", "missing", "passcode"]
     assert user.step["step"] == 8
 
 
@@ -140,7 +141,7 @@ WRONG = {
 GOOD = {
     "track": "x", "bank": [{"name": "Everyday"}], "property": [{"name": "Home", "type": "home"}], "card": ["Card"], "mortgage": ["Mortgage"], "currency": "usd", "time_zone": "UTC",
     "about:everyday:type": "checking", "about:home:balance": {"amount": 5, "date": "2031-06-01"}, "about:card:limit": "2,000.00", "about:card:rate": "19,9 %", "about:card:due_day": "12th",
-    "about:mortgage:ends": "2039-06",
+    "about:mortgage:ends": "2039-06", "statements": {"skip": ["everyday", "card", "mortgage"]},
 }  # fmt: skip
 
 
@@ -150,7 +151,7 @@ def saved(home: Home) -> dict[str, str]:
 
 def test_a_wrong_answer_gives_a_clear_error_and_changes_nothing(user):
     tried = set()
-    while (key := user.step["id"]) != "statements" or key not in tried:
+    while (key := user.step["id"]) != "missing":
         tried.add(key)
         before = saved(user.home)
         for value in WRONG.get(key, []):
@@ -160,8 +161,7 @@ def test_a_wrong_answer_gives_a_clear_error_and_changes_nothing(user):
             assert len(text) > 15 and "Error" not in text, (key, value, text)
             assert saved(user.home) == before, (key, value)
             assert user.step["id"] == key
-        if key != "statements":
-            user.say(key, GOOD.get(key, "skip" if key.startswith("about:") else []))
+        user.say(key, GOOD.get(key, "skip" if key.startswith("about:") else []))
     assert set(WRONG) <= tried
 
 

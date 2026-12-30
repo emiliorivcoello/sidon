@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 the owner of https://github.com/emiliorivcoello/sidon and the contributors
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The workbook: the user's numbers in a spreadsheet with 8 tabs.
+"""The workbook: the user's numbers in a spreadsheet with 11 tabs.
 
 Sidon calculates every number and writes it as a plain value, so no office program is necessary.
 The workbook is a copy for the user. Sidon writes it again on each run and never reads it."""
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 from collections import defaultdict
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +24,11 @@ from .home import Home, SidonError, is_liability
 from .months import day_name, name, shift
 from .setup_flow import EVERY
 
-TABS = ("Balances", "One-Time Expenses", "Cash Flow", "Recurring Expenses", "Summary", "Net Worth Changes", "Accounts", "Portfolio")
+TABS = ("Balances", "One-Time Expenses", "Cash Flow", "Recurring Expenses", "Summary", "Net Worth Changes", "Accounts", "Portfolio", "Transactions", "Ledger", "Trial Balance")
+#: These tabs have a row for each transaction, so they have buttons to sort and to filter.
+LONG = ("Transactions", "Ledger")
+#: Form 14 of a spreadsheet: the program shows a date as the computer of the user writes dates.
+DATE = "mm-dd-yy"
 HEAD, HEAD_FILL = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="1F4E79")
 
 
@@ -36,6 +41,16 @@ def put(cell: Cell, value: Any) -> None:
         cell.quotePrefix = value[:1] in ("=", "+", "-", "@")
     else:
         cell.value = value
+
+
+def ledger_name(account: str, called: dict[str, str]) -> str:
+    """An account of the ledger in plain words. An account of the user has the name that the user gave it."""
+    group, _, what = account.partition(":")
+    if group in ("Assets", "Liabilities"):
+        return called.get(what, what)
+    if group == "Suspense":
+        return "Transfers with only 1 side" if what == "Only 1 side" else "Transfers on the way"
+    return {"Income": "Income", "Expenses": f"Spending: {what}"}.get(group, {"Opening balances": "Starting balances"}.get(what, what))
 
 
 def write(home: Home) -> Path:
@@ -59,13 +74,17 @@ def write(home: Home) -> Path:
                 put(cell, x)
                 if n == 1:
                     cell.font, cell.fill, cell.alignment = HEAD, HEAD_FILL, Alignment(wrap_text=True, vertical="top")
+                elif isinstance(x, date):
+                    cell.number_format, cell.alignment = DATE, Alignment(horizontal="left")
                 elif column in amounts:
                     cell.number_format = number
         for column in range(1, len(header) + 1):
             # The width fits the number as the user sees it. A narrow column shows only ####.
-            texts = [header[column - 1], *(x if isinstance(x, str) else f"{x:,.{places}f}" for r in rows if (x := r[column - 1]) is not None)]
+            texts = [header[column - 1], *(x if isinstance(x, str) else str(x) if isinstance(x, date) else f"{x:,.{places}f}" for r in rows if (x := r[column - 1]) is not None)]
             sheet.column_dimensions[get_column_letter(column)].width = min(44, max(12, max(map(len, texts)) + 2))
         sheet.freeze_panes = "B2"
+        if tab in LONG:
+            sheet.auto_filter.ref = f"A1:{get_column_letter(len(header))}{len(rows) + 1}"
 
     rows = []
     for month in page.months:
@@ -120,6 +139,30 @@ def write(home: Home) -> Path:
     rows = [[name(month), page.accounts[i]["name"], value(v["value"]), value(v["put_in"]), value(v["growth"])]
             for month in page.months for i, v in tracker["portfolio"].get(month, {}).items()]  # fmt: skip
     fill("Portfolio", ["Month", "Account", "Value", "Money put in", "Growth"], rows, {3, 4, 5})
+
+    # Every transaction, the newest first. For income and spending, the date decides the month. For a balance, the day on the statement decides.
+    called = {a["id"]: a["name"] for a in accounts}
+    rows = [[date.fromisoformat(x["date"]), called[x["account"]], x["text"], x["category"], value(x["flow"]), called.get(x.get("other")), date.fromisoformat(x["booked"]),
+             ", ".join(x["flags"]) or None] for x in sorted(tracker["lines"].values(), key=lambda x: (x["date"], x["account"]), reverse=True)]  # fmt: skip
+    fill("Transactions", ["Date", "Account", "Text", "Category", "Amount", "Other account", "Day on the statement", "Question"], rows, {5})
+
+    # The other system in its own words: each entry says where the money came from and where it went.
+    ledger, by_account = page.ledger, page.ledger.get("accounts", {})
+    rows = []
+    for e in sorted(ledger.get("entries", []), key=lambda e: (e["booked"], e["day"])):
+        first = e["postings"][0][0]
+        for other, units in e["postings"][1:]:
+            other = "Suspense:Only 1 side" if e.get("alone") else other
+            path = (first, other) if units > 0 else (other, first)
+            rows.append([date.fromisoformat(e["booked"]), "Starting balance" if e["kind"] == "opening" else e["text"], *(ledger_name(i, called) for i in path), value(abs(units)), date.fromisoformat(e["day"])])
+    fill("Ledger", ["Day in the ledger", "Text", "From", "To", "Amount", "Date"], rows, {5})
+
+    months = [m for m in ledger["balances"] if m in page.months]
+    order = ("Assets", "Liabilities", "Suspense", "Income", "Expenses", "Equity")
+    rows = [[ledger_name(i, called), *(value(by_month[m]) for m in months)]
+            for i, by_month in sorted(by_account.items(), key=lambda x: (order.index(x[0].partition(":")[0]), ledger_name(x[0], called)))]  # fmt: skip
+    rows += [["Total, always 0", *(value(sum(by_month[m] for by_month in by_account.values())) for m in months)]] if rows else []
+    fill("Trial Balance", ["Account in the ledger (debit +, credit \u2212)", *map(name, months)], rows, set(range(2, len(months) + 2)))
 
     temp = home.workbook.with_name(".tmp-workbook.xlsx")
     book.save(temp)

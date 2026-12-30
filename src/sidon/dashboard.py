@@ -29,7 +29,7 @@ class Page:
         self.home = home
         self.currency = home.currency
         self.accounts = {a["id"]: a for a in home.load("accounts")}
-        empty: dict[str, Any] = {"balances": {}, "months": {}, "lines": {}, "portfolio": {}, "growth": {}}
+        empty: dict[str, Any] = {"balances": {}, "months": {}, "lines": {}, "portfolio": {}, "growth": {}, "entries": [], "accounts": {}}
         self.tracker = read_json(home.data / "tracker.json", empty)
         self.ledger = read_json(home.data / "books.json", empty)
         self.compared = read_json(home.data / "comparison.json")
@@ -436,7 +436,7 @@ def _portfolio(page: Page, month: str) -> str:
     rows = ""
     for i, v in sorted(row.items(), key=lambda x: -x[1]["value"]):
         share = analysis.percent(v["value"], p["value"])
-        text = "You type this value, so Sidon does not know how much of it is growth." if v["growth"] is None else (
+        text = "You type this value, so Sidon does not know how much of it is growth. Tell Claude which transfers go there." if v["growth"] is None else (
             f"Put in {page.m(v['put_in'])}, growth <span class=\"{_tone(v['growth'])}\">{page.m(v['growth'], True)}</span>")  # fmt: skip
         rows += (f'<div class="row bar" style="--share:{min(max(share, 0), 100)}%"><span>{escape(page.accounts[i]["name"])}<small>{text}</small></span><span>{page.m(v["value"])}<small>{share}%</small></span></div>')
     out += _card("By account", f'<div class="rows">{rows}</div>', "wide")
@@ -508,8 +508,29 @@ def _check(page: Page, month: str) -> str:
            '<p class="muted">The tracker uses the last balance on a statement. The ledger adds every line to the starting balance. Each system works alone.</p></div>')  # fmt: skip
     rows = [f'<div class="row"><span><span class="chip {CHIP[i["why"]]}">{i["why"].capitalize()}</span> {escape(i["text"]).replace(chr(0x2212), chr(0x2212) + "&NoBreak;")}'
             f'<small>{escape(i.get("fix", ""))}</small></span><span>{page.m(i["amount"], True)}</span></div>' for i in items]  # fmt: skip
+    out += _ledger(page, month)
     out += _card("Every difference, explained", _rows(rows) if rows else "<p>There is no difference in this month.</p>", "wide")
     return f'<div class="grid">{out}{last}</div>'
+
+
+def _ledger(page: Page, month: str) -> str:
+    """The way from the starting balances to the net worth, from the entries of the ledger alone. It is the trial balance in plain words."""
+    sums: dict[str, int] = defaultdict(int)
+    for account, by_month in page.ledger.get("accounts", {}).items():
+        group = account.partition(":")[0]
+        sums["Net worth" if group in ("Assets", "Liabilities") else account if group in ("Equity", "Suspense") else group] -= by_month.get(month, 0)
+    if month not in page.ledger["balances"] or not sums:
+        return ""
+    parts = (("Starting balances", "What you had minus what you owed on the first day of each account", "Equity:Opening balances"), ("Income", "Since the start", "Income"),
+             ("Spending", "Since the start", "Expenses"), ("Change in value", "Of your investments and property", "Equity:Change in value"),
+             ("Transfers with only 1 side", "No other account shows them", "Suspense:Only 1 side"),
+             ("Transfers on the way", "1 account shows them in this month, and the other one in the next month", "Suspense:Transfers"))  # fmt: skip
+    rows = "".join(f'<div class="row"><span>{label}<small>{text}</small></span><span>{page.m(sums[key], key != "Equity:Opening balances")}</span></div>'
+                   for label, text, key in parts if sums[key])  # fmt: skip
+    rows += f'<div class="row sum"><span>Net worth in the ledger</span><span>{page.m(-sums["Net worth"])}</span></div>'
+    count = sum(of(e["booked"]) <= month for e in page.ledger["entries"])
+    return _card("From your starting balances to your net worth", f'<div class="rows">{rows}</div><p class="muted">The ledger has {count} entries up to this month. Each one says where the money '
+                 "came from and where it went. You see all of them in the tab Ledger of the workbook.</p>")  # fmt: skip
 
 
 def _ticks(low: int, high: int, currency: str) -> list[int]:

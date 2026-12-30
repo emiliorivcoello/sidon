@@ -12,6 +12,7 @@ from ..home import LIABILITY_KINDS, MARKET_KINDS, PORTFOLIO_KINDS
 OPENING = "Equity:Opening balances"
 VALUE = "Equity:Change in value"
 CLEARING = "Suspense:Transfers"
+ONE_SIDE = "Suspense:Only 1 side"  # The part of the transfers that no other account shows. Only the report uses it.
 INCOME = "Income:All"
 SPENDING = "Expenses:"
 UNKNOWN = "Uncategorized"
@@ -33,6 +34,7 @@ class Real:
     bank: str = ""
     payment: int = 0  # what the user pays each month, from the answers of the setup
     home: bool = False  # a house or another thing: no payment goes to it
+    typed: bool = False  # the user types its value
 
     @property
     def called(self) -> tuple[str, ...]:
@@ -54,6 +56,6 @@ def build(accounts: list[dict[str, Any]]) -> dict[str, Real]:
             a["id"], f"{'Liabilities' if debt else 'Assets'}:{a['id']}", debt,
             a["kind"] in MARKET_KINDS, debt and a["kind"] != "card",
             a["opening"]["date"], a["opening"]["amount"], a["kind"] in PORTFOLIO_KINDS,
-            a["name"], a.get("details", {}).get("institution") or "", a.get("details", {}).get("payment") or 0, a["kind"] == "property",
+            a["name"], a.get("details", {}).get("institution") or "", a.get("details", {}).get("payment") or 0, a["kind"] == "property", a["source"] == "manual",
         )  # fmt: skip
     return out

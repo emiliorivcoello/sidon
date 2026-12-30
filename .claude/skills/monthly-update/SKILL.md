@@ -41,8 +41,12 @@ A file went to the wrong account? `./sidon statements` shows the ids. `./sidon s
 
 Sidon gives each line a category: first with the rules of the user, then with general words such as "pharmacy" or "supermarket".
 
-1. Run `./sidon refresh`, then `./sidon review`. `not_clear` has the texts without a category, with the largest sums first. `guessed` has the
-   categories that Sidon chose with a general word.
+1. Run `./sidon refresh`, then `./sidon review`. `not_clear` has the shops without a category, with the largest sums first. `guessed` has the
+   categories that Sidon chose with a general word. Each row is 1 shop, also if the statements print another store number each time:
+   - `text` is what all its lines have in common. Use it as the rule. `texts` shows some of the full texts. If they are different shops, for example
+     after the name of a payment service, use longer texts.
+   - `suggest` is what the user said before about the same shop. `because_of` is the earlier line. Use it without a question.
+   - `also_fits` shows other shops that the rule would change too. Then use a longer text, or give each of them its own rule.
 2. Save every text that is clear to you, all at once, without a question:
    `./sidon rule '{"Example Foods": "Groceries", "Demo Noodle Bar": "Eating out"}'`. Correct a wrong guess in the same way.
 3. Ask the user only about the rest, in 1 short list: "What is Sample Studio, 84.00 on 12 June?" The user answers all of them in one message.
@@ -54,8 +58,12 @@ Sidon gives each line a category: first with the rules of the user, then with ge
 - `./sidon category` lists the categories. If the user wants a new one: `./sidon category add Pets`.
 - `Income` is money that the user receives. `Transfer` is a move between own accounts or a payment of an own debt. It is not spending.
   `Value change` is for investments. Money that the user puts in an investment is a `Transfer`.
-- "other side not seen" means that Sidon saw only one half of a transfer. Often the other statement is missing. If the other account is not in
-  Sidon, ask the user what the payment was for.
+- "other side not seen" means that Sidon saw only one half of a transfer. Often the other statement is missing. If no statement is missing, ask the user:
+  "Where did the 500.00 from 10 June go?"
+  - To an account in Sidon that shows only its value, such as a fund, a loan or cash: `./sidon rule "Sample Brokers" --account demo-fund`. The text is from the
+    line of the bank. For 1 line only: `./sidon rule --line 0123456789abcdef --account demo-fund`. Then the money is new money in the fund, and not growth.
+  - To pay for something: save a rule with the category.
+  - To an account that is not in Sidon: ask if the user wants to add it.
 - "only the other side looks like a transfer" means that 2 accounts show the same amount, but only 1 of the 2 texts says that it is a transfer. Sidon counts it
   as one. Ask the user: "Did 100.00 go from Everyday to Savings on 4 June?" If not, save a rule with the correct category for that line.
 - A loan payment can have 2 lines. The first line lowers the debt and is a `Transfer`. The second line ends with "interest, escrow and fees" and is spending.
@@ -72,6 +80,8 @@ Run `./sidon close 2031-06`. Then read the answer:
 - `not_complete`: the statements of these accounts stop before the month ends. Say which lines are still missing. The user can wait, or accept the
   month for now. When the next statement is there, run the same `close` again. It is always possible to close a month again.
 - `differences`: `TIMING` is normal and needs one sentence. `MISSING DATA` needs a file. `ERROR` needs the skill `reconcile`.
+- `details` is there only if the newest statement prints another limit, rate or payment than the user typed. Read it to the user. If the statement is
+  right, run the command that it shows.
 - `open` must be empty. Do not call a month finished while a difference is open.
 
 If `facts` in `./sidon analysis 2031-06` says that money left and no other account shows it, ask the user where it went. A payment gets a category

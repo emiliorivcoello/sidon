@@ -152,10 +152,7 @@ def test_money_that_no_account_received(fund):
     runs.run_both(fund, "refresh")
     found = {f["title"]: f for f in analysis.facts(dashboard.Page(fund), "2031-06")}
     fact = found["$70.00 left, and no other account shows it"]
-    assert fact["kind"] == "watch" and fact["text"].startswith("Transfer to a friend. If it paid for something")
-    setup_flow.add_accounts(fund, "crypto", [{"name": "Coins", "source": "manual"}])
-    found = {f["title"]: f for f in analysis.facts(dashboard.Page(fund), "2031-06")}
-    assert found[fact["title"]]["kind"] == "info" and "If it went to Coins, all is fine" in found[fact["title"]]["text"]
+    assert fact["kind"] == "watch" and fact["text"] == "Transfer to a friend. Tell Claude where it went: what it paid for, or which account of yours has it now."
     fund.save("rules", {"text": [{"match": "Salary", "category": "Income"}, {"match": "Shop", "category": "Groceries"}, {"match": "friend", "category": "Other"}], "lines": {}})
     runs.run_both(fund, "refresh")
     assert not [f for f in analysis.facts(dashboard.Page(fund), "2031-06") if "no other account" in f["title"]]

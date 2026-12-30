@@ -28,6 +28,7 @@ class Entry:
     statement: str = ""
     flags: list[str] = field(default_factory=list)
     paired: bool = False  # the other half of this move is in the ledger too
+    toward: str = ""  # the account of the user on the other side, if the user said it
 
     def __post_init__(self) -> None:
         self.check()
@@ -52,6 +53,6 @@ class Entry:
     def to_json(self) -> dict[str, object]:
         return {
             "day": self.day, "booked": self.booked, "text": self.text, "kind": self.kind,
-            "line": self.line, "statement": self.statement, "flags": self.flags,
+            "line": self.line, "statement": self.statement, "flags": self.flags, "alone": self.alone,
             "postings": [[p.account, p.units] for p in self.postings],
         }  # fmt: skip

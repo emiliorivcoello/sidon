@@ -23,11 +23,24 @@ The newest version is first. Each version says if Sidon calculates any number in
   a date, a reward on each row, a loan without transactions, and a card that prints only the last day. A file still counts only if it is right to the cent.
 - Sidon splits a loan payment. The part that lowers the debt is a transfer, and the interest, the escrow and the fees are spending. This works when
   the statement of the loan shows only the principal, and when you type the balance of the loan.
+- You can tell Claude where money went when only 1 account shows it, for example to a fund whose value you type. Then this money is new money in the
+  fund and not growth. If the text of the transfer has the name of the fund, Sidon sees it without a question.
+- The setup asks fewer questions. A PDF statement often prints the credit limit, the interest rate, the payment, the payment day, the end of a loan and the
+  last digits of the number. Sidon takes them from the newest statement, shows them to you, and asks only for the rest. What you type counts more.
+- If you have 2 cards at 1 bank, Sidon knows which file belongs to which card by the last digits of the number. If it must ask you, it says what the file prints.
+- Sidon tells you when the newest statement prints another limit or interest rate than the one that you typed.
+- Sidon asks you about each shop 1 time. Before, each store number was a new text, such as "Example Foods #1234" and "Example Foods #0871".
+  It remembers what you said about a shop, and it warns when a rule also fits another shop.
+- The workbook has 3 new tabs. "Transactions" has every transaction with a real date, and you can sort and filter it. "Ledger" says for each entry where the
+  money came from and where it went. "Trial Balance" shows every account of the ledger in each month, with a total that is always 0.
+- The Analysis tab shows how the ledger gets from your starting balances to your net worth.
 - "Your bank accounts cover ... months" counts the interest of a loan 1 time. Before, it was in your spending and in the payment too.
 
 **Numbers:** Income and spending can change for a purchase or a salary that looked like a transfer, for a transfer that needed 6 to 10 days, for
 a refund to a bank account, and for a loan payment that is larger than the fall of the debt. The balance of an account with typed values and statements
-comes from the statements for their time. The months that your bank accounts cover can change if you have a loan. No other number that Sidon showed
+comes from the statements for their time. The months that your bank accounts cover can change if you have a loan. For an
+investment with a typed value, money that a transfer brings is no longer a change in value. The limit, the interest rate and the payment of a debt
+now come from its statement if you did not type them, and so does each number that uses them, such as the interest of a month. No other number that Sidon showed
 before changes. The parts of the change in net worth are new numbers.
 
 ## 0.1.0

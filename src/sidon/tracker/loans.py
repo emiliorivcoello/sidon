@@ -62,6 +62,8 @@ def split_payments(lines: list[dict[str, Any]], accounts: dict[str, Any], partne
 
 def which_loan(x: dict[str, Any], accounts: dict[str, Any], loans: dict[str, Any]) -> str | None:
     """The loan that this payment is for, or None when the text and the amount do not show 1 loan only."""
+    if x["with"]:
+        return x["with"] if x["with"] in loans else None
     text = re.sub(r"[\W_]+", " ", x["text"])
     pays = x["category"] == "Transfer" or bool(PAYS.search(text))
     exact = {i for i, a in loans.items() if pays and a.get("details", {}).get("payment") == -x["flow"]}

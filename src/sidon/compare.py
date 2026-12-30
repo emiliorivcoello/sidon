@@ -138,6 +138,9 @@ def balance_items(home: Home, accounts: dict[str, Any], statements: list[dict[st
     for account_id, account in accounts.items():
         lines = _lines(statements, account_id)
         steps = _steps(account, statements, lines)
+        # The halves of moves that no statement of this account shows. `line_items` checks that both systems have them.
+        lines += [{"booked": x["booked"], "change": -x["flow"] if is_liability(account) else x["flow"]}
+                  for i, x in tracker["lines"].items() if i.endswith("+half") and x["account"] == account_id and i in books["lines"]]  # fmt: skip
         open_since: tuple[int, str] | None = None
         for month in sorted(tracker["balances"]):
             seen = tracker["balances"][month].get(account_id)

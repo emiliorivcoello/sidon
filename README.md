@@ -74,7 +74,7 @@ Claude: read [INSTALL.md](INSTALL.md) and follow it.
 **An icon on your phone and your computer.** The page opens like an app on iPhone, Android, Mac and Windows. On a phone, a small vibration answers each tap.
 [The guide](guide/setup-guide.pdf) shows each step with a picture, from the web page to the icon.
 
-**A spreadsheet too.** All numbers are also in an Excel file on your computer.
+**A spreadsheet too.** All numbers are also in an Excel file on your computer, with every transaction and every entry of the ledger.
 
 <sub>All pictures show the demo. All names and numbers are fake.</sub>
 

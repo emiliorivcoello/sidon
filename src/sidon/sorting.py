@@ -17,9 +17,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import intake
+from . import intake, interview, printed
 from .home import LIABILITY_KINDS, MARKET_KINDS, Home, SidonError, write_json
 from .months import day_name
+from .printed import ENDS, MONEY, STARTS
 from .readers import ReadError, auto, csv_reader, find_reader, load_readers, pdf_reader, read_with
 from .readers.dates import parse_date
 
@@ -35,9 +36,6 @@ WORDS = {
 }  # fmt: skip
 GENERAL = {"bank", "banks", "card", "cards", "credit", "union", "national", "first", "federal", "financial", "finance", "savings", "trust", "group", "company", "loan", "loans",
            "home", "mortgage", "invest", "investments", "insurance", "community", "american", "international", "online", "direct", "house", "the", "and", "services", "service"}  # fmt: skip
-ENDS = re.compile(r"(?:ending(?: in| with)?|x{2,}|\*{2,}|\u2022{2,}|\u00b7{2,}|\.{3,}|#)[\s-]*(\d{3,4})(?!\d)", re.I)
-STARTS = re.compile(rf"(?:{'|'.join(date for date, _ in (*auto.FULL, *auto.SHORT))})\s")
-MONEY = re.compile(r"\d[.,]\d{2}(?!\d)")
 EDGE = " :-\u2013#*.$\u20ac\u00a3"
 MOST_FILES, MOST_BYTES = 2_000, 400_000_000
 
@@ -152,17 +150,20 @@ def _around(rows: list[str]) -> tuple[list[str], list[str]]:
 
 
 def _dates(text: str) -> tuple[str, str]:
-    """The period, if 2 dates stand in 1 row with "to" between them. Otherwise the first and the last date."""
-    for (pattern, ways) in auto.FULL:
-        found = re.search(rf"(?P<a>{pattern})\s*{auto.UNTIL}\s*(?P<b>{pattern})", text)
-        every = [(found["a"], found["b"])] if found else []
-        singles = re.findall(pattern, text)
-        for form in ways if singles else ():
-            try:
-                days = sorted(parse_date(t, form) for t in (every[0] if every else singles))
-            except ReadError:
-                continue
-            return days[0], days[-1]
+    """The period, if 2 dates stand in 1 row with "to" between them. Otherwise the first and the last date.
+
+    The period counts first, also when another date of the file has another form, such as the day of a payment."""
+    for whole in (True, False):
+        for pattern, ways in auto.FULL:
+            pair = re.search(rf"(?P<a>{pattern})\s*{auto.UNTIL}\s*(?P<b>{pattern})", text) if whole else None
+            found = [pair["a"], pair["b"]] if pair else [] if whole else re.findall(pattern, text)
+            for form in ways if found else ():
+                try:
+                    days = [parse_date(t, form) for t in found]
+                except ReadError:
+                    continue
+                if not whole or days[0] <= days[1]:
+                    return min(days), max(days)
     return "", ""
 
 
@@ -207,12 +208,14 @@ def score(home: Home, account: dict[str, Any], group: list[Look], kind: str) -> 
     if first_bank(home, group[0]) not in ("", details.get("institution", "").casefold()) and "institution" in details:
         return -5  # The first rows name another bank of the user.
     names = " ".join(re.sub(r"[\W_]+", " ", p.path.stem.casefold()) for p in group)
-    bank = details.get("institution", "")
+    bank, last = details.get("institution", ""), details.get("number", "")
+    known = bool(last) and (last[-4:] == _number(group[0]) or (_has(names, last) and not re.fullmatch(r"(?:19|20)\d\d", last)))
+    # `known` is the proof of 1 account. Another number says nothing, because a lost card gets a new one. In the name of a file, 2031 is a year.
     out = 4 if _has(head, bank) else 3 if _has(text, bank) or any(_has(head, w) for w in _own_words(bank)) else 0
-    if bank and not out and group[0].pdf:
+    if bank and not out and not known and group[0].pdf:
         return -5  # A PDF names its bank, and it is another one.
     out += 2 * _has(head, account["name"]) + 2 * _has(head, details.get("type", ""))
-    out += _has(names, details.get("institution", "")) + _has(names, account["name"])
+    out += _has(names, details.get("institution", "")) + _has(names, account["name"]) + 4 * known
     if limit := details.get("limit"):
         whole = f"{limit // 100:,}"
         out += 2 * bool(re.search(rf"limit\D{{0,20}}{re.escape(whole)}(?:\.00)?(?![\d,])", text))
@@ -220,6 +223,19 @@ def score(home: Home, account: dict[str, Any], group: list[Look], kind: str) -> 
         same = account["kind"] == kind or {account["kind"], kind} in ({"mortgage", "loan"}, {"investment", "retirement"})
         out += 2 if same else -4 if (account["kind"] in LIABILITY_KINDS) != (kind in LIABILITY_KINDS) else -1
     return out
+
+
+def _number(item: Look) -> str:
+    """The last digits of the account number that the file prints before its transactions."""
+    return printed.number(item.above or [" ".join(r.split()) for r in item.text.splitlines()]) if item.pdf or item.above else ""
+
+
+def _shows(home: Home, item: Look, kind: str) -> dict[str, str]:
+    """What the file prints about its account, so that the user knows which one it is."""
+    if not item.pdf or not item.last:
+        return {}
+    found = printed.details(item.path, {"kind": kind}, home.currency, item.first, item.last)
+    return {f: interview.shown(home, f, found[f]) for f in interview.WORDS if f in found}
 
 
 def first_bank(home: Home, item: Look) -> str:
@@ -364,9 +380,12 @@ def sort(home: Home, build: bool = True, account_id: str = "", names: list[str] 
             if name and "line" not in load_readers(home)[name] and group[0].pdf:
                 row["say"] += " It found no transactions, only the value at the start and at the end. Look at 1 file to see if that is right."
         elif possible:
-            more = f" It can also be {', '.join(title[i] for i in possible[len(likely) :])}." if len(possible) > len(likely) else ""
+            row |= {"shows": shows} if (shows := _shows(home, group[0], kind)) else {}
+            more = f" The file prints: {', '.join(shows.values())}." if shows else ""
+            more += f" It can also be {', '.join(title[i] for i in possible[len(likely) :])}." if len(possible) > len(likely) else ""
             row |= {"possible": possible, "next": "ask", "say": f"Ask the user which account this is: {', '.join(title[i] for i in likely)}, or a new one{when}.{more}"}
         else:
+            row |= {"shows": shows} if (shows := _shows(home, group[0], kind)) else {}
             row |= {"next": "new", "say": f"No account in the list fits{when}. Ask the user what it is, and offer to add it."}
         out.append(row)
     order = ("ask", "new", "build", "problem", "read")

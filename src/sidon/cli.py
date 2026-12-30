@@ -26,6 +26,7 @@ from . import (
     publish,
     runs,
     setup_flow,
+    shops,
     sorting,
     update,
     vault,
@@ -184,11 +185,14 @@ def cmd_refresh(home: Home, args: argparse.Namespace) -> None:
         month = month_check(args.month)
         if month >= home.today()[:7]:
             raise SidonError(f"{month_name(month)} has not ended yet.")
+    intake.look_again(home)
     row = runs.run_both(home, args.command, month)
     make(home)
     result = {"run": row["run"], "systems": row["systems"], "errors": row["errors"], "status": row.get("status"),
               "warnings": runs.warnings(home), "missing": [m["text"] for m in intake.coverage(home)],
               "dashboard": str(home.dashboard), "workbook": str(home.workbook)}  # fmt: skip
+    if changed := interview.differs(home):
+        result["details"] = changed
     if row["systems"]["comparison"] == "done":
         found = read_json(home.data / "comparison.json")["items"]
         result["differences"] = [f"{i['why'].upper()}: {i['text']}" for i in found if not month or i["month"] == month]
@@ -206,7 +210,10 @@ def cmd_review(home: Home, args: argparse.Namespace) -> None:
     show = lambda v: money.show(v, home.currency)  # noqa: E731
     found = []
     for rows in guess.review(home, lines):
-        found.append([g | {"sum": show(g["sum"]), "lines": [f"{x['id']} {x['date']} {show(x['flow'])}" for x in g["lines"][:12]]} for g in rows])
+        for g in rows:
+            g["lines"] = [f"{x['id']} {x['date']} {show(x['flow'])}" + (f" {x['text']}" if x["text"] != g["text"] else "") for x in g["lines"][:12]]
+            g |= {"sum": show(g["sum"])} | {k: [*g[k][:6], f"and {len(g[k]) - 6} more"] if len(g[k]) > 6 else g[k] for k in ("texts", "also_fits") if k in g}
+        found.append(rows)
     if not args.lines:
         found = [[{k: v for k, v in g.items() if k != "lines"} for g in rows] for rows in found]
     out({"not_clear": found[0], "guessed": found[1], "categories": home.settings["categories"]})
@@ -215,7 +222,12 @@ def cmd_review(home: Home, args: argparse.Namespace) -> None:
 def cmd_rule(home: Home, args: argparse.Namespace) -> None:
     """One rule, or many at once in a JSON object. Everything is checked before anything is saved."""
     need_home(home)
-    if len(args.rule) == 1 and isinstance(many := value(args.rule[0]), dict):
+    if args.account:
+        if len(args.rule) != 1:
+            raise SidonError('Give the text and the account: `sidon rule "Sample Fund" --account ID`. The category is always Transfer.')
+        name = home.account(args.account)["name"]
+        wanted = [(args.rule[0].strip(), "Transfer")]
+    elif len(args.rule) == 1 and isinstance(many := value(args.rule[0]), dict):
         wanted = [(str(k).strip(), str(v)) for k, v in many.items()]
     elif len(args.rule) == 2:
         wanted = [(args.rule[0].strip(), args.rule[1])]
@@ -233,11 +245,18 @@ def cmd_rule(home: Home, args: argparse.Namespace) -> None:
     for match, category in wanted:
         if args.line:
             rules["lines"][match] = category
+            between = {i: a for i, a in rules.get("between", {}).items() if i != match} | ({match: args.account} if args.account else {})
+            rules |= {"between": between} if between or "between" in rules else {}
         else:
-            rules["text"] = [*(r for r in rules["text"] if r["match"].upper() != match.upper()), {"match": match, "category": category}]
+            row = {"match": match, "category": category} | ({"account": args.account} if args.account else {})
+            rules["text"] = [*(r for r in rules["text"] if r["match"].upper() != match.upper()), row]
     home.save("rules", rules)
     said = f"a line with {wanted[0][0]!r} is {wanted[0][1]}" if len(wanted) == 1 and not args.line else "1 line" if args.line and len(wanted) == 1 else f"{len(wanted)} rules"
-    out(f"Saved: {said}. Run `sidon refresh` to use it.")
+    said += f" to or from {name}" if args.account else ""
+    fits = [x["text"] for x in lines.values() if len(wanted) == 1 and wanted[0][0].upper() in x["text"].upper()] if not args.line else []
+    shown = sorted({n.casefold(): n for n in shops.names(sorted(set(fits))).values()}.values())
+    many = f" It fits {len(fits)} lines: {', '.join(shown[:6])}{f' and {len(shown) - 6} more' if len(shown) > 6 else ''}." if len(shown) > 1 else ""
+    out(f"Saved: {said}.{many} Run `sidon refresh` to use it.")
 
 
 def cmd_category(home: Home, args: argparse.Namespace) -> None:
@@ -422,7 +441,7 @@ def cmd_status(home: Home, args: argparse.Namespace) -> None:
     step = setup_flow.question(home)
     out({"version": __version__, **place, "started": True, "setup": "done" if step["id"] == "done" else step,
          "accounts": [f"{a['id']}: {a['name']} ({a['kind']}, {a['source']})" for a in home.load("accounts")],
-         "statements": len(intake.store(home)), "missing": [m["text"] for m in intake.coverage(home)], "not_known": interview.gaps(home),
+         "statements": len(intake.store(home)), "missing": [m["text"] for m in intake.coverage(home)], "not_known": interview.gaps(home), "details": interview.differs(home),
          "warnings": warnings + runs.warnings(home), "passcode": passcode.state(home),
          "saved_before": vault.exists(), "unsaved_work": not home.blank and vault.unsaved(home)})  # fmt: skip
 
@@ -536,6 +555,7 @@ def parser() -> argparse.ArgumentParser:
     q.add_argument("--notes", metavar="JSON", help="a list of notes, each with kind, title and text. [] takes them away")
     q = add("rule", cmd_rule, "Save a rule: every line with this text gets this category. Or many rules at once.")
     q.add_argument("rule", nargs="+", metavar="TEXT CATEGORY", help="or a JSON object with many")
+    q.add_argument("--account", metavar="ID", help="give no category: this is money that goes to or comes from this account of the user")
     q.add_argument("--line", action="store_true", help="the text is the id of 1 line, and only that line gets the category")
     q = add("category", cmd_category, "List the categories, add one, or remove one.")
     q.add_argument("action", nargs="?", choices=["add", "remove"])

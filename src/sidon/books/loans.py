@@ -51,6 +51,8 @@ def pay_lenders(entries: list[Entry], accounts: dict[str, chart.Real], printed: 
 def lender_of(e: Entry, payer: chart.Real, accounts: dict[str, chart.Real]) -> chart.Real | None:
     """Who gets this payment. The name of the debt comes first, then its bank, then the amount of its usual payment."""
     debts = [r for r in accounts.values() if r.loan]
+    if e.toward:
+        return next((r for r in debts if r.id == e.toward), None)
     words = set(plain(e.text).split())
     speaks = e.kind == "move" or bool(words & PAYMENT_WORDS) or _has(e.text, "auto pay")
     usual = [r for r in debts if speaks and r.payment and r.payment == -e.postings[0].units]

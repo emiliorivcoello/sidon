@@ -13,7 +13,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from . import money
+from . import interview, money, printed
 from .home import MARKET_KINDS, Home, SidonError, is_liability, read_json, write_json
 from .months import day_name, day_shift
 from .readers import ReadError, find_readers, load_readers, read_with
@@ -165,6 +165,8 @@ def _keep(home: Home, path: Path, key: str, spec: dict[str, Any], account: dict[
     twin = next((r for r in records.values() if _same(r, record)), None)
     if twin:
         return {"file": path.name, "status": "known", "account": account["id"]}
+    if "-" not in key:  # In a file with 2 accounts, nothing shows which account a limit or a rate belongs to.
+        record["details"] = _details(home, path, account, record, spec)
     kept = home.files / account["id"] / f"{key}{path.suffix.lower()}"
     kept.parent.mkdir(parents=True, exist_ok=True)
     if not kept.exists():
@@ -172,9 +174,32 @@ def _keep(home: Home, path: Path, key: str, spec: dict[str, Any], account: dict[
     record["file"] = kept.relative_to(home.path).as_posix()
     records[key] = record
     write_json(home.data / "statements.json", records)
+    interview.refill(home, account["id"])
     return {"file": path.name, "status": "added", "account": account["id"], "start": record["start"],
             "end": record["end"], "lines": len(record["lines"]), "opening": record["opening"],
             "closing": record["closing"], "gap": statement.gap()}  # fmt: skip
+
+
+def _details(home: Home, path: Path, account: dict[str, Any], record: dict[str, Any], spec: dict[str, Any]) -> dict[str, Any]:
+    formats = [*spec.get("period_formats", []), *spec.get("date_formats", [])]
+    return printed.details(path, account, home.currency, record["start"], record["end"], formats)
+
+
+def look_again(home: Home) -> None:
+    """Take the details from the newest statement of each account that came in before Sidon could read them."""
+    records, readers, changed = store(home), load_readers(home), []
+    for a in home.load("accounts"):
+        mine = [(r["end"], key) for key, r in records.items() if r["account"] == a["id"]]
+        key = max(mine)[1] if mine else ""
+        if not key or "-" in key or "details" in (record := records[key]):
+            continue
+        path = home.path / record["file"]
+        record["details"] = _details(home, path, a, record, readers.get(record["reader"], {})) if path.is_file() else {}
+        changed.append(a["id"])
+    if changed:
+        write_json(home.data / "statements.json", records)
+    for account_id in changed:
+        interview.refill(home, account_id)
 
 
 def _account_of(home: Home, spec: dict[str, Any]) -> dict[str, Any]:
@@ -269,9 +294,10 @@ def take_back(home: Home, key: str) -> str:
     if key not in records:
         raise SidonError(f"There is no statement {key!r}. Run `sidon statements` to see the list.")
     digest = key.partition("-")[0]
-    names = []
+    names, owners = [], set()
     for other in [k for k in records if k.partition("-")[0] == digest]:  # Every account of a file goes out together.
         record = records.pop(other)
+        owners.add(record["account"])
         kept = home.path / record["file"]
         if kept.is_file() and not names:
             home.inbox.mkdir(parents=True, exist_ok=True)
@@ -279,6 +305,8 @@ def take_back(home: Home, key: str) -> str:
             shutil.copy2(kept, home.inbox / names[0])
         kept.unlink(missing_ok=True)
     write_json(home.data / "statements.json", records)
+    for account_id in owners:
+        interview.refill(home, account_id)
     return names[0] if names else ""
 
 
