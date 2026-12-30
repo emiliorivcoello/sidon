@@ -16,7 +16,8 @@ from ..home import MARKET_KINDS, is_liability
 
 
 def changes(accounts: dict[str, Any], statements: list[dict[str, Any]], lines: list[dict[str, Any]],
-            balances: dict[str, Any], months: dict[str, Any], duplicates: set[str]) -> dict[str, Any]:  # fmt: skip
+            balances: dict[str, Any], months: dict[str, Any], duplicates: set[str],
+            falls: dict[str, list[tuple[str, int]]]) -> dict[str, Any]:  # fmt: skip
     """For each month in which it and the month before have a balance for every account:
 
     - `kept`: income minus spending, as the month shows it.
@@ -24,6 +25,8 @@ def changes(accounts: dict[str, Any], statements: list[dict[str, Any]], lines: l
     - `one_side`: transfers whose other half no account shows. `moves` has their ids.
     - `dates`: lines that count in one month and are in the printed balance of another one.
     - `no_reason`: a balance that moved, and no line says why. A typed balance or a missing statement does this.
+
+    `falls` has the typed balances of loans that a payment explains.
     """
     mine = defaultdict(list)
     for x in lines:
@@ -50,7 +53,8 @@ def changes(accounts: dict[str, Any], statements: list[dict[str, Any]], lines: l
             else:
                 own = [s for s in statements if s["account"] == i]
                 late = [side * after_print(own, mine[i], day, duplicates) if day > account["opening"]["date"] else 0 for day in (before[i]["date"], now[i]["date"])]
-                no_reason += rest - late[0] + late[1]
+                paid_back = sum(fall for day, fall in falls.get(i, []) if before[i]["date"] < day <= now[i]["date"])
+                no_reason += rest - late[0] + late[1] - paid_back
         seen = months.get(month, {"income": 0, "spending": {}})
         kept = seen["income"] - sum(seen["spending"].values())
         out[month] = {"change": change, "kept": kept, "value": value, "one_side": one_side,

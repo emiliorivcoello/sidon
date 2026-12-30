@@ -14,6 +14,7 @@ from ..months import between, last_day, of
 from . import chart
 from .change import changes
 from .entry import Entry, Posting
+from .loans import COST_LINE, COST_WORDS, NOT_A_COST, pay_lenders, plain
 
 WINDOW = 5
 LONG_WINDOW = 10  # for a slow bank, and only when the texts leave no doubt
@@ -38,6 +39,8 @@ def run(home: Home) -> dict[str, Any]:
         entries += own + revalue(real, own, typed, by_account[real.id])
     first_ideas = read_json(home.data / "guesses.json", {})
     pair_moves(entries, accounts, first_ideas)
+    about_costs = {"lines": rulings["lines"], "text": [r for r in rulings["text"] if r["category"] not in NOT_A_COST]}
+    pay_lenders(entries, accounts, {i for i, sheets in by_account.items() if sheets}, lambda line, text: ruling(line, text, about_costs))
     settle(entries, accounts, first_ideas)
     entries.sort(key=lambda e: (e.day, e.booked, e.line, e.text))
     result = report(entries, accounts)
@@ -145,15 +148,20 @@ def post_line(real: chart.Real, line: dict[str, Any], booked: str, sheet: dict[s
                  line["id"], f"{sheet['start']}/{sheet['end']}", flags)  # fmt: skip
 
 
-def other_side(real: chart.Real, line: dict[str, Any], units: int, rulings: dict[str, Any]) -> tuple[str, str, list[str]]:
-    category = rulings["lines"].get(line["id"])
+def ruling(line: str, text: str, rulings: dict[str, Any]) -> str | None:
+    """What the user decided for this line, or for the longest words that are in its text."""
+    category = rulings["lines"].get(line)
     if not category:
-        text = line["text"].casefold()
         length = 0
         for rule in rulings["text"]:
             needle = rule["match"].casefold()
-            if needle in text and len(needle) > length:
+            if needle in text.casefold() and len(needle) > length:
                 category, length = rule["category"], len(needle)
+    return category
+
+
+def other_side(real: chart.Real, line: dict[str, Any], units: int, rulings: dict[str, Any]) -> tuple[str, str, list[str]]:
+    category = ruling(line["id"], line["text"], rulings)
     if category == "Duplicate":
         return chart.CLEARING, "duplicate", []
     if category == "Transfer":
@@ -186,7 +194,7 @@ def pair_moves(entries: list[Entry], accounts: dict[str, chart.Real], first_idea
             halves[abs(units)][units > 0].append(e)
             known[id(e)] = e.kind == "move" or _says_move(e.text) or owner[e.postings[0].account].loan
             # The text says what was bought or who paid, so it takes more than an equal amount to call it a move.
-            spent[id(e)] = not known[id(e)] and (first_ideas.get(e.text, "") != "" or bool(RETURNED & set(_plain(e.text).split())))
+            spent[id(e)] = not known[id(e)] and (first_ideas.get(e.text, "") != "" or bool(RETURNED & set(plain(e.text).split())))
     doubt: list[Entry] = []
     for outs, ins in halves.values():
         ranked, late = [], []
@@ -248,22 +256,17 @@ def _couple(ranked: list[tuple[Entry, Entry]]) -> list[tuple[Entry, Entry]]:
     return [(a, b) for a, b in ranked if source.get(b.line) is a]
 
 
-def _plain(text: str) -> str:
-    """The words in capitals, without signs, and with a space around each one."""
-    return f" {' '.join(''.join(c if c.isalnum() else ' ' for c in text.upper()).split())} "
-
-
 def _says_move(text: str) -> bool:
-    return any(f" {words} " in _plain(text) for words in MOVE_WORDS)
+    return any(f" {words} " in plain(text) for words in MOVE_WORDS)
 
 
 def _mentions(text: str, real: chart.Real) -> bool:
-    return any(_plain(name).strip() and _plain(name) in _plain(text) for name in real.called)
+    return any(plain(name).strip() and plain(name) in plain(text) for name in real.called)
 
 
 def _from_a_shop(text: str) -> bool:
     """A refund lowers the spending. Money back from the tax office does not."""
-    words = set(_plain(text).split())
+    words = set(plain(text).split())
     return bool(words & RETURNED) and not words & {"TAX", "TAXES"}
 
 
@@ -348,12 +351,11 @@ def report(entries: list[Entry], accounts: dict[str, chart.Real]) -> dict[str, A
     names = {chart.CLEARING: "Transfer", chart.VALUE: "Value change", chart.INCOME: "Income"}
     lines = {}
     for e in entries:
-        if e.line:
-            other = e.postings[1].account
-            lines[e.line] = {
+        for n, p in enumerate(e.postings[1:] if e.line else ()):  # The third posting is the cost of a loan payment.
+            lines[e.line + COST_LINE * n] = {
                 "account": e.postings[0].account.partition(":")[2], "date": e.day, "booked": e.booked,
-                "month": of(e.day), "text": e.text, "flow": e.postings[0].units, "flags": e.flags,
-                "category": names.get(other, other.removeprefix(chart.SPENDING)), "alone": e.alone,
+                "month": of(e.day), "text": e.text + COST_WORDS * n, "flow": -p.units, "flags": [] if n else e.flags,
+                "category": names.get(p.account, p.account.removeprefix(chart.SPENDING)), "alone": e.alone and not n,
             }  # fmt: skip
     return {
         "balances": balances, "months": dict(sorted(flows.items())), "changes": changes(entries, accounts, months),

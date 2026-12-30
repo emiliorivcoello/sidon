@@ -58,6 +58,11 @@ Sidon gives each line a category: first with the rules of the user, then with ge
   Sidon, ask the user what the payment was for.
 - "only the other side looks like a transfer" means that 2 accounts show the same amount, but only 1 of the 2 texts says that it is a transfer. Sidon counts it
   as one. Ask the user: "Did 100.00 go from Everyday to Savings on 4 June?" If not, save a rule with the correct category for that line.
+- A loan payment can have 2 lines. The first line lowers the debt and is a `Transfer`. The second line ends with "interest, escrow and fees" and is spending.
+  Sidon makes them when the bank shows the payment, and the loan shows how much the debt fell: on its statement, or between 2 balances that the user typed.
+  - If a payment of a loan says "other side not seen", ask the user for the balance of the loan on a day after the payment. If the text of the bank does not
+    name the loan, also save its usual payment: `./sidon account home-loan payment 1180.00`.
+  - For a cost that belongs in another category: `./sidon rule "interest, escrow and fees" Housing`.
 
 ## 5. Close the month
 
