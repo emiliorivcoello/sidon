@@ -482,7 +482,8 @@ def _forecast(page: Page, month: str) -> str:
     rows.append(row("Everything else", f"The average of {said['average']} months" if said["average"] > 1 else "As in the month before", about(said["rest"])))
     if said["income"] > 0:
         rows.append(row("You keep about", f"With an income of {about(said['income'])}, as before", about(said["income"] - said["amount"])))
-    text = f'<p class="muted">8 of 10 months should be inside the range. Sidon did the same calculation for the last {said["tested"]} months, and the range shows how wrong it was.</p>'
+    rough = "Your months are very different from each other, so this number is only a rough guess. " if said["high"] > 3 * said["low"] else ""
+    text = f'<p class="muted">{rough}8 of 10 months should be inside the range. Sidon did the same calculation for the last {said["tested"]} months, and the range shows how wrong it was.</p>'
     return out + _card(f"Forecast of your spending in {name(coming)}", _big(about(said["amount"]), f'<div class="muted">Between {about(said["low"])} and {about(said["high"])}</div>')
                        + _reach(page, said, so_far, "So far") + _rows(rows) + text)  # fmt: skip
 

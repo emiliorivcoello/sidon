@@ -54,6 +54,12 @@ def test_nothing_in_the_month_itself_counts(look):
     assert forecast.expect(part, "2031-06") == before and forecast.misses(part, "2031-06") == forecast.misses(whole, "2031-06")
 
 
+@pytest.mark.parametrize(("food", "rough"), [(FOOD, False), ([40_000, 160_000, 20_000, 90_000, 30_000, 45_000], True)])
+def test_a_wide_range_says_that_it_is_a_rough_guess(look, food, rough):
+    page = look(food)
+    assert ("only a rough guess" in dashboard._forecast(page, "2031-06")) is rough
+
+
 @pytest.mark.parametrize(("count", "good"), [(3, False), (4, True)])
 def test_a_new_user_waits_for_4_months(look, count, good):
     page = look(FOOD[:count], today=f"2031-{count + 1:02d}-05")

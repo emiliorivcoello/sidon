@@ -104,11 +104,13 @@ The newest version is first. Each version says if Sidon calculates any number in
 - The list of your accounts says "Not due yet" for a plan with 1 statement each quarter, until that statement must be there.
 - A rent that leaves your account on 1 March, 31 March, 30 April and 1 June is 1 payment for each month from March to June. Before, the page showed 2 payments in
   March and none in May.
+- If your months are very different from each other, the forecast says that it is only a rough guess.
 
 **Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one. The net worth
 changes in each month in which a statement ends before the last day of the month. The spending grows by the interest of payments that Sidon did not join
 with a loan before, by bills with the words "auto pay", and by purchases with the words "card payment to". It falls by payments to your own cards and
 funds that no statement of the other side shows. A closed card counts as 0 from the day of its last payment.
+The growth of an investment changes if its statement prints how much money went in or out.
 
 ## 0.2.0
 
