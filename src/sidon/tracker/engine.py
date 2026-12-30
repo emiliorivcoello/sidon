@@ -14,6 +14,7 @@ from .change import changes
 from .halves import HALF, add_halves
 from .lenders import firsts, is_lent, loan_money, take_loans
 from .loans import BORROWED, NO_COST, in_text, split_payments
+from .parts import divide
 
 TRANSFER_WORDS = re.compile(
     r"\b(transfer|payment received|payment thank you|thank you|autopay|auto pay|card payment|"
@@ -40,6 +41,7 @@ def run(home: Home) -> dict[str, Any]:
                 continue
             flow = -line["change"] if is_liability(account) else line["change"]
             lines.append({**line, "account": account_id, "flow": flow, "category": None, "flags": []})
+    lines, rules = divide(lines, rules)
     falls = sort_lines(lines, accounts, rules, read_json(home.data / "guesses.json", {}), home.load("balances"), statements)
     balances, months = month_balances(home, accounts, statements), totals(lines)
     duplicates = {i for i, c in rules["lines"].items() if c == "Duplicate"}

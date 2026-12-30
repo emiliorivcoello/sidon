@@ -13,7 +13,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
-from . import __version__, closed, compare, guess
+from . import __version__, closed, compare, guess, split
 from .home import Home, SidonError
 from .months import check, days_apart, last_day, name, of, shift
 
@@ -137,6 +137,8 @@ def warnings(home: Home) -> list[str]:
         out += last.get("tests", [])
         if last["inputs"] != fingerprint(home):
             out.append("Data changed after the last run of the 2 systems. Run a refresh.")
+        else:
+            out += split.lost(home)
     finished = _closed(rows)
     tried = {r["month"] for r in rows if r["kind"] == "close"}
     out += [f"The close of {name(m)} did not finish." for m in sorted(tried - finished)]

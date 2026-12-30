@@ -17,6 +17,7 @@ from .entry import Entry, Posting
 from .halves import land
 from .lenders import borrow, from_a_loan, opening_lines, raises_debt
 from .loans import COST_LINE, COST_WORDS, NOT_A_COST, pay_lenders, plain
+from .parts import pieces
 
 WINDOW = 5
 LONG_WINDOW = 10  # for a slow bank, and only when the texts leave no doubt
@@ -75,7 +76,7 @@ def post_account(real: chart.Real, statements: list[dict[str, Any]], rulings: di
         taken += _missing(s, done, taken)
         done.append(s)
     taken.sort(key=lambda t: t[0])
-    entries = [post_line(real, line, booked, s, rulings) for booked, line, s in _own_ids(real, taken) if booked > real.opening_day]
+    entries = [post_line(real, piece, booked, s, own) for booked, line, s in _own_ids(real, taken) if booked > real.opening_day for piece, own in pieces(line, rulings)]
     return [e for e in entries if e.kind != "duplicate"]
 
 

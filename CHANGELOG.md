@@ -12,6 +12,8 @@ The newest version is first. Each version says if Sidon calculates any number in
   purchase and its refund that are both missing. Before, the balances agreed and nobody saw it.
 - When you type a balance, Sidon compares it with the last one. If it has an extra digit or a wrong minus sign, or if it belongs to another account,
   Claude asks you first and saves nothing.
+- You can divide 1 line into parts, such as 60.00 for food and the rest for a gift. Each part has its own category, and both systems count each part.
+  Say to Claude: "Divide the 100.00 of Example Foods on 5 June".
 
 **Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one.
 

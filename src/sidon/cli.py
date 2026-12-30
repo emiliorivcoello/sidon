@@ -29,6 +29,7 @@ from . import (
     setup_flow,
     shops,
     sorting,
+    split,
     update,
     vault,
     workbook,
@@ -262,6 +263,18 @@ def cmd_rule(home: Home, args: argparse.Namespace) -> None:
     out(f"Saved: {said}.{many} Run `sidon refresh` to use it.")
 
 
+def cmd_split(home: Home, args: argparse.Namespace) -> None:
+    """Divide 1 line into parts. Without parts, it shows the lines with a text and their ids."""
+    need_home(home)
+    if args.off:
+        out(f"{split.undo(home, args.line)} is 1 line again. Run `sidon refresh` to use it.")
+    elif args.parts:
+        out(f"Saved: {split.save(home, args.line, value(args.parts))}. Run `sidon refresh` to use it.")
+    else:
+        found = split.find(home, args.line)
+        out("\n".join([*found[:20], *([f"and {len(found) - 20} more. Use a longer text."] if len(found) > 20 else [])]) or f"No line has the text {args.line!r}.")
+
+
 def cmd_category(home: Home, args: argparse.Namespace) -> None:
     need_home(home)
     settings = home.settings
@@ -275,7 +288,7 @@ def cmd_category(home: Home, args: argparse.Namespace) -> None:
             rules = home.load("rules")
             if name not in settings["categories"]:
                 raise SidonError(f"There is no category {name!r}.")
-            if name in [*(r["category"] for r in rules["text"]), *rules["lines"].values()]:
+            if name in [*(r["category"] for r in rules["text"]), *rules["lines"].values(), *(p["category"] for s in rules.get("splits", {}).values() for p in s["parts"])]:
                 raise SidonError(f"A rule still uses {name}. Change that rule first.")
         settings["categories"] = [*settings["categories"], name] if args.action == "add" else [c for c in settings["categories"] if c != name]
         home.save("settings", settings)
@@ -562,6 +575,10 @@ def parser() -> argparse.ArgumentParser:
     q.add_argument("rule", nargs="+", metavar="TEXT CATEGORY", help="or a JSON object with many")
     q.add_argument("--account", metavar="ID", help="give no category: this is money that goes to or comes from this account of the user")
     q.add_argument("--line", action="store_true", help="the text is the id of 1 line, and only that line gets the category")
+    q = add("split", cmd_split, "Divide 1 line into parts, such as food and a gift. With a text alone, it lists the lines and their ids.")
+    q.add_argument("line", metavar="ID or TEXT")
+    q.add_argument("parts", nargs="?", metavar="JSON", help='such as \'{"Groceries": "60.00", "Family": "rest"}\'')
+    q.add_argument("--off", action="store_true", help="take the parts away")
     q = add("category", cmd_category, "List the categories, add one, or remove one.")
     q.add_argument("action", nargs="?", choices=["add", "remove"])
     q.add_argument("name", nargs="?")
