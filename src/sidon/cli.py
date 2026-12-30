@@ -215,7 +215,12 @@ def cmd_review(home: Home, args: argparse.Namespace) -> None:
 def cmd_rule(home: Home, args: argparse.Namespace) -> None:
     """One rule, or many at once in a JSON object. Everything is checked before anything is saved."""
     need_home(home)
-    if len(args.rule) == 1 and isinstance(many := value(args.rule[0]), dict):
+    if args.account:
+        if len(args.rule) != 1:
+            raise SidonError('Give the text and the account: `sidon rule "Sample Fund" --account ID`. The category is always Transfer.')
+        name = home.account(args.account)["name"]
+        wanted = [(args.rule[0].strip(), "Transfer")]
+    elif len(args.rule) == 1 and isinstance(many := value(args.rule[0]), dict):
         wanted = [(str(k).strip(), str(v)) for k, v in many.items()]
     elif len(args.rule) == 2:
         wanted = [(args.rule[0].strip(), args.rule[1])]
@@ -233,10 +238,14 @@ def cmd_rule(home: Home, args: argparse.Namespace) -> None:
     for match, category in wanted:
         if args.line:
             rules["lines"][match] = category
+            between = {i: a for i, a in rules.get("between", {}).items() if i != match} | ({match: args.account} if args.account else {})
+            rules |= {"between": between} if between or "between" in rules else {}
         else:
-            rules["text"] = [*(r for r in rules["text"] if r["match"].upper() != match.upper()), {"match": match, "category": category}]
+            row = {"match": match, "category": category} | ({"account": args.account} if args.account else {})
+            rules["text"] = [*(r for r in rules["text"] if r["match"].upper() != match.upper()), row]
     home.save("rules", rules)
     said = f"a line with {wanted[0][0]!r} is {wanted[0][1]}" if len(wanted) == 1 and not args.line else "1 line" if args.line and len(wanted) == 1 else f"{len(wanted)} rules"
+    said += f" to or from {name}" if args.account else ""
     out(f"Saved: {said}. Run `sidon refresh` to use it.")
 
 
@@ -536,6 +545,7 @@ def parser() -> argparse.ArgumentParser:
     q.add_argument("--notes", metavar="JSON", help="a list of notes, each with kind, title and text. [] takes them away")
     q = add("rule", cmd_rule, "Save a rule: every line with this text gets this category. Or many rules at once.")
     q.add_argument("rule", nargs="+", metavar="TEXT CATEGORY", help="or a JSON object with many")
+    q.add_argument("--account", metavar="ID", help="give no category: this is money that goes to or comes from this account of the user")
     q.add_argument("--line", action="store_true", help="the text is the id of 1 line, and only that line gets the category")
     q = add("category", cmd_category, "List the categories, add one, or remove one.")
     q.add_argument("action", nargs="?", choices=["add", "remove"])

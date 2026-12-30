@@ -436,7 +436,7 @@ def _portfolio(page: Page, month: str) -> str:
     rows = ""
     for i, v in sorted(row.items(), key=lambda x: -x[1]["value"]):
         share = analysis.percent(v["value"], p["value"])
-        text = "You type this value, so Sidon does not know how much of it is growth." if v["growth"] is None else (
+        text = "You type this value, so Sidon does not know how much of it is growth. Tell Claude which transfers go there." if v["growth"] is None else (
             f"Put in {page.m(v['put_in'])}, growth <span class=\"{_tone(v['growth'])}\">{page.m(v['growth'], True)}</span>")  # fmt: skip
         rows += (f'<div class="row bar" style="--share:{min(max(share, 0), 100)}%"><span>{escape(page.accounts[i]["name"])}<small>{text}</small></span><span>{page.m(v["value"])}<small>{share}%</small></span></div>')
     out += _card("By account", f'<div class="rows">{rows}</div>', "wide")

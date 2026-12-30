@@ -33,6 +33,7 @@ class Real:
     bank: str = ""
     payment: int = 0  # what the user pays each month, from the answers of the setup
     home: bool = False  # a house or another thing: no payment goes to it
+    typed: bool = False  # the user types its value
 
     @property
     def called(self) -> tuple[str, ...]:
@@ -54,6 +55,6 @@ def build(accounts: list[dict[str, Any]]) -> dict[str, Real]:
             a["id"], f"{'Liabilities' if debt else 'Assets'}:{a['id']}", debt,
             a["kind"] in MARKET_KINDS, debt and a["kind"] != "card",
             a["opening"]["date"], a["opening"]["amount"], a["kind"] in PORTFOLIO_KINDS,
-            a["name"], a.get("details", {}).get("institution") or "", a.get("details", {}).get("payment") or 0, a["kind"] == "property",
+            a["name"], a.get("details", {}).get("institution") or "", a.get("details", {}).get("payment") or 0, a["kind"] == "property", a["source"] == "manual",
         )  # fmt: skip
     return out

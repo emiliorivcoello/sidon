@@ -11,6 +11,7 @@ from typing import Any
 from ..home import MARKET_KINDS, PORTFOLIO_KINDS, Home, is_liability, read_json, write_json
 from ..months import between, day_shift, days_apart, last_day, of
 from .change import changes
+from .halves import HALF, add_halves
 from .loans import BORROWED, NO_COST, in_text, split_payments
 
 TRANSFER_WORDS = re.compile(
@@ -38,7 +39,7 @@ def run(home: Home) -> dict[str, Any]:
                 continue
             flow = -line["change"] if is_liability(account) else line["change"]
             lines.append({**line, "account": account_id, "flow": flow, "category": None, "flags": []})
-    falls = sort_lines(lines, accounts, rules, read_json(home.data / "guesses.json", {}), {s["account"] for s in statements}, home.load("balances"))
+    falls = sort_lines(lines, accounts, rules, read_json(home.data / "guesses.json", {}), home.load("balances"), statements)
     balances, months = month_balances(home, accounts, statements), totals(lines)
     duplicates = {i for i, c in rules["lines"].items() if c == "Duplicate"}
     result = {
@@ -122,21 +123,24 @@ def number(lines: list[dict[str, Any]], statements: list[dict[str, Any]]) -> lis
     return lines
 
 
-def rule_for(text: str, rules: dict[str, Any]) -> str | None:
-    """The category of the longest user rule that is in the text."""
+def rule_for(text: str, rules: dict[str, Any]) -> dict[str, Any]:
+    """The longest user rule that is in the text."""
     text = text.upper()
     found = [r for r in rules["text"] if r["match"].upper() in text]
-    return max(found, key=lambda r: len(r["match"]))["category"] if found else None
+    return max(found, key=lambda r: len(r["match"])) if found else {}
 
 
 def sort_lines(lines: list[dict[str, Any]], accounts: dict[str, Any], rules: dict[str, Any], guesses: dict[str, str],
-               printed: set[str], typed: list[dict[str, Any]]) -> dict[str, list[tuple[str, int]]]:  # fmt: skip
+               typed: list[dict[str, Any]], statements: list[dict[str, Any]]) -> dict[str, list[tuple[str, int]]]:  # fmt: skip
     """Give each line its category. The answer has the typed balances of loans that a payment explains."""
     unsure = []
     for line in lines:
         kind = accounts[line["account"]]["kind"]
-        choice = rules["lines"].get(line["id"]) or rule_for(line["text"], rules)
-        if choice:
+        rule = {"category": c, "account": rules.get("between", {}).get(line["id"])} if (c := rules["lines"].get(line["id"])) else rule_for(line["text"], rules)
+        other = rule.get("account")
+        # The account of the user that the money went to or came from, if the user said it.
+        line["with"] = other if other in accounts and other != line["account"] else None
+        if choice := rule.get("category"):
             line["category"] = choice
         elif kind in MARKET_KINDS:
             line["category"] = "Transfer" if line["hint"] in ("transfer", "payment") else "Value change"
@@ -149,7 +153,8 @@ def sort_lines(lines: list[dict[str, Any]], accounts: dict[str, Any], rules: dic
             unsure.append(line)
     paired = match_transfers(lines, accounts, guesses)
     costs = {**rules, "text": [r for r in rules["text"] if r["category"] not in NO_COST]}
-    falls = split_payments(lines, accounts, paired, printed, typed, lambda x: rules["lines"].get(x["id"]) or rule_for(x["text"], costs))
+    add_halves(lines, accounts, paired, statements, says_transfer)
+    falls = split_payments(lines, accounts, paired, {s["account"] for s in statements}, typed, lambda x: rules["lines"].get(x["id"]) or rule_for(x["text"], costs).get("category"))
     for line in unsure:
         if line["category"]:
             continue
@@ -201,10 +206,10 @@ def match_transfers(lines: list[dict[str, Any]], accounts: dict[str, Any], guess
             continue
         for b in arrived[-a["flow"]]:
             days = days_apart(a["date"], b["date"])
-            if a["account"] == b["account"] or days > SLOW_DAYS:
+            if a["account"] == b["account"] or days > SLOW_DAYS or a["with"] not in (None, b["account"]) or b["with"] not in (None, a["account"]):
                 continue
             here, there = accounts[a["account"]], accounts[b["account"]]
-            said = named(a["text"], there) or named(b["text"], here)
+            said = bool(a["with"] or b["with"]) or named(a["text"], there) or named(b["text"], here)
             pays_card = is_liability(there) and "PAYMENT" in f"{a['text']} {b['text']}".upper()
             loan = here["kind"] in BORROWED or there["kind"] in BORROWED
             row = (2 - a["sure"] - b["sure"], days, min(a["date"], b["date"]), a["id"], b["id"])
@@ -278,7 +283,9 @@ def portfolio(accounts: dict[str, Any], lines: list[dict[str, Any]], balances: d
     """For each month and investment: the value, the money that went in, and the rest, which is growth.
 
     New money is not growth. The first value counts as money that went in, because nobody knows what
-    came before it. An account with typed values shows no moves, so its growth is not known (None)."""
+    came before it. An account with typed values shows no moves. So its growth is not known (None), until
+    the user says which money went there."""
+    known = proven | {x["account"] for x in lines if x["id"].endswith(HALF)}
     out: dict[str, Any] = {}
     for month, row in balances.items():
         for i in row:
@@ -286,7 +293,7 @@ def portfolio(accounts: dict[str, Any], lines: list[dict[str, Any]], balances: d
                 continue
             value, day = row[i]["amount"], row[i]["date"]
             moved = sum(x["flow"] for x in lines if x["account"] == i and x["category"] == "Transfer" and x["counts_from"] <= day)
-            put_in = accounts[i]["opening"]["amount"] + moved if i in proven else None
+            put_in = accounts[i]["opening"]["amount"] + moved if i in known else None
             out.setdefault(month, {})[i] = {"value": value, "put_in": put_in, "growth": None if put_in is None else value - put_in}
     return out
 

@@ -54,8 +54,12 @@ Sidon gives each line a category: first with the rules of the user, then with ge
 - `./sidon category` lists the categories. If the user wants a new one: `./sidon category add Pets`.
 - `Income` is money that the user receives. `Transfer` is a move between own accounts or a payment of an own debt. It is not spending.
   `Value change` is for investments. Money that the user puts in an investment is a `Transfer`.
-- "other side not seen" means that Sidon saw only one half of a transfer. Often the other statement is missing. If the other account is not in
-  Sidon, ask the user what the payment was for.
+- "other side not seen" means that Sidon saw only one half of a transfer. Often the other statement is missing. If no statement is missing, ask the user:
+  "Where did the 500.00 from 10 June go?"
+  - To an account in Sidon that shows only its value, such as a fund, a loan or cash: `./sidon rule "Sample Brokers" --account demo-fund`. The text is from the
+    line of the bank. For 1 line only: `./sidon rule --line 0123456789abcdef --account demo-fund`. Then the money is new money in the fund, and not growth.
+  - To pay for something: save a rule with the category.
+  - To an account that is not in Sidon: ask if the user wants to add it.
 - "only the other side looks like a transfer" means that 2 accounts show the same amount, but only 1 of the 2 texts says that it is a transfer. Sidon counts it
   as one. Ask the user: "Did 100.00 go from Everyday to Savings on 4 June?" If not, save a rule with the correct category for that line.
 - A loan payment can have 2 lines. The first line lowers the debt and is a `Transfer`. The second line ends with "interest, escrow and fees" and is spending.

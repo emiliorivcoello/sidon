@@ -28,6 +28,7 @@ class Entry:
     statement: str = ""
     flags: list[str] = field(default_factory=list)
     paired: bool = False  # the other half of this move is in the ledger too
+    toward: str = ""  # the account of the user on the other side, if the user said it
 
     def __post_init__(self) -> None:
         self.check()

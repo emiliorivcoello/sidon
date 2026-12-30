@@ -216,11 +216,9 @@ def _gone(page: Page, month: str, show: Any) -> list[dict[str, str]]:
     found = sorted((x for x in page.lines[month] if x.get("alone") and x["flow"] < 0 and day_shift(x["date"], WAIT) <= reach), key=lambda x: x["flow"])
     if not found:
         return []
-    typed = [a["name"] for a in page.accounts.values() if a.get("source") == "manual" and a["kind"] != "property" and not a.get("closed")]
     what = found[0]["text"] + (f" and {len(found) - 1} more" if len(found) > 1 else "")
-    return [{"kind": "info" if typed else "watch", "icon": "\U0001f500", "title": f"{show(sum(x['flow'] for x in found))} left, and no other account shows it",
-             "text": f"{what}. If it paid for something, tell Claude the category. "
-             + (f"If it went to {' or '.join(typed)}, all is fine: you type that balance." if typed else "If it went to an account of yours, add that account.")}]  # fmt: skip
+    return [{"kind": "watch", "icon": "\U0001f500", "title": f"{show(sum(x['flow'] for x in found))} left, and no other account shows it",
+             "text": f"{what}. Tell Claude where it went: what it paid for, or which account of yours has it now."}]  # fmt: skip
 
 
 def _cash(page: Page, month: str, past: list[str], show: Any) -> list[dict[str, str]]:

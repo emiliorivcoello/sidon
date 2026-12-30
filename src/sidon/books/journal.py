@@ -14,6 +14,7 @@ from ..months import between, last_day, of
 from . import chart
 from .change import changes
 from .entry import Entry, Posting
+from .halves import land
 from .loans import COST_LINE, COST_WORDS, NOT_A_COST, pay_lenders, plain
 
 WINDOW = 5
@@ -34,11 +35,16 @@ def run(home: Home) -> dict[str, Any]:
     entries: list[Entry] = []
     balances = home.load("balances")
     for real in accounts.values():
-        own = open_account(real) + post_account(real, by_account[real.id], rulings)
-        typed = [b for b in balances if b["account"] == real.id]
-        entries += own + revalue(real, own, typed, by_account[real.id])
+        entries += open_account(real) + post_account(real, by_account[real.id], rulings)
+    for e in entries:
+        e.toward = e.toward if e.toward in accounts else ""  # The user can take an account out later.
     first_ideas = read_json(home.data / "guesses.json", {})
     pair_moves(entries, accounts, first_ideas)
+    entries += land(entries, accounts, by_account, _says_move)
+    # The money of each move is in its account now. The rest of a new value is a change in value.
+    for real in accounts.values():
+        own = [e for e in entries if e.postings[0].account == real.ledger]
+        entries += revalue(real, own, [b for b in balances if b["account"] == real.id], by_account[real.id])
     about_costs = {"lines": rulings["lines"], "text": [r for r in rulings["text"] if r["category"] not in NOT_A_COST]}
     pay_lenders(entries, accounts, {i for i, sheets in by_account.items() if sheets}, lambda line, text: ruling(line, text, about_costs))
     settle(entries, accounts, first_ideas)
@@ -143,9 +149,10 @@ def best_spine(statements: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def post_line(real: chart.Real, line: dict[str, Any], booked: str, sheet: dict[str, Any], rulings: dict[str, Any]) -> Entry:
     units = line["change"] * real.side
     account, kind, flags = other_side(real, line, units, rulings)
+    goal = _toward(line, rulings) or ""
     return Entry(line["date"], booked, line["text"], kind,
                  (Posting(real.ledger, units), Posting(account, -units)),
-                 line["id"], f"{sheet['start']}/{sheet['end']}", flags)  # fmt: skip
+                 line["id"], f"{sheet['start']}/{sheet['end']}", flags, toward="" if goal == real.id else goal)  # fmt: skip
 
 
 def ruling(line: str, text: str, rulings: dict[str, Any]) -> str | None:
@@ -158,6 +165,14 @@ def ruling(line: str, text: str, rulings: dict[str, Any]) -> str | None:
             if needle in text.casefold() and len(needle) > length:
                 category, length = rule["category"], len(needle)
     return category
+
+
+def _toward(line: dict[str, Any], rulings: dict[str, Any]) -> str | None:
+    """The account that the user named for this line, or for the longest words that are in its text."""
+    if line["id"] in rulings["lines"]:
+        return rulings.get("between", {}).get(line["id"])
+    fits = [r for r in rulings["text"] if r["match"].casefold() in line["text"].casefold()]
+    return max(fits, key=lambda r: len(r["match"])).get("account") if fits else None
 
 
 def other_side(real: chart.Real, line: dict[str, Any], units: int, rulings: dict[str, Any]) -> tuple[str, str, list[str]]:
@@ -202,10 +217,10 @@ def pair_moves(entries: list[Entry], accounts: dict[str, chart.Real], first_idea
             for b in ins:
                 gap = abs((date.fromisoformat(a.day) - date.fromisoformat(b.day)).days)
                 giver, taker = owner[a.postings[0].account], owner[b.postings[0].account]
-                if gap > LONG_WINDOW or giver is taker:
+                if gap > LONG_WINDOW or giver is taker or {a.toward, taker.id} - {"", taker.id} or {b.toward, giver.id} - {"", giver.id}:
                     continue
                 signs = known[id(a)] + known[id(b)]  # How many of the 2 sides look like a move.
-                told = _mentions(a.text, taker) or _mentions(b.text, giver)
+                told = bool(a.toward or b.toward) or _mentions(a.text, taker) or _mentions(b.text, giver)
                 row = (-signs, gap, min(a.day, b.day), a.line, b.line, a, b)
                 if gap > WINDOW:
                     if signs == 2 or (signs and told):
@@ -224,7 +239,7 @@ def pair_moves(entries: list[Entry], accounts: dict[str, chart.Real], first_idea
                 taken |= {id(a), id(b)}
         for a, b in pairs:
             giver, taker = owner[a.postings[0].account], owner[b.postings[0].account]
-            clear = giver.loan or taker.debt or _mentions(a.text, taker) or _mentions(b.text, giver)
+            clear = a.toward or b.toward or giver.loan or taker.debt or _mentions(a.text, taker) or _mentions(b.text, giver)
             if known[id(a)] != known[id(b)] and not clear:
                 doubt.append(b if known[id(a)] else a)
             for e in (a, b):
