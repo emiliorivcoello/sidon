@@ -15,7 +15,7 @@ from typing import Any
 from ..home import MARKET_KINDS, is_liability
 from ..months import day_shift
 from .loans import BORROWED, in_text
-from .own import pays, points_to
+from .own import pays, points_to, shown_number
 
 #: The end of the id of a line that no statement shows.
 HALF = "+half"
@@ -52,7 +52,8 @@ def add_halves(lines: list[dict[str, Any]], accounts: dict[str, Any], partner: d
         """The closed accounts whose last money this can be: the text names the account, or it is the whole rest."""
         near = {i for i in last if i != x["account"] and can_have(i, x["counts_from"])}
         whole = {i for i in near if last[i]["closing"] and x["flow"] == (-1 if is_liability(accounts[i]) else 1) * last[i]["closing"]}
-        return near & points_to(x["text"], x["account"], accounts) or whole
+        number = shown_number(x, accounts)
+        return near & ({number} if number else points_to(x["text"], x["account"], accounts)) or whole
 
     for x in list(lines):
         if x["id"] in partner or not x["flow"] or x["category"] not in (None, "Transfer"):

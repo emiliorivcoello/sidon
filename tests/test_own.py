@@ -122,6 +122,17 @@ def test_a_text_with_the_last_digits_names_the_account(twin, text, payment):
     assert (lines[text]["other"], lines[payment]["other"]) == ("rainy-days", "harbor-visa") and result.tracker["months"] == {}
 
 
+def test_the_last_digits_are_enough_for_the_last_payment_of_a_card(twin):
+    """The bank has 3 accounts of the user, so its name says nothing. The last statement of the card ends before the payment."""
+    bank(twin, ("2031-06-30", "Payment To Example Harbor Card Ending IN 8765", -5_000))
+    keep(twin, "harbor-visa", "2031-05-29", "2031-06-28", 0, [("2031-06-05", "Example Foods", 5_000)])
+    result = run(twin)
+    assert result.tracker["months"]["2031-06"] == {"income": 0, "spending": {"Groceries": 5_000}}
+    twin.update_account("harbor-visa", closed="2031-06-30")
+    result = run(twin)
+    assert result.tracker["balances"]["2031-06"]["harbor-visa"]["amount"] == 0 and result.tracker["months"]["2031-06"]["spending"] == {"Groceries": 5_000}
+
+
 def test_money_for_savings_never_pays_a_card(twin):
     """The statement of the savings account is not there. So the transfer waits for it, and the payment gets the card."""
     bank(twin, ("2031-06-10", "Online Transfer To Sav ...4321", -40_000), ("2031-06-11", "Example Harbor Retry Pymt A8765", -40_000))

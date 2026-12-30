@@ -67,7 +67,8 @@ def stays_mine(x: dict[str, Any], accounts: dict[str, Any], guess: str) -> bool:
     text = words(x["text"])
     if x["flow"] < 0 and not guess and ONE_WORD.search(text) and PAID.search(text):
         return True
-    kinds = {accounts[i]["kind"] for i in points_to(text, x["account"], accounts)}
+    number = shown_number(x, accounts)
+    kinds = {accounts[i]["kind"] for i in ({number} if number else points_to(text, x["account"], accounts))}
     if x["flow"] < 0 and "card" in kinds and PAID.search(text):
         return True
     return bool(kinds & set(MARKET_KINDS)) and guess != "Income" and not SOLD.search(text)

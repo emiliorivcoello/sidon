@@ -86,7 +86,8 @@ def keeps(e: Entry, real: chart.Real, accounts: dict[str, chart.Real], idea: str
     one_word = any(w.endswith("CARD") and len(w) >= 7 and w.isalpha() and w not in OTHER_CARDS for w in words)
     if units < 0 and pays(e.text) and one_word and not idea:
         return True
-    goals = [accounts[i] for i in meant(e.text, real, accounts)]
+    exact = ends_in(e, real, accounts)
+    goals = [exact] if exact else [accounts[i] for i in meant(e.text, real, accounts)]
     if units < 0 and pays(e.text) and any(g.debt and not g.loan for g in goals):
         return True
     return any(g.market for g in goals) and idea != "Income" and not BOUGHT & set(words)
@@ -109,7 +110,8 @@ def quiet_end(real: chart.Real, sheets: list[dict[str, Any]]) -> tuple[str, str]
 def ends(e: Entry, payer: chart.Real, accounts: dict[str, chart.Real], by_account: dict[str, list[dict[str, Any]]]) -> str:
     """The closed account that this entry empties, or an empty text."""
     named, exact = set(), set()
-    means = meant(e.text, payer, accounts)
+    exactly = ends_in(e, payer, accounts)
+    means = {exactly.id} if exactly else meant(e.text, payer, accounts)
     for real in accounts.values():
         days = quiet_end(real, by_account.get(real.id, []))
         if real is payer or not days or not days[0] <= e.booked <= days[1] or e.booked <= real.opening_day:
