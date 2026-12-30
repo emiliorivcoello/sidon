@@ -83,7 +83,7 @@ def test_the_statement_comes_later(card, capsys, day):
 def test_the_account_is_closed(card, capsys, day):
     card.update_account("example-card", opening={"date": "2030-12-20", "amount": 0})
     records = intake.store(card)
-    write_json(card.data / "statements.json", {k: r | ({"opening": 0, "closing": 0} if r["account"] == "example-card" else {}) for k, r in records.items()})
+    write_json(card.data / "statements.json", {k: r | ({"opening": 0, "closing": 0, "printed": dict.fromkeys(r["printed"], 0)} if r["account"] == "example-card" else {}) for k, r in records.items()})
     found = close(card, capsys, "2031-04", {"example-card": "closed 2031-03-25", "new": "no"})
     assert found["accounts"].get("Example Card") is None and card.account("example-card")["closed"] == "2031-03-25" and missing(card) == []
     day("2031-06-05")
@@ -97,7 +97,7 @@ def test_the_account_is_closed(card, capsys, day):
 def test_a_closed_account_that_still_counts(card):
     setup_flow.change_account(card, "example-card", "closed", ["2031-03-25"])
     [text] = missing(card, "example-card")
-    assert text.startswith("Example Card: it is closed, but its last statement ends with $10.00, and this still counts in the net worth.")
+    assert text.startswith("Example Card: it is closed, but $10.00 still counts as debt.")
 
 
 def test_the_bank_sends_no_statement(card, capsys, day):
@@ -159,7 +159,7 @@ def test_an_account_that_opened_later(card, day):
 
 @pytest.mark.parametrize(("said", "why"), [
     ("no", "Give the answers"), ({"nope": "later"}, "There is no account"), ({"example-card": "forgot"}, "is not an answer for Example Card"), ({"new": "yes"}, "add it first"),
-    ({"example-card": "same"}, "is not an answer"), ({"example-card": "closed"}, "not a date"), ({"example-card": "closed 2031-09-01"}, "in the future"),
+    ({"example-card": "same"}, "is not an answer"), ({"example-card": "closed"}, "When was Example Card closed"), ({"example-card": "closed soon"}, "not a date"), ({"example-card": "closed 2031-09-01"}, "in the future"),
 ])  # fmt: skip
 def test_a_wrong_answer_saves_nothing(card, said, why):
     with pytest.raises(SidonError, match=why):

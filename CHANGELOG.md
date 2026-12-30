@@ -59,10 +59,21 @@ The newest version is first. Each version says if Sidon calculates any number in
 - Sidon recommends to open it like an app, with an icon in the Dock and on the home screen of your phone. It suggests this at the end of the setup and at the end of the
   dashboard on your computer. It is your choice. After a "no", Sidon does not ask again. After "later", it asks 1 more time.
 - The setup refuses a type of account that does not exist, such as the name of a bank, and shows the types. The date of a new account counts now.
+- A payment to your own card is not spending, also when no statement shows the other side and the bank writes the name as 1 word, such as "Examplecard Payment".
+  The same is true for money that goes to a fund with the name in the text. "Card payment to Example Foods" is a purchase with a debit card, so it is spending.
+- If 2 payments with the same amount leave on 1 day, the name in the text decides which one arrived in your fund. Amounts below 1.00 can be equal by chance,
+  so Sidon joins them only with a name.
+- A closed card that you paid no longer counts as debt. Its last payment comes after its last statement, so Sidon now takes it from your bank account. If no account
+  shows the payment, you can say that nothing is left on the card.
+- A loan whose statement ends some days before the end of the month no longer stops the forecast. Its payment is on your bank account.
+- 1 higher month does not end a regular bill: a phone bill of 80, 80, 88 and 80 stays in the list.
+- Sidon finds an account number also when it stands below its label, or has letters in front of it. A number in an address does not count. Your name and your address
+  are no longer a mark of a layout, so a reader still works after you move.
 
 **Numbers:** the income and the spending change in a month in which you took a new loan, or replaced a loan with another one. The net worth
 changes in each month in which a statement ends before the last day of the month. The spending grows by the interest of payments that Sidon did not join
-with a loan before, and by bills with the words "auto pay".
+with a loan before, by bills with the words "auto pay", and by purchases with the words "card payment to". It falls by payments to your own cards and
+funds that no statement of the other side shows. A closed card counts as 0 from the day of its last payment.
 
 ## 0.2.0
 

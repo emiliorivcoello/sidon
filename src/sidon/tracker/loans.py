@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
+from functools import lru_cache
 from typing import Any
 
 from ..home import MARKET_KINDS, is_liability
@@ -24,6 +25,7 @@ COST, COST_TEXT = "+cost", ": interest, escrow and fees"
 NO_COST = ("Income", "Transfer", "Value change", "Duplicate")
 
 
+@lru_cache(maxsize=100_000)
 def in_text(text: str, name: str) -> bool:
     """Are all the words of this name in the text, side by side?"""
     words, part = (re.findall(r"[^\W_]+", t.casefold()) for t in (text, name))

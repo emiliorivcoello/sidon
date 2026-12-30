@@ -12,13 +12,15 @@ from ..home import MARKET_KINDS, PORTFOLIO_KINDS, Home, is_liability, read_json,
 from ..months import between, day_shift, days_apart, last_day, of
 from ..twins import unite
 from .change import changes
-from .halves import HALF, add_halves
+from .halves import HALF, add_halves, close_at_zero
 from .lenders import firsts, is_lent, loan_money, take_loans
-from .loans import BORROWED, NO_COST, in_text, split_payments
+from .loans import BORROWED, NO_COST, split_payments
+from .own import named, points_to, stays_mine
 from .parts import divide
 
+#: "Card payment to Example Foods" is a purchase with a debit card.
 TRANSFER_WORDS = re.compile(
-    r"\b(transfer|payment received|payment thank you|thank you|autopay|auto pay|card payment|"
+    r"\b(transfer|payment received|payment thank you|thank you|autopay|auto pay|credit card payment|card payment(?! (?:to|at) )|"
     r"credit card pmt|direct debit payment|loan payment|mortgage payment|standing order to savings)\b",
     re.I,
 )
@@ -28,6 +30,8 @@ CARD_MOVES = re.compile(r"\b(transfer|cash advance)\b", re.I)
 OWN_MONEY = re.compile(r"\b(transfer|card|loan|mortgage|savings|received|credit)\b", re.I)
 #: The 2 sides of a move are at most this many days apart. A slow bank needs more, so then both sides must be clear.
 PAIR_DAYS, SLOW_DAYS = 5, 10
+#: 2 amounts below 1.00 are often equal by chance. So the texts must be clear.
+SMALL = 100
 #: A shop sends money back. A tax refund is not from a shop.
 SENT_BACK, TAX = re.compile(r"\b(refund|refunded|reversal|chargeback)\b", re.I), re.compile(r"\btax(es)?\b", re.I)
 #: The user must look at a move when only 1 side shows that it is one.
@@ -47,7 +51,8 @@ def run(home: Home) -> dict[str, Any]:
             flow = -line["change"] if is_liability(account) else line["change"]
             lines.append({**line, "account": account_id, "flow": flow, "buys": account["kind"] == "card" and flow < 0, "category": None, "flags": []})
     lines, rules = divide(lines, rules)
-    falls, lent = sort_lines(lines, accounts, rules, read_json(home.data / "guesses.json", {}), home.load("balances"), statements)
+    everyone = {a["id"]: a for a in home.load("accounts")}  # A text can name an account that has no balance yet.
+    falls, lent = sort_lines(lines, accounts, rules, read_json(home.data / "guesses.json", {}), home.load("balances"), statements, everyone)
     balances, months, new = month_balances(home, accounts, statements, lines, {i for i, c in rules["lines"].items() if c == "Duplicate"}), totals(lines), began(accounts, lent)
     result = {
         "balances": balances,
@@ -140,7 +145,7 @@ def rule_for(text: str, rules: dict[str, Any]) -> dict[str, Any]:
 
 
 def sort_lines(lines: list[dict[str, Any]], accounts: dict[str, Any], rules: dict[str, Any], guesses: dict[str, str],
-               typed: list[dict[str, Any]], statements: list[dict[str, Any]]) -> tuple[dict[str, list[tuple[str, int]]], dict[str, int]]:  # fmt: skip
+               typed: list[dict[str, Any]], statements: list[dict[str, Any]], everyone: dict[str, Any]) -> tuple[dict[str, list[tuple[str, int]]], dict[str, int]]:  # fmt: skip
     """Give each line its category. The answer has the typed balances of loans that a payment explains, and the money of
     each new loan that starts with the whole debt."""
     unsure = []
@@ -161,9 +166,11 @@ def sort_lines(lines: list[dict[str, Any]], accounts: dict[str, Any], rules: dic
             line["category"] = "Income" if earned else "Fees and interest"
         else:
             unsure.append(line)
-    paired = match_transfers(lines, accounts, guesses)
+    paired = match_transfers(lines, accounts, guesses, everyone)
     costs = {**rules, "text": [r for r in rules["text"] if r["category"] not in NO_COST]}
-    add_halves(lines, accounts, paired, statements, says_transfer)
+    mine = {x["id"] for x in unsure if stays_mine(x, everyone, guesses.get(x["text"], ""))}
+    add_halves(lines, accounts, paired, statements, lambda x: x["id"] in mine or says_transfer(x))
+    lines += close_at_zero(lines, accounts, statements, typed)
     chosen = lambda x: rules["lines"].get(x["id"]) or rule_for(x["text"], costs).get("category")  # noqa: E731
     falls = split_payments(lines, accounts, paired, {s["account"] for s in statements}, typed, chosen)
     lent = take_loans(lines, accounts, paired, guesses, chosen)
@@ -175,7 +182,7 @@ def sort_lines(lines: list[dict[str, Any]], accounts: dict[str, Any], rules: dic
         debt = is_liability(account)
         borrowed = is_lent(line, account, line["id"] in starts) or (line["flow"] > 0 and (account["kind"] in BORROWED or (not debt and loan_money(line["text"]))))
         a_bill = line["flow"] < 0 and guess not in ("", "Income") and not OWN_MONEY.search(plain(line["text"]))
-        if (says_transfer(line) and not a_bill) or borrowed:
+        if (says_transfer(line) and not a_bill) or borrowed or line["id"] in mine:
             line["category"] = "Transfer"
             line["flags"].append("other side not seen")
         elif line["flow"] > 0 and not debt and not sent_back(line):
@@ -209,12 +216,7 @@ def sent_back(line: dict[str, Any]) -> bool:
     return bool(SENT_BACK.search(line["text"])) and not TAX.search(line["text"])
 
 
-def named(text: str, account: dict[str, Any]) -> bool:
-    """Does this text say the name of the account, or of its bank?"""
-    return in_text(text, account["name"]) or in_text(text, account.get("details", {}).get("institution") or "")
-
-
-def match_transfers(lines: list[dict[str, Any]], accounts: dict[str, Any], guesses: dict[str, str]) -> dict[str, str]:
+def match_transfers(lines: list[dict[str, Any]], accounts: dict[str, Any], guesses: dict[str, str], everyone: dict[str, Any]) -> dict[str, str]:
     """Find the two sides of a move between the user's own accounts. The answer has the partner of each line."""
     arrived = defaultdict(list)
     for x in lines:
@@ -223,7 +225,7 @@ def match_transfers(lines: list[dict[str, Any]], accounts: dict[str, Any], guess
         x["other"] = not x["sure"] and (bool(guesses.get(x["text"])) or bool(SENT_BACK.search(x["text"])))
         if x["category"] in (None, "Transfer") and x["flow"] > 0:
             arrived[x["flow"]].append(x)
-    options, slow, half = [], [], set()
+    options, slow, half, told = [], [], set(), set()
     for a in lines:
         if a["category"] not in (None, "Transfer") or a["flow"] >= 0:
             continue
@@ -235,7 +237,12 @@ def match_transfers(lines: list[dict[str, Any]], accounts: dict[str, Any], guess
             said = bool(a["with"] or b["with"]) or named(a["text"], there) or named(b["text"], here)
             pays_card = is_liability(there) and "PAYMENT" in f"{a['text']} {b['text']}".upper()
             loan = here["kind"] in BORROWED or there["kind"] in BORROWED
-            row = (2 - a["sure"] - b["sure"], days, min(a["date"], b["date"]), a["id"], b["id"])
+            if not said and not (a["sure"] and b["sure"]) and (b["flow"] < SMALL or points_to(a["text"], a["account"], everyone) or points_to(b["text"], b["account"], everyone)):
+                continue  # Equal by chance, or a text that names a third account of the user.
+            if said:
+                told.add((a["id"], b["id"]))
+            # A text that names the other account is the best proof, also when another line has the same amount on the same day.
+            row = (not said, 2 - a["sure"] - b["sure"], days, min(a["date"], b["date"]), a["id"], b["id"])
             if days > PAIR_DAYS:
                 if (a["sure"] and b["sure"]) or (said and (a["sure"] or b["sure"])):
                     slow.append(row)
@@ -254,7 +261,8 @@ def match_transfers(lines: list[dict[str, Any]], accounts: dict[str, Any], guess
     for a_id in [i for i in can if i not in partner]:
         for b_id in can[a_id]:
             other = partner[b_id]
-            free = next((i for i in can[other] if i not in partner), None)
+            clear = (other, b_id) in told  # This pair has a name, so only another pair with a name can take its place.
+            free = next((i for i in can[other] if i not in partner and (not clear or (other, i) in told)), None)
             if free:
                 partner |= {a_id: b_id, b_id: a_id, other: free, free: other}
                 break

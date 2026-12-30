@@ -36,6 +36,7 @@ class Real:
     payment: int = 0  # what the user pays each month, from the answers of the setup
     home: bool = False  # a house or another thing: no payment goes to it
     typed: bool = False  # the user types its value
+    closed: bool = False  # nobody uses it any more
     new: bool = False  # the user said that it did not exist before its starting balance
 
     @property
@@ -48,6 +49,11 @@ class Real:
         return -1 if self.debt else 1
 
 
+def everyone(accounts: list[dict[str, Any]]) -> dict[str, Real]:
+    """Each account that the user named, also without a balance. Only its name counts: the text of a payment can have it."""
+    return build([a if a.get("opening") else {**a, "opening": {"date": "", "amount": 0}} for a in accounts])
+
+
 def build(accounts: list[dict[str, Any]]) -> dict[str, Real]:
     out = {}
     for a in accounts:
@@ -58,6 +64,6 @@ def build(accounts: list[dict[str, Any]]) -> dict[str, Real]:
             a["id"], f"{'Liabilities' if debt else 'Assets'}:{a['id']}", debt,
             a["kind"] in MARKET_KINDS, debt and a["kind"] != "card",
             a["opening"]["date"], a["opening"]["amount"], a["kind"] in PORTFOLIO_KINDS,
-            a["name"], a.get("details", {}).get("institution") or "", a.get("details", {}).get("payment") or 0, a["kind"] == "property", a["source"] == "manual", bool(a.get("new")),
+            a["name"], a.get("details", {}).get("institution") or "", a.get("details", {}).get("payment") or 0, a["kind"] == "property", a["source"] == "manual", bool(a.get("closed")), bool(a.get("new")),
         )  # fmt: skip
     return out

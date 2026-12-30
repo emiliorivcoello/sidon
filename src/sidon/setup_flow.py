@@ -282,10 +282,13 @@ def day(home: Home, value: Any) -> str:
 def type_balance(home: Home, account_id: str, value: Any, on: Any, sure: bool = False) -> None:
     """A balance that the user types, for an account without statements. `sure`: the user said yes to a strange one."""
     account = home.account(account_id)
-    if account["source"] != "manual":
-        raise SidonError(f"{account['name']} uses statements, so its balance comes from them. Add a newer statement.")
     typed, date = amount(home, value), day(home, on)
-    if not sure and (question := plausible.doubt(home, account, typed, date)):
+    if account["source"] != "manual":
+        last = max((r["end"] for r in intake.store(home).values() if r["account"] == account_id), default="9999")
+        if typed or not account.get("closed") or date <= last:
+            raise SidonError(f"{account['name']} uses statements, so its balance comes from them. Add a newer statement."
+                             + (f" It is closed, so you can also say that nothing is left: 0, on a day after {day_name(last)}." if account.get("closed") else ""))  # fmt: skip
+    if not sure and account["source"] == "manual" and (question := plausible.doubt(home, account, typed, date)):
         raise SidonError(f"Sidon saved nothing yet. Ask the user: {question} If it is right, run the same command again with `--sure`.")
     interview.save_balance(home, account_id, typed, date)
 

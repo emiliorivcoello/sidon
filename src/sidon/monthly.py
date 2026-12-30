@@ -110,17 +110,20 @@ def old_value(home: Home, account: dict[str, Any], typed: list[str], until: str)
     return f"{account['name']}: the newest value is from {day_name(newest)}. {what} now, or did it not change? Or is the account closed?"
 
 
-def after_the_end(account: dict[str, Any], records: list[dict[str, Any]], shown: Any) -> str:
-    """What does not fit for a closed account, or an empty text."""
+def after_the_end(home: Home, account: dict[str, Any], records: list[dict[str, Any]], shown: Any) -> str:
+    """What does not fit for a closed account, or an empty text. The last payment can come after the last statement, so the
+    balance of the tracker counts, and not only the one that the last statement prints."""
     day = closed_on(account)
     if not day or not records:
         return ""
     newest = max(records, key=lambda r: r["end"])
     if day != UNKNOWN and newest["start"] > day:
         return f"{account['name']}: it is closed since {day_name(day)}, but a statement until {day_name(newest['end'])} is there. Is it open again?"
-    if newest["closing"]:
-        return (f"{account['name']}: it is closed, but its last statement ends with {shown(newest['closing'])}, and this still counts in the net worth. "
-                "Add its last statement, or ask where this money went.")  # fmt: skip
+    known = [row[account["id"]]["amount"] for row in read_json(home.data / "tracker.json", {}).get("balances", {}).values() if account["id"] in row]
+    if left := known[-1] if known else newest["closing"]:
+        owes = is_liability(account)
+        return (f"{account['name']}: it is closed, but {shown(left)} still {'counts as debt' if owes else 'counts as money'}. Add its last statement, or say which line {'paid it' if owes else 'got it'} "
+                f"with `sidon rule TEXT --account {account['id']}`. If no account in Sidon shows it: `sidon balance {account['id']} 0 DAY`, with the day when it was closed.")  # fmt: skip
     return ""
 
 
@@ -187,7 +190,9 @@ def answer(home: Home, month: str, given: Any) -> None:
             raise SidonError(f"There is no account {key!r}. Accounts: {', '.join(accounts)}.")
         account = accounts[key]
         if word.startswith("closed"):
-            todo.append((setup_flow.change_account, (home, key, "closed", [setup_flow.day(home, word.removeprefix("closed").strip())])))
+            if not (on := word.removeprefix("closed").strip(" :")):
+                raise SidonError(f'When was {account["name"]} closed? Give the last day too, such as "closed 2031-06-17".')
+            todo.append((setup_flow.change_account, (home, key, "closed", [setup_flow.day(home, on)])))
         elif word == "same" and account["source"] == "manual":
             rows = sorted((b for b in home.load("balances") if b["account"] == key), key=lambda b: b["date"])
             if not rows or rows[-1]["date"] > last_day(month):

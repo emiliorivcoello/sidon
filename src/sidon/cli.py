@@ -231,14 +231,17 @@ def cmd_review(home: Home, args: argparse.Namespace) -> None:
     lines = read_json(home.data / "tracker.json", {"lines": {}})["lines"]
     show = lambda v: money.show(v, home.currency)  # noqa: E731
     found = []
-    for rows in guess.review(home, lines):
+    reviewed = guess.review(home, lines)
+    same_start = [{"text": next(iter(sorted(group))).partition("*")[0] + "*", "shops": len(group), "sum": show(sum(g["sum"] for g in reviewed[0] if g["text"] in group))}
+                  for group in shops.families(g["text"] for g in reviewed[0]).values()]  # fmt: skip
+    for rows in reviewed:
         for g in rows:
             g["lines"] = [f"{x['id']} {x['date']} {show(x['flow'])}" + (f" {x['text']}" if x["text"] != g["text"] else "") for x in g["lines"][:12]]
             g |= {"sum": show(g["sum"])} | {k: [*g[k][:6], f"and {len(g[k]) - 6} more"] if len(g[k]) > 6 else g[k] for k in ("texts", "also_fits") if k in g}
         found.append(rows)
     if not args.lines:
         found = [[{k: v for k, v in g.items() if k != "lines"} for g in rows] for rows in found]
-    out({"not_clear": found[0], "guessed": found[1], "categories": home.settings["categories"]})
+    out({"not_clear": found[0]} | ({"same_start": same_start} if same_start else {}) | {"guessed": found[1], "categories": home.settings["categories"]})
 
 
 def cmd_rule(home: Home, args: argparse.Namespace) -> None:

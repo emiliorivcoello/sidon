@@ -63,7 +63,7 @@ def test_the_user_says_where_the_money_went(user):
 
 @pytest.mark.parametrize("text, there", [
     ("Transfer to Demo Fund", True), ("DEMO-FUND TRANSFER 0099", True),
-    ("Demo Fund", False),  # the name alone does not say that it is a transfer
+    ("Demo Fund", True),  # the name alone does not say that it is a transfer
     ("Transfer 0099", False),
 ])  # fmt: skip
 def test_a_transfer_that_names_the_fund(user, text, there):

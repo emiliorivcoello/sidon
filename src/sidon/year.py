@@ -367,7 +367,7 @@ def readable(page: Page, year: str) -> dict[str, Any]:
         "debts": {page.accounts[i]["name"]: show(v["amount"]) for i, v in page.tracker["balances"].get(shown[-1], {}).items() if is_liability(page.accounts[i])},
         "debts_in_these_months": {d["name"]: {"paid": show(d["paid"]), "interest_escrow_and_fees": show(d["cost"]), "debt_went_down": show(d["fell"])} for d in debts(page, shown)},
         # 1 shop can have 2 bills, so this is a list.
-        "regular_bills": [{"name": n, "every": every, "in_12_months": show(v), "paid_in_these_months": show(paid)} for n, every, v, paid in found],
+        "regular_bills": [{"name": n, "every": every, "each_time": show(v // EVERY[every]), "in_12_months": show(v), "paid_in_these_months": show(paid)} for n, every, v, paid in found],
         "largest_purchases": [f"{page.shop(x)}, {day_name(x['date'])}, {show(-x['flow'])}" for x in purchases(page, shown)[:8]],
     }  # fmt: skip
     if old:

@@ -30,6 +30,7 @@ from . import (
 )
 from .home import (
     ASSET_KINDS,
+    LIABILITY_KINDS,
     MARKET_KINDS,
     PORTFOLIO_KINDS,
     Home,
@@ -158,11 +159,12 @@ class Page:
         return (most or over or self.months or [""])[-1]
 
     def not_complete(self, month: str, spending: bool = False) -> list[str]:
-        """Why this month can still change, for each account. `spending`: only the accounts that can have spending, so not an investment.
+        """Why this month can still change, for each account. `spending`: only the accounts that the user pays with, so not an
+        investment and not a loan. The payment of a loan is a line of the bank account.
 
         An account whose statements stopped long before is probably not in use, so it does not keep the month open. The list of
         missing data asks if it is closed."""
-        mine = {i: a for i, a in self.accounts.items() if not (spending and a["kind"] in MARKET_KINDS)}
+        mine = {i: a for i, a in self.accounts.items() if not (spending and a["kind"] in (*MARKET_KINDS, *LIABILITY_KINDS) and a["kind"] != "card")}
         out = [f"{a['name']}: the statements reach {day_name(self.reach[i])}." for i, a in mine.items()
                if i in self.reach and max(self.reach[i], self.quiet[i]) < last_day(month) and days_apart(self.reach[i], last_day(month)) <= ASLEEP and not a.get("closed")]  # fmt: skip
         return out + [g["text"] for g in self.missing if g["type"] == "gap" and g["account"] in mine and of(g["from"]) <= month <= of(g["to"])]

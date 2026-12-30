@@ -364,7 +364,7 @@ def coverage(home: Home) -> list[dict[str, Any]]:
     for account in home.load("accounts"):
         mine = sorted((r for r in records.values() if r["account"] == account["id"]), key=lambda r: (r["start"], r["end"]))
         if account.get("closed"):
-            if strange := monthly.after_the_end(account, mine, lambda v: money.show(v, home.currency)):
+            if strange := monthly.after_the_end(home, account, mine, lambda v: money.show(v, home.currency)):
                 out.append({"account": account["id"], "name": account["name"], "type": "closed", "text": strange})
             continue
         if account["source"] == "manual":

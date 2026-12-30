@@ -52,7 +52,10 @@ class Bill:
 
     @property
     def steady(self) -> bool:
-        return max(self.amounts[-3:]) <= min(self.amounts[-3:]) * STEADY
+        """The same amount each time. 1 other amount in the last 4 is a one-time cost, such as a call to another country."""
+        *before, now = self.amounts[-4:]
+        same = [a for a in before if max(a, now) <= min(a, now) * STEADY]
+        return len(same) >= min(2, len(before)) and all(now * 0.6 <= a <= now * 1.6 for a in before if len(before) == 3)
 
     @property
     def usual(self) -> int:
