@@ -39,6 +39,7 @@ GENERAL = {"bank", "banks", "card", "cards", "credit", "union", "national", "fir
 STREET = re.compile(r"(?i)(?:p\.? ?o\.? box|apt|unit|suite)\b|\d{1,5}[a-z]? (?!of\b|days?\b|page)[^\W\d_]{2,}(?! \d{4}\b)")
 PLACE = re.compile(r"\b[A-Z]{2},? \d{5}(?:-\d{4})?$|\b[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2}$")
 EDGE = " :-\u2013#*.$\u20ac\u00a3"
+NUMBER_COLUMN = re.compile(r"(?i)(?:(?:card|account|acct)\W*(?:member )?(?:#|no\.?|number|num|last (?:four|4)(?: digits)?|ending(?: in)?)|last (?:four|4)(?: digits)?)")
 MOST_FILES, MOST_BYTES = 2_000, 400_000_000
 
 
@@ -51,6 +52,7 @@ class Look:
     head: list[str] = field(default_factory=list)  # The first rows, before the transactions. In a CSV file, the names of the columns.
     above: list[str] = field(default_factory=list)  # The rows of a CSV file above the names of the columns, such as the name of the account.
     rest: str = ""  # Everything before and after the transactions, because a payment can name another account.
+    column: str = ""  # The number of the card or the account, if a CSV file has a column with it.
     numbers: list[str] = field(default_factory=list)  # The numbers of the account. A transfer names another account, so it does not count.
     first: str = ""
     last: str = ""
@@ -133,9 +135,20 @@ def look(path: Path) -> Look:
             cells = {c.strip().lower() for c in next(csv.reader([row], delimiter=csv_reader._delimiter(row)), [])}
             if len(csv_reader.NAMES & cells) >= 2:
                 out.head, out.above, out.numbers = [row], rows[:n], numbers(rows[:n], 99)[:3]
+                out.column = _column(rows[n:])
                 break
     out.first, out.last = _dates(out.text)
     return out
+
+
+def _column(rows: list[str]) -> str:
+    """The digits in the column "Card Last Four" or "Account #", if each row has the same ones."""
+    table = [[c.strip() for c in r] for r in csv.reader(rows, delimiter=csv_reader._delimiter(rows[0]))]
+    for n, name in enumerate(table[0]):
+        if NUMBER_COLUMN.fullmatch(name):
+            found = {re.sub(r"\D", "", r[n]) for r in table[1:] if len(r) > n and r[n]}
+            return found.pop() if len(found) == 1 and len(min(found)) >= 3 else ""
+    return ""
 
 
 def _around(rows: list[str]) -> tuple[list[str], list[str]]:
@@ -222,7 +235,7 @@ def score(home: Home, account: dict[str, Any], group: list[Look], kind: str) -> 
         return -5  # Only the last 4 digits are the same.
     names = " ".join(re.sub(r"[\W_]+", " ", p.path.stem.casefold()) for p in group)
     bank, last = details.get("institution", ""), details.get("number", "")
-    known = bool(last) and (last[-4:] == _number(group[0]) or (bool(re.search(rf"(?<!\d){re.escape(last)}(?!\d)", names)) and not re.fullmatch(r"(?:19|20)\d\d", last)))
+    known = bool(last) and (last[-4:] == _number(group[0]) or all(p.column.endswith(last) for p in group) or (bool(re.search(rf"(?<!\d){re.escape(last)}(?!\d)", names)) and not re.fullmatch(r"(?:19|20)\d\d", last)))
     # `known` is the proof of 1 account. Another number says nothing, because a lost card gets a new one. In the name of a file, 2031 is a year.
     out = 4 if _has(head, bank) else 3 if _has(text, bank) or any(_has(head, w) for w in _own_words(bank)) else 0
     if bank and not out and not known and group[0].pdf:

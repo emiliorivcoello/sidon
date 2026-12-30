@@ -199,6 +199,15 @@ def test_a_csv_of_a_card(user):
     assert row["next"] == "ask" and user.account(row["possible"][0])["kind"] == "card" and row["possible"][-1] == "zebra-loan"
 
 
+@pytest.mark.parametrize("name, value, right", [("Card Last Four", "4417", True), ("Account #", "-14417", True), ("Card number", "xxxx4417", True), ("Card Last Four", "9999", False), ("Reference", "4417", False)])
+def test_a_csv_with_the_number_of_the_card_in_a_column(user, name, value, right):
+    card = next(a["id"] for a in user.load("accounts") if a["kind"] == "card")
+    user.update_account(card, details=user.account(card).get("details", {}) | {"number": "4417"})
+    path = user.inbox / "activity.csv"
+    path.write_text(f"Date,Description,{name},Amount\n06/12/2031,Corner Shop,{value},20.00\n06/14/2031,Example Foods,{value},9.00\n")
+    assert (sorting.choose(user, [sorting.look(path)], "")[0] == card) is right
+
+
 def test_a_short_and_a_long_form_of_a_csv(user):
     """The names of the columns of the short form are the start of the long one."""
     short = "Date,Description,Amount"
