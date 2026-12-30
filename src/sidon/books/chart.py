@@ -15,6 +15,7 @@ LENT = "Equity:Money of new loans"  # The debt itself is in the starting balance
 CLEARING = "Suspense:Transfers"
 ONE_SIDE = "Suspense:Only 1 side"  # The part of the transfers that no other account shows. Only the report uses it.
 INCOME = "Income:All"
+GIFTS = "Income:Gifts"
 SPENDING = "Expenses:"
 UNKNOWN = "Uncategorized"
 

@@ -11,7 +11,7 @@ from collections import Counter, defaultdict
 from typing import Any
 
 from . import __version__, money
-from .home import Home, is_liability, read_json, write_json
+from .home import GIFT, Home, is_liability, read_json, write_json
 from .months import day_name, last_day, name
 
 FILE = "closed.json"
@@ -110,7 +110,7 @@ def _text(home: Home, month: str, old: dict[str, Any], accounts: dict[str, Any],
     for side, rows in ((-1, gone), (1, new), (-1, [a for a, _ in moved]), (1, [b for _, b in moved])):
         for _, _, _, flow, category, *_ in rows:
             if category not in NOT_MONEY:
-                sums["Income" if category == "Income" else category] += side * (flow if category == "Income" else -flow)
+                sums[category] += side * (flow if category in ("Income", GIFT) else -flow)
     parts = [f"{c} {show(v)}" for c, v in sorted(sums.items(), key=lambda kv: -abs(kv[1])) if v]
     said = [", ".join(parts[:4]) + (f" and {len(parts) - 4} more categories" if len(parts) > 4 else "")] if parts else []
     # The other side of a move that no statement shows is not a new line for the user. The line with the new category says it.

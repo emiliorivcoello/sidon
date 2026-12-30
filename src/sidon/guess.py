@@ -143,6 +143,9 @@ def review(home: Home, lines: dict[str, dict[str, Any]]) -> tuple[list[dict[str,
                 [(g["suggest"], g["because_of"])] = earlier.items()
             if others := sorted({shop[t] for t, (low, longest) in plain.items() if name in low and longest <= len(name) and shop[t].casefold() != name}):
                 g["also_fits"] = others
+            if groups is unclear and "suggest" not in g and g["sum"] > 0 and g["now"] in ("Income", "Transfer"):
+                own = ", or did you move it from an account of yours" if g["now"] == "Transfer" else ""
+                g["ask"] = f"Is money from {g['text']} income, a gift or support, or does this sender pay you back{own}?"
             if not g["texts"]:
                 del g["texts"]
         out.append(sorted(groups.values(), key=lambda g: (-abs(g["sum"]), g["text"])))

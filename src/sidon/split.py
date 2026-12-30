@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from . import money, setup_flow
-from .home import Home, SidonError, read_json
+from .home import GIFT, Home, SidonError, read_json
 from .months import day_name
 
 REST = "rest"
@@ -38,7 +38,7 @@ def save(home: Home, line_id: str, wanted: Any) -> str:
     rows = [{"category": c, "amount": a} for c, a in wanted.items()] if isinstance(wanted, dict) else wanted
     if not isinstance(rows, list) or len(rows) < 2 or not all(isinstance(r, dict) and {"category", "amount"} <= set(r) <= {"category", "amount", "note", "account"} for r in rows):
         raise SidonError(f"A split needs 2 parts or more. {FORM}")
-    known = [*home.settings["categories"], "Income", "Transfer"]
+    known = [*home.settings["categories"], "Income", GIFT, "Transfer"]
     parts: list[dict[str, Any]] = []
     for r in rows:
         category = "Transfer" if r.get("account") else str(r["category"])

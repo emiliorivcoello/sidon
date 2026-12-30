@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from sidon import NOTICE, dashboard, publish
-from sidon.home import Home
+from sidon import NOTICE, dashboard, publish, runs
+from sidon.home import Home, write_text
 
 ASSETS = Path(publish.__file__).parent / "assets"
 CODE, DIGITS = "fake" * 6, "2718281830"
@@ -196,6 +196,7 @@ def seen(tmp_path_factory: pytest.TempPathFactory) -> dict:
     outside, outside_url = _serve(folder / "outside")
     html = PAGE % (NOTICE, dashboard.PLAIN_MARK, DEMO_TEXT, (ASSETS / "dashboard.js").read_text(encoding="utf-8"), outside_url)
     home.dashboard.write_text(html, encoding="utf-8")
+    write_text(home.data / runs.PAGE, runs.shown(home))
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("SIDON_PASSCODE", DIGITS)
         patch.setenv("SIDON_SETUP_CODE", CODE)

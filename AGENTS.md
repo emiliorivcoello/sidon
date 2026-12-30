@@ -17,7 +17,8 @@ On Windows, use `sidon.cmd` in place of `./sidon`.
 2. Run `./sidon status`. `warnings` and `next` say what to do first. Read each line of `missing` to the user: a forgotten statement, an old value or a
    closed account. These are questions for the user, so never answer them yourself.
 3. If `next` is `sidon open`, or if a `vault/` folder exists, run `./sidon open`. It never replaces work that is not saved.
-4. If `my/notes.md` exists, read it. It holds the wishes of the user.
+4. If `my/notes.md` exists, read it. It holds the wishes of the user. Read `my/decisions.md` too, before a close and before you ask about something that
+   the user can have decided already.
 5. Choose the skill in this table. Read its file `.agents/skills/NAME/SKILL.md` from start to end before you act, also if your program does not show it:
 
 | Situation | Skill |
@@ -76,6 +77,8 @@ command with `SIDON_PLACE=cloud`, for example `SIDON_PLACE=cloud ./sidon status`
 **Files of Sidon**
 - Never edit files outside `my/`, such as `src/`, `.agents/` or `AGENTS.md`. An update replaces them.
 - Write the wishes of the user in `my/notes.md`, for example "Use short answers" or "The page is in the repository my-page".
+- Keep each decision about the numbers with its reason: `./sidon decision "The words of the user" "What you did"`. Sidon adds the date and puts it first in
+  `my/decisions.md`. Examples: a rule for a shop, 1 bill or 2 bills, a corrected balance, a month that closed without a statement.
 
 ## End of every work step
 

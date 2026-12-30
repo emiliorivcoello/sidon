@@ -13,7 +13,7 @@ from collections import defaultdict
 from functools import lru_cache
 from typing import Any
 
-from ..home import MARKET_KINDS, is_liability
+from ..home import GIFT, MARKET_KINDS, is_liability
 from ..months import days_apart
 
 #: Money only moves in and out of these when the user borrows or pays back.
@@ -22,7 +22,7 @@ PAYS = re.compile(r"\b(payments?|pmt|pymt|autopay|auto pay|instal?lments?|loans?
 OWED, CARD = re.compile(r"\b(loans?|mortgage|mtg)\b", re.I), re.compile(r"\bcard\b", re.I)
 #: The end of the id and of the text for the part of a payment that is spending.
 COST, COST_TEXT = "+cost", ": interest, escrow and fees"
-NO_COST = ("Income", "Transfer", "Value change", "Duplicate")
+NO_COST = ("Income", GIFT, "Transfer", "Value change", "Duplicate")
 
 
 @lru_cache(maxsize=100_000)

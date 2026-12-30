@@ -62,7 +62,7 @@ AI assistant: read [INSTALL.md](INSTALL.md) and follow it.
 
 **Overview.** 4 short answers: what you have, what you kept, what needs you, and what comes next. Press a card to see why.
 
-**Cash flow.** What came in, what went out, what changed most, and a forecast of the next month with an honest range.
+**Cash flow.** What came in, what went out, what changed most, and a forecast of the next month with an honest range. Name the large costs that you expect, and the forecast counts them.
 
 **A whole year.** What came in, what went out and what changed, compared with the year before.
 

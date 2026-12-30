@@ -17,15 +17,29 @@ The newest version is first. Each version says if Sidon calculates any number in
 - On a phone, "All advice" on the Overview opens the Analysis. On a computer, the Analysis stays in the menu.
 - The year has the same form: short cards on the Overview, and the charts in Cash flow.
 
+- A bill counts 1 time when its tip comes later. If a newer CSV file shows the final amount, Sidon uses it. If the files cannot prove it, Sidon asks: "Is this 1 bill
+  with a tip, or 2 bills?" The new command is `sidon bill`.
+- The first 6 days of a CSV file without a balance are not complete, because a bank can put a purchase in the file before. Both systems now add what is missing there.
+- Money from a person has 3 answers now: income, a gift or support, or the person pays you back. A gift is income in its month and has its own line. The forecast
+  does not expect it again. Sidon asks 1 time for each new sender.
+- After a close, Sidon asks which large costs you expect in the next month. With an answer, the forecast leaves out the large purchases of the past and adds the
+  costs that you named. Without an answer, it works as before. The first forecast stays too. The new command is `sidon plan`.
+- Sidon calculates the interest rate of a loan from its statements. The dashboard says if a rate is printed, calculated or typed. If the rate that you typed does
+  not fit, Sidon asks. "Your way to zero" also shows what a larger payment changes.
+- `sidon publish` stops if an error is open, if a system failed, or if the page is older than your data. You can say "publish it anyway", and the page shows the
+  error.
+- The file `decisions.md` in your folder keeps what you decided, with the date. Your assistant reads it before it asks. The new command is `sidon decision`.
+
 ### Better
 
+- The interest on the statement of a loan no longer shows as "looks like a regular bill".
 - Large amounts have no cents, so they are easier to read. The cents are still in single purchases and bills, in the check of the 2 systems and in the workbook.
 - The locked page runs only the scripts from the files of Sidon.
 - If another version of Sidon made your dashboard, `sidon publish` asks for a refresh first.
 - `sidon passcode cloud` prints a new setup code only. If this copy has a code already, it says where you find it.
 - The scan for personal data checks the complete name of a GitHub address that hides an e-mail.
 
-**Numbers:** No number changed. The dashboard rounds large amounts to whole ones, and only on the screen. The interest until the last payment is a new estimate.
+**Numbers:** Spending can change if you use CSV files without a balance: a bill with a late tip counts with its final amount, and a purchase that only 1 of 2 files shows counts now. The forecast changes only if you name a gift or your large costs. A loan without a typed rate can show a rate now. The dashboard rounds large amounts to whole ones, and only on the screen. The interest until the last payment is a new estimate.
 
 ## 0.3.0
 

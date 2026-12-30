@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
+from ..home import GIFT
 from . import chart
 from .entry import Entry, Posting
 
@@ -15,7 +16,7 @@ DEBT_WORDS = {"LOAN", "LOANS", "MORTGAGE", "MTG"}
 PAYMENT_WORDS = {"PAYMENT", "PAYMENTS", "PMT", "PYMT", "AUTOPAY", "INSTALLMENT", "INSTALMENT", "INSTALLMENTS", "INSTALMENTS"} | DEBT_WORDS
 WINDOW = 5
 COST_LINE, COST_WORDS = "+cost", ": interest, escrow and fees"
-NOT_A_COST = {"Income", "Transfer", "Value change", "Duplicate"}
+NOT_A_COST = {"Income", GIFT, "Transfer", "Value change", "Duplicate"}
 
 
 def plain(text: str) -> str:

@@ -5,7 +5,7 @@ description: The monthly work with Sidon, from new statements to a closed month 
 
 # Monthly update
 
-Do the start of the session from `AGENTS.md` first. The month is the last calendar month that is over, unless the user says another one.
+Do the start of the session from `AGENTS.md` first. Read `./sidon decision`: it lists what the user decided before, with the date. Do not ask about these points again. The month is the last calendar month that is over, unless the user says another one.
 A good day is about 20 days after the end of the month, because then most statements are there.
 
 ## 1. Ask for the files
@@ -27,7 +27,7 @@ On a computer, the files go in `my/inbox`. Open this folder for the user. In a c
 2. Read a CSV file alone and first, with the dates that the user chose for the download:
    `./sidon read my/inbox/FILE --period 2031-06-01 2031-06-30`. The dates must start on the day after the last file and must not overlap with it.
    If the file has no column with the balance, ask which balance the bank showed at the time of the download too, and add
-   `--balance 1234.56 2031-06-30`.
+   `--balance 1234.56 2031-06-30`. A bill of the last days can still get its tip. Sidon takes the final amount from the next file, or it asks.
 3. Run `./sidon read`. The status of each file is `added`, `known` (Sidon has it already) or `problem`. For a problem, use the skill
    `statement-reader`. Read `missing` too: a gap in the dates means that a file is not there. If a statement is older than the starting balance, its lines
    do not count. Tell the user: "I can count the earlier months too. Then you approve an earlier starting balance." If the user says yes, run the command in
@@ -57,6 +57,11 @@ and then with the category that the bank prints in a CSV file.
 2. Save every text that is clear to you, all at once, without a question:
    `./sidon rule '{"Example Foods": "Groceries", "Demo Noodle Bar": "Eating out"}'`. Correct a wrong guess in the same way.
 3. Ask the user only about the rest, in 1 short list: "What is Sample Studio, 84.00 on 12 June?" The user answers all of them in one message.
+   A row with `ask` is a new sender of money. Read this question to the user 1 time for each sender, and never answer it yourself:
+   - Income, such as a salary or a fee for work: `./sidon rule "Kim Example" Income`.
+   - A gift or support: `./sidon rule "Kim Example" "Gift or support"`. It is income in its month, and the forecast does not expect it again.
+   - The sender pays you back: ask for what, and save this category: `./sidon rule "Kim Example" "Eating out"`. The money then lowers the spending of this category.
+   - A sender can give a gift 1 time and pay back another time. Then use `--line` with the id of the line.
 4. Run `./sidon refresh` and `./sidon review` again until `not_clear` is empty or the user says that it is enough.
 5. Say in 1 sentence what you chose: "I sorted 41 new lines. The page shows the categories. Tell me if one is wrong."
 
@@ -70,7 +75,7 @@ and then with the category that the bank prints in a CSV file.
   `./sidon split 0123456789abcdef '[{"category": "Groceries", "amount": "60.00"}, {"category": "Family", "amount": "rest", "note": "Gift"}]'`. A part can also
   go to an own account: `"account": "savings"`. `./sidon split 0123456789abcdef --off` makes it 1 line again.
 - `./sidon category` lists the categories. If the user wants a new one: `./sidon category add Pets`.
-- `Income` is money that the user receives. `Transfer` is a move between own accounts or a payment of an own debt. It is not spending.
+- `Income` is money that the user receives and can expect again. `Gift or support` is money that the user receives and cannot expect again. `Transfer` is a move between own accounts or a payment of an own debt. It is not spending.
   `Value change` is for investments. Money that the user puts in an investment is a `Transfer`.
 - "other side not seen" means that Sidon saw only one half of a transfer. Often the other statement is missing. If no statement is missing, ask the user:
   "Where did the 500.00 from 10 June go?"
@@ -115,10 +120,16 @@ Then read the rest of the answer:
 - `differences`: `TIMING` is normal and needs one sentence. `MISSING DATA` needs a file. `ERROR` needs the skill `reconcile`.
 - `details` is there only if the newest statement prints another limit, rate or payment than the user typed. Read it to the user. If the statement is
   right, run the command that it shows.
+  `details` also has a question when the user typed an interest rate that does not fit the interest on the statements. The text has a command for each answer.
+- `next_month` is there after a close, if the user did not name the large costs of the next month yet. Ask the question in `ask` 1 time. Save the answer with the
+  command in `how`: `./sidon plan 2031-07 '{"Dentist": "500.00"}'`, or `none`. If the user says nothing, save nothing. Then run `./sidon refresh`. The forecast
+  leaves out the large purchases of the past and adds the named costs. An answer counts until day 15 of its month, and the first forecast stays too.
 - `closed_months` is there if a month that the user closed before is not the same now. A text with "Expected" is about lines that were still missing at that
   close, such as the rest of a card period. For another text, tell the user what changed and ask if it is right. When it is right, add `--changed` to the
   close: `./sidon close 2031-06 --changed`. If it is not right, find the statement, the rule or the balance that changed it.
 - `open` must be empty. Do not call a month finished while a difference is open.
+
+Keep each decision of this close: `./sidon decision "The words of the user" "What you did"`.
 
 If `facts` in `./sidon analysis 2031-06` says that money left and no other account shows it, ask the user where it went. A payment gets a category
 with `./sidon rule`. For an account of the user that Sidon does not know yet, use the skill `setup`.

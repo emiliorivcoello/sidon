@@ -60,7 +60,7 @@ BEFORE = [
     (["read"], 2, "sidon setup"), (["read", FILE], 2, "sidon setup"), (["reader", "look", FILE], 2, "sidon setup"), (["reader", "draft", FILE], 2, "sidon setup"),
     (["reader", "test", FILE], 2, "sidon setup"), (["balance", "x", "1", "2031-01-01"], 2, "sidon setup"), (["refresh"], 2, "sidon setup"), (["split", "x"], 2, "sidon setup"), (["name"], 2, "sidon setup"), (["close", "2031-06"], 2, "sidon setup"),
     (["review"], 2, "sidon setup"), (["analysis"], 2, "sidon setup"), (["rule", "Sample", "Other"], 2, "sidon setup"), (["differences"], 2, "sidon setup"), (["save"], 2, "sidon setup"), (["publish"], 2, "sidon setup"),
-    (["check"], 2, "sidon setup"), (["open"], 2, "no saved data"), (["setup", "add", "card", '["Card"]'], 2, "sidon setup"),
+    (["bill"], 2, "sidon setup"), (["plan"], 2, "sidon setup"), (["decision"], 2, "sidon setup"), (["check"], 2, "sidon setup"), (["open"], 2, "no saved data"), (["setup", "add", "card", '["Card"]'], 2, "sidon setup"),
     (["passcode", "change"], 2, "passcode"), (["passcode", "link", "https://example.com"], 2, "no passcode"),
     (["passcode", "link"], 2, "https"), (["status"], 0, "sidon setup"), (["passcode"], 0, "no passcode yet"), (["passcode", "cloud"], 0, "password manager"),
     (["setup"], 0, "Which accounts"), (["account"], 2, "sidon setup"), (["sort"], 2, "sidon setup"), (["category"], 2, "sidon setup"), (["statements"], 2, "sidon setup"), (["setup", "again", "bills"], 2, "sidon setup"), (["update", "--finish"], 0, ""), (["demo", "DEMO"], 0, "demo with fake data"),

@@ -5,14 +5,18 @@
 The number is the regular bills that must come, each with its usual amount, and the average of everything else in the last 3 months.
 The range says how wrong this can be. Sidon does the same calculation for each month that is over, only with what it knew before
 that month, and looks at the misses. When the user closes a month, Sidon saves the forecast for the next one. The first forecast
-stays, so nobody can make it better later. When that month is complete, the dashboard says if the spending was inside the range."""
+stays, so nobody can make it better later. When that month is complete, the dashboard says if the spending was inside the range.
+
+1 flight in May says nothing about July. So when the user says which large costs come, or that none come, the average leaves out the
+large purchases of the past, and the costs that the user named come on top."""
 
 from __future__ import annotations
 
 import math
+from statistics import median
 from typing import TYPE_CHECKING, Any
 
-from . import analysis, money, regular
+from . import analysis, money, plans, regular
 from .home import Home, read_json, write_json
 from .months import between, day_shift, days_apart, last_day, of, shift
 
@@ -26,6 +30,8 @@ MONTHS = 3
 LEAST, MOST = 3, 12
 #: The range must hold so many of 10 months.
 AIM = 8
+#: A purchase of more than 1 part of 10 of the usual spending of a month is large.
+LARGE = 10
 #: A bill that did not come for so many days after its time has stopped.
 LATE = {"week": 21, "two weeks": 35, "month": 62}
 
@@ -34,16 +40,17 @@ def read(home: Home) -> dict[str, dict[str, Any]]:
     return read_json(home.data / FILE, {})
 
 
-def expect(page: Page, month: str) -> dict[str, Any] | None:
-    """What this month costs, from the complete months just before it. Nothing in the month itself counts."""
-    if month in page.expected:
-        return page.expected[month]
+def expect(page: Page, month: str, everyday: bool = False) -> dict[str, Any] | None:
+    """What this month costs, from the complete months just before it. Nothing in the month itself counts.
+    `everyday`: without the large purchases of the past."""
+    if (month, everyday) in page.expected:
+        return page.expected[month, everyday]
     past = analysis.before(page, month, MONTHS)
-    page.expected[month] = out = _expect(page, month, past) if past else None
+    page.expected[month, everyday] = out = _expect(page, month, past, everyday) if past else None
     return out
 
 
-def _expect(page: Page, month: str, past: list[str]) -> dict[str, Any]:
+def _expect(page: Page, month: str, past: list[str], everyday: bool) -> dict[str, Any]:
     bills, used = [], set()
     for b in page.bills:
         rows = [x for x in _named(page, b) if x["month"] < month]
@@ -55,10 +62,29 @@ def _expect(page: Page, month: str, past: list[str]) -> dict[str, Any]:
         count = _times(b.last, b.every, month)
         if count:
             bills.append({"name": b.name, "every": b.every, "amount": b.usual * count, "last": b.last})
+    if everyday:
+        used |= {i for m in past for i in large(page, m, [p for p in past if p != m])}
     rest = analysis.average([sum(page.flow(m)[1].values()) + sum(x["flow"] for x in page.lines[m] if x["id"] in used) for m in past])
-    income = analysis.average([page.flow(m)[0] for m in past])
+    # A gift does not come again, so nobody can expect it.
+    income = analysis.average([page.flow(m)[0] - page.gifts(m) for m in past])
     due = sum(b["amount"] for b in bills)
-    return {"amount": max(0, due + rest), "bills": sorted(bills, key=lambda b: (-b["amount"], b["name"])), "rest": rest, "income": income, "past": past}
+    return {"amount": max(0, due + rest), "bills": sorted(bills, key=lambda b: (-b["amount"], b["name"])), "rest": rest, "income": income, "gifts": any(page.gifts(m) for m in past), "past": past}
+
+
+def large(page: Page, month: str, others: list[str]) -> set[str]:
+    """The large purchases of a month, and the large refunds. A shop where the user spends about the same in each of the other
+    months is no surprise, so its lines are not large. A regular bill is not large either: the forecast has it already."""
+    if not others:
+        return set()
+    spent = {m: [x for x in page.lines[m] if x["category"] not in analysis.NOT_SPENT] for m in (*others, month)}
+    usual = median(sum(page.flow(m)[1].values()) for m in others)
+    most = [dict[str, int]() for _ in others]
+    for shops, m in zip(most, others, strict=True):
+        for x in spent[m]:
+            shops[page.shop(x)] = max(shops.get(page.shop(x), 0), abs(x["flow"]))
+    known = {i for b in page.bills for x in _named(page, b) for i in [x["id"]]} | {i for b in regular.find(page, month) for i in b.lines}
+    return {x["id"] for x in spent[month] if abs(x["flow"]) * LARGE > usual and x["id"] not in known
+            and not all(abs(x["flow"]) <= 2 * shops.get(page.shop(x), 0) for shops in most)}  # fmt: skip
 
 
 def _named(page: Page, bill: dict[str, Any]) -> list[dict[str, Any]]:
@@ -97,12 +123,14 @@ def _times(last: str, every: str, month: str) -> int:
     return count
 
 
-def misses(page: Page, month: str) -> list[int]:
-    """For each complete month before this one: the real spending, less what Sidon expects for it."""
+def misses(page: Page, month: str, everyday: bool = False) -> list[int]:
+    """For each complete month before this one: the real spending, less what Sidon expects for it. `everyday`: both without the
+    large purchases, because the user names these."""
     out = []
     for m in between(shift(month, -MOST), shift(month, -1)):
-        if m in page.months and not page.not_complete(m, spending=True) and (said := expect(page, m)):
-            out.append(sum(page.flow(m)[1].values()) - said["amount"])
+        if m in page.months and not page.not_complete(m, spending=True) and (said := expect(page, m, everyday)):
+            named = sum(x["flow"] for x in page.lines[m] if x["id"] in large(page, m, said["past"])) if everyday else 0
+            out.append(sum(page.flow(m)[1].values()) + named - said["amount"])
     return out
 
 
@@ -118,24 +146,49 @@ def step(units: int, currency: str) -> int:
     return max(one, 10 ** max(0, len(str(max(units, 1))) - 3))
 
 
-def make(page: Page, month: str) -> dict[str, Any] | None:
-    """The forecast for a month, or None when Sidon has not enough complete months to know how wrong it can be."""
-    said, wrong = expect(page, month), misses(page, month)
-    if not said or len(wrong) < LEAST or said["amount"] <= 0:
+def make(page: Page, month: str, planned: list[dict[str, Any]] | None = None) -> dict[str, Any] | None:
+    """The forecast for a month, or None when Sidon has not enough complete months to know how wrong it can be.
+    `planned`: the large costs that the user expects. Without an answer it is None."""
+    everyday = planned is not None
+    said, wrong = expect(page, month, everyday), misses(page, month, everyday)
+    if not said or len(wrong) < LEAST:
         return None
-    size, wide = step(said["amount"], page.currency), spread(wrong)
+    named = sum(c["amount"] for c in planned or ())
+    if (whole := said["amount"] + named) <= 0:
+        return None
+    size, wide = step(whole, page.currency), spread(wrong)
     near = lambda v: (v + size // 2) // size * size  # noqa: E731
-    amount = near(said["amount"])
+    amount = near(whole)
     due = min(amount, near(sum(b["amount"] for b in said["bills"])))
-    return {
-        "on": page.home.today(), "amount": amount, "low": max(0, said["amount"] - wide) // size * size, "high": -(-(said["amount"] + wide) // size) * size,
-        "bills": due, "names": [b["name"] for b in said["bills"]], "rest": amount - due, "income": near(said["income"]), "average": len(said["past"]), "tested": len(wrong),
+    extra = {"planned": planned, "named": (named := min(amount - due, near(named)))} if everyday else {}
+    return extra | {
+        "on": page.home.today(), "amount": amount, "low": max(0, whole - wide) // size * size, "high": -(-(whole + wide) // size) * size,
+        "bills": due, "names": [b["name"] for b in said["bills"]], "rest": amount - due - named, "income": near(said["income"]), "gifts": said["gifts"], "average": len(said["past"]), "tested": len(wrong),
     }  # fmt: skip
 
 
 def look(page: Page, month: str) -> dict[str, Any] | None:
     """The saved forecast for a month. For the month after the last one that is over, also a forecast that is not saved yet."""
-    return page.forecasts.get(month) or (make(page, month) if month >= page.now else None)
+    return page.forecasts.get(month) or (_with_plan(page, month) if month >= page.now else None)
+
+
+def _with_plan(page: Page, month: str) -> dict[str, Any] | None:
+    """The forecast with the answer of the user, and the first one without it. Nobody can hide the first one."""
+    planned = plans.costs(page.home, month)
+    if planned is None or not (new := make(page, month, planned)):
+        return make(page, month)
+    old = page.forecasts.get(month) or make(page, month) or {}
+    first = old.get("first") or {k: old[k] for k in ("on", "amount", "low", "high") if k in old}
+    return new | ({"first": first} if first else {})
+
+
+def plan(home: Home, month: str) -> None:
+    """The user named the large costs of a month that has a forecast already."""
+    from .dashboard import Page
+
+    known = read(home)
+    if month in known and (said := _with_plan(Page(home), month)):
+        write_json(home.data / FILE, known | {month: said})
 
 
 def remember(home: Home, closed: str) -> None:
@@ -145,7 +198,7 @@ def remember(home: Home, closed: str) -> None:
     month, known = shift(closed, 1), read(home)
     if month in known or month < of(home.today()):
         return
-    if said := make(Page(home), month):
+    if said := _with_plan(Page(home), month):
         write_json(home.data / FILE, dict(sorted((known | {month: said}).items())))
 
 

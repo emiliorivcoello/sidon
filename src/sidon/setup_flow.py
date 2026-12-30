@@ -11,7 +11,7 @@ import re
 from typing import Any
 from zoneinfo import available_timezones
 
-from . import app, intake, interview, money, passcode, plausible
+from . import app, intake, interview, money, passcode, plausible, rates
 from .home import (
     ASSET_KINDS,
     LIABILITY_KINDS,
@@ -483,6 +483,17 @@ def change_account(home: Home, account_id: str, field: str, given: list[str]) ->
         if account["source"] != "manual":
             raise SidonError(f"{account['name']} uses statements, so its balance comes from them. Add a newer statement.")
         raise SidonError(f"Run `sidon balance {account_id} AMOUNT DATE`.")
+    elif field == "rate" and value.casefold() == "keep":
+        if not (typed := account.get("details", {}).get("rate")):
+            raise SidonError(f"{account['name']} has no typed interest rate.")
+        home.update_account(account_id, rate_is_right=typed)
+        return f"Saved: {typed}% is right. Sidon does not ask again."
+    elif field == "rate" and value.casefold() == "calculated":
+        if not (found := rates.calculated(account, [r for r in intake.store(home).values() if r["account"] == account_id])):
+            raise SidonError(f"The statements of {account['name']} do not show enough interest to calculate the rate. Type the value.")
+        home.update_account(account_id, details={f: v for f, v in account.get("details", {}).items() if f != "rate"},
+                            from_statements=[f for f in account.get("from_statements", []) if f != "rate"], rate_is_right=None)  # fmt: skip
+        return f"Saved: Sidon uses about {found}%, from the interest on the statements. Run `sidon refresh` to use it."
     elif value.casefold() in interview.FROM_FILE and field in interview.WORDS:
         details = {f: v for f, v in account.get("details", {}).items() if f != field}
         home.update_account(account_id, details=details)

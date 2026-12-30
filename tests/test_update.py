@@ -106,6 +106,7 @@ def mine(project, tmp_path):
     Home(root / "my").create()
     put(root, "my/inbox/a.csv", "Demo Noodle Bar")
     put(root, "my/data/tracker.json", "{}")
+    put(root, "my/decisions.md", "# Decisions")
     put(root, "vault/key.sidon", "sealed")
     put(root, "docs/index.html", "locked")
     return root

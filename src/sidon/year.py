@@ -145,7 +145,7 @@ def _cash(page: Page, year: str) -> str:
     income, spending = add_up(page, shown)
     spent = sum(spending.values())
     kept, count, m, tile = income - spent, len(shown), page.r, dashboard._tile
-    out = dashboard._kept(page, f"Kept in {year}{so_far(page, year)}", f"Income minus spending, {span(shown)}", income, spent)
+    out = dashboard._kept(page, f"Kept in {year}{so_far(page, year)}", f"Income minus spending, {span(shown)}", income, spent, sum(map(page.gifts, shown)))
     out += dashboard._card("Income and spending, added up", _both(page, shown))
     each = {x: page.flow(x)[0] - sum(page.flow(x)[1].values()) for x in shown}
     best, worst = max(shown, key=lambda x: each[x]), min(shown, key=lambda x: each[x])
