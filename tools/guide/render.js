@@ -5,9 +5,10 @@
 const { chromium } = require('playwright');
 const { pathToFileURL } = require('url');
 const job = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const designs = ['light', 'dark'];
 const url = (p) => pathToFileURL(p).href;
 
-/** All pictures of the page in 1 design, `light` or `dark`. build_guide.py puts the 2 designs into 1 picture. */
+/** All pictures of the page in 1 design, `light` or `dark`. The device of the reader chooses 1 of them. */
 async function pictures(browser, design) {
   const folder = `${job.pictures}/${design}`;
   const phone = { viewport: { width: job.phone[0], height: job.phone[1] }, deviceScaleFactor: 2, colorScheme: design, reducedMotion: 'reduce' };
@@ -91,23 +92,24 @@ async function film(browser, phone, address, folder) {
 }
 
 /** The first picture of the README: the computer and 2 phones on 1 background. */
-async function poster(browser) {
+async function poster(browser, design) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 680 }, deviceScaleFactor: 1.5 });
-  const shot = (name) => 'data:image/png;base64,' + require('fs').readFileSync(`${job.poster}/${name}.png`).toString('base64');
+  const shot = (name) => 'data:image/png;base64,' + require('fs').readFileSync(`${job.poster}/${design}/${name}.png`).toString('base64');
   const style = `body{margin:0;width:1280px;height:680px;overflow:hidden;position:relative;background:linear-gradient(135deg,#8c4cc4,#5d1a8b 45%,#24093a)}
     img{display:block;width:100%}.win{position:absolute;left:56px;top:54px;width:860px;border-radius:16px;overflow:hidden;box-shadow:0 40px 80px -30px #000;background:#fff}
-    .bar{height:30px;background:#ececf2;display:flex;gap:7px;align-items:center;padding-left:14px}.bar i{width:11px;height:11px;border-radius:50%;background:#c9c9d4}
+    .bar{height:30px;background:${design === 'dark' ? '#2a2a2e' : '#ececf2'};display:flex;gap:7px;align-items:center;padding-left:14px}.bar i{width:11px;height:11px;border-radius:50%;background:${design === 'dark' ? '#55555c' : '#c9c9d4'}}
     .phone{position:absolute;width:262px;border:9px solid #17171b;border-radius:42px;overflow:hidden;box-shadow:0 40px 70px -24px #000;background:#fff}`;
   await page.setContent(`<style>${style}</style><div class="win"><div class="bar"><i></i><i></i><i></i></div><img src="${shot('dashboard')}"></div>
-    <div class="phone" style="left:744px;top:112px"><img src="${shot('light/phone-spending')}"></div><div class="phone" style="left:980px;top:58px"><img src="${shot('dark/phone-portfolio')}"></div>`);
+    <div class="phone" style="left:744px;top:112px"><img src="${shot('phone-spending')}"></div><div class="phone" style="left:980px;top:58px"><img src="${shot('phone-portfolio')}"></div>`);
   await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode())));
-  await page.screenshot({ path: `${job.poster}/poster.png` });
+  await page.screenshot({ path: `${job.poster}/${design}/poster.png` });
   await page.close();
 }
 
 async function papers(browser) {
   for (const { html, pdf, title } of job.papers) {
     const page = await browser.newPage();
+    await page.emulateMedia({ media: 'print' }); // Before the page opens, so that it takes the pictures for paper.
     await page.goto(url(html));
     await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode())));
     const style = 'width:100%;padding:0 13mm;font:8px Liberation Sans,Arial,sans-serif;color:#64646c;display:flex;justify-content:space-between';
@@ -121,5 +123,5 @@ async function papers(browser) {
 
 (async () => {
   const browser = await chromium.launch();
-  try { if (job.pictures) await Promise.all(['light', 'dark'].map((design) => pictures(browser, design))); if (job.poster) await poster(browser); if (job.papers) await papers(browser); } finally { await browser.close(); }
+  try { if (job.pictures) await Promise.all(designs.map((design) => pictures(browser, design))); if (job.poster) await Promise.all(designs.map((design) => poster(browser, design))); if (job.papers) await papers(browser); } finally { await browser.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });

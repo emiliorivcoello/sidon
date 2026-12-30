@@ -50,7 +50,9 @@ jobs:
           persist-credentials: false
       - name: Take the notes from the change log
         run: python3 tools/release.py --notes > "$RUNNER_TEMP/notes.md"
-      - name: Create the release
+      - name: Create the release, if the owner did not make it on the web page
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "Sidon $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+        run: >-
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null ||
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Sidon $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"

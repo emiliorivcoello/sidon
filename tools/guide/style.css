@@ -1,9 +1,9 @@
 /* SPDX-FileCopyrightText: 2026 the owner of https://github.com/emiliorivcoello/sidon and the contributors */
 /* SPDX-License-Identifier: AGPL-3.0-only */
-:root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--ink:#111114;--ink2:#48484f;--ink3:#64646c;--line:#dcdce4;--wash:#f4f4f8;
+:root{color-scheme:light dark;--frame:#1d1d22;--bg:#f2f2f7;--card:#fff;--ink:#111114;--ink2:#48484f;--ink3:#64646c;--line:#dcdce4;--wash:#f4f4f8;
 --brand:#5d1a8b;--mark:#5d1a8b;--a:#7b3fb0;--b:#e06a1f;--good:#157a33;--bad:#c2182b;--warn:#8a5200;--warnbg:#fff4df;--badbg:#ffecec;--goodbg:#e7f6ea;--tint:#f1eaf8;
 --font:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,Roboto,"Helvetica Neue",Arial,sans-serif}
-@media screen and (prefers-color-scheme:dark){:root{--bg:#0a0a0b;--card:#1a1a1c;--ink:#f5f5f7;--ink2:#c6c6ca;--ink3:#a0a0a8;--line:#3a3a40;--wash:#26262a;
+@media screen and (prefers-color-scheme:dark){:root{--frame:#46464e;--bg:#0a0a0b;--card:#1a1a1c;--ink:#f5f5f7;--ink2:#c6c6ca;--ink3:#a0a0a8;--line:#3a3a40;--wash:#26262a;
 --brand:#d9c2f0;--mark:#8a4fc4;--a:#a678dd;--b:#e76624;--good:#30d158;--bad:#ff7a70;--warn:#ffb340;--warnbg:#33270f;--badbg:#3a1a1a;--goodbg:#12301a;--tint:#2b2136}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
@@ -56,22 +56,23 @@ figure{margin:0;break-inside:avoid}figure+figure{margin-top:14px}figcaption{marg
 .field{border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--card);min-width:0;overflow-wrap:anywhere}.field.area{min-height:44px;color:var(--ink3)}
 .radio{display:flex;gap:8px;align-items:center;padding:3px 0}.radio i{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--ink3);flex:none}.radio.on i{border:4.5px solid var(--mark)}
 .lab{color:var(--ink3);font-size:11.5px;font-weight:600}div.lab{margin-bottom:6px}.side{display:grid;grid-template-columns:96px 1fr;gap:12px}.side ul{list-style:none;margin:0;padding:0;color:var(--ink3);font-size:12px}.side li{padding:4px 7px;border-radius:7px;margin:0}.side li.on{background:var(--tint);color:var(--brand);font-weight:700}
-.dark{background:#1d1d22;color:#f5f5f7}.dark .bar{background:#2b2b31;border-color:#3a3a40}.dark .bar i{background:#4a4a52}.dark .bar span{background:#1d1d22;color:#b8b8c0}
+.dark{background:var(--frame);color:#f5f5f7}.dark .bar{background:#2b2b31;border-color:#3a3a40}.dark .bar i{background:#4a4a52}.dark .bar span{background:var(--frame);color:#b8b8c0}
 .big{font-size:38px;font-weight:800;letter-spacing:-.03em;line-height:1}
 .dialog{max-width:300px;margin:0 auto;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:16px;text-align:center;box-shadow:0 14px 34px -18px rgba(0,0,0,.6);display:grid;gap:10px;font-size:13px}
 .chat{border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:9px;background:var(--bg);font-size:14px;line-height:1.4;break-inside:avoid}
 .chat p{margin:0;padding:9px 13px;border-radius:16px;max-width:90%;width:fit-content;overflow-wrap:anywhere}.chat p>span{display:block;font-size:11px;font-weight:700;opacity:.8}
 .chat .you{background:var(--mark);color:#fff;justify-self:end;border-bottom-right-radius:5px}.chat .bot{background:var(--card);border:1px solid var(--line);border-bottom-left-radius:5px}
 .phones{display:flex;gap:18px;justify-content:center;flex-wrap:wrap}.phone{width:206px;max-width:46%;flex:none}
-.phones figure{margin:0}.phone img{display:block;height:auto}.phone img,.phone .ph{width:100%;border-radius:26px;border:5px solid #1d1d22;background:var(--card)}.shot img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line)}
+.phones figure{margin:0}.phone img{display:block;height:auto}.phone img,.phone .ph{width:100%;border-radius:26px;border:5px solid var(--frame);background:var(--card)}.shot img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line)}
 .phone figcaption{text-align:center}.ph{overflow:hidden;font-size:11.5px;line-height:1.35;height:300px;display:flex;flex-direction:column;position:relative}
 .ph .addr{margin:8px;background:var(--wash);border-radius:99px;padding:4px 10px;font-size:10px;color:var(--ink3);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ph .page{flex:1;min-height:0;margin:0 8px;border-radius:12px;background:linear-gradient(160deg,#7a3fae,#2a0d40)}.ph .foot{display:flex;justify-content:space-around;align-items:center;padding:9px 6px;color:var(--ink3);font-size:15px}
 .ph .sheet{position:absolute;left:6px;right:6px;bottom:42px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 -8px 20px -10px rgba(0,0,0,.5)}.ph .sheet div{padding:7px 6px;display:flex;gap:6px;align-items:center;border-radius:8px}
 /* Step 8: 1 phone for each tap. The page inside is a real picture. */
 .taps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 16px;margin-top:12px}.taps>figure{margin:0}.keep,.taps{break-inside:avoid}.tap figcaption{display:flex;gap:7px;margin-top:9px;color:var(--ink);font-size:14px}.gap{margin-top:34px}
-svg.shot{display:block;width:100%;height:auto}.tap>svg.shot,.phone>svg.shot{border:5px solid #1d1d22;border-radius:26px;overflow:hidden}
-.scr{position:relative;display:flex;flex-direction:column;aspect-ratio:390/760;overflow:hidden;border:5px solid #1d1d22;border-radius:26px;background:var(--card);font-size:11.5px;line-height:1.3}.view{flex:1;min-height:0;overflow:hidden}
+.by-day{display:none}@media screen and (prefers-color-scheme:light){.by-night{display:none}.by-day{display:inline}}
+svg.shot{display:block;width:100%;height:auto}.tap>svg.shot,.phone>svg.shot{border:5px solid var(--frame);border-radius:26px;overflow:hidden}
+.scr{position:relative;display:flex;flex-direction:column;aspect-ratio:390/760;overflow:hidden;border:5px solid var(--frame);border-radius:26px;background:var(--card);font-size:11.5px;line-height:1.3}.view{flex:1;min-height:0;overflow:hidden}
 .tool{display:flex;gap:6px;align-items:center;padding:9px 8px 12px;background:var(--wash)}.tool.up{padding:12px 8px 8px}.tool.flat{border-radius:12px;padding:10px 8px;margin-bottom:10px}
 .cap{flex:none;display:grid;place-items:center;min-width:28px;height:28px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:16px;line-height:1}.cap.wide{flex:1;min-width:0}.cap .icon{width:15px;height:15px}.flat{justify-content:space-between}
 .url{max-width:100%;padding:0 6px;font-size:10px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -13,7 +13,10 @@
   &nbsp; &nbsp; <b><a href="demo/README.md">Open the demo</a></b>
 </p>
 
-![The Sidon dashboard on a computer and on 2 phones, in the light and the dark design, with fake data](guide/images/poster.png)
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="guide/images/poster-light.png">
+  <img src="guide/images/poster.png" alt="The Sidon dashboard on a computer and on 2 phones, with fake data">
+</picture>
 
 You drop your bank statements in 1 place. Sidon finds out which account each one belongs to, reads it, and checks it to the last cent. Then you see what
 came in, what went out, what you own and what you owe. You write no code, and Sidon never connects to your bank.
@@ -49,7 +52,10 @@ Claude: read [INSTALL.md](INSTALL.md) and follow it.
 
 ## Look inside
 
-<img align="right" src="guide/images/tour.gif" alt="A tour of the phone page with fake data: the opening with the logo and the passcode, overview, spending, net worth, portfolio, analysis, hidden amounts" width="270">
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="guide/images/tour-light.gif">
+  <img align="right" src="guide/images/tour.gif" alt="A tour of the phone page with fake data: the opening with the logo and the passcode, overview, spending, net worth, portfolio, analysis, hidden amounts" width="270">
+</picture>
 
 **Overview.** What you kept this month, and what changed most.
 
@@ -63,7 +69,7 @@ Claude: read [INSTALL.md](INSTALL.md) and follow it.
 
 **Private in public.** Face ID or a passcode opens the page. The eye hides every amount.
 
-**Light and dark.** Sidon follows your device. The left side of each picture is the light design, and the right side is the dark design.
+**Light and dark.** Sidon follows the setting of your device. The pictures on this page do the same.
 
 **An icon on your phone and your computer.** The page opens like an app on iPhone, Android, Mac and Windows. On a phone, a small vibration answers each tap.
 [The guide](guide/setup-guide.pdf) shows each step with a picture, from the web page to the icon.
