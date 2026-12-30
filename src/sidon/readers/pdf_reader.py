@@ -19,6 +19,7 @@ from typing import Any
 import pdfplumber
 
 from .. import money
+from ..months import day_shift
 from .base import Line, ReadError, Statement, first_break, hint_of, in_order, printed_ends
 from .csv_reader import balance_sign, column_sign, has_amount, two_columns
 from .dates import parse_date as read_date
@@ -113,6 +114,11 @@ def _period(text: str, spec: dict[str, Any]) -> tuple[str, str]:
         raise ReadError("The statement period is not where the reader looks for it.")
     formats = spec.get("period_formats")
     end = parse_date(found["end"], spec, formats=formats)
+    if spec.get("days"):  # Some cards print only the last day, and how many days the period has.
+        count = re.search(spec["days"], text)
+        if not count:
+            raise ReadError("The number of days in the period is not where the reader looks for it.")
+        return day_shift(end, 1 - int(count["days"])), end
     start = parse_date(found["start"], spec, end, end, formats)
     if start > end and not _has_year(found["start"], spec, formats):  # "20 Dec - 19 Jan 2031": the start is in the year before.
         start = f"{int(start[:4]) - 1}{start[4:]}"
@@ -152,9 +158,9 @@ def _between(rows: list[Any], spec: dict[str, Any], as_text: Any) -> list[tuple[
         if opened:
             active = opened
             continue
-        if active and active.get("stop") and re.search(active["stop"], text):
+        if active is not None and active.get("stop") and re.search(active["stop"], text):
             active = None
-        if active:
+        if active is not None:
             out.append((row, active))
     return out
 
@@ -166,17 +172,20 @@ Found = tuple[dict[str, Any], int, dict[str, Any]]
 def _text_lines(text: str, spec: dict[str, Any], currency: str) -> list[Found]:
     if not spec.get("line"):  # A statement that shows only the value at the start and at the end.
         return []
-    pattern = re.compile(spec["line"])
     out: list[Found] = []
     balance = _printed(text, spec, "opening", currency) if spec.get("sign_from_balance") else None
     for row, section in _between(text.splitlines(), spec, str):
-        match = pattern.search(row)
+        match = re.search(section.get("line") or spec["line"], row)
         if not match:
             if spec.get("text_continues") and out and row.strip():
                 out[-1][0]["text"] = f"{out[-1][0].get('text') or ''} {row.strip()}"
             continue
         parts = match.groupdict()
         value = _amount(parts["amount"], spec, currency)
+        if section.get("no_date") and not parts.get("date") and not value:
+            continue  # "Interest on cash advances 0.00" is not a transaction.
+        if section.get("text"):
+            parts["text"] = f"{section['text']} {parts.get('text') or ''}"
         if spec.get("sign_from_balance"):
             if balance is None or not parts.get("balance"):
                 raise ReadError(f'"sign_from_balance" needs "opening" in the reader and a balance on each line. See {row.strip()!r}.')
@@ -237,6 +246,8 @@ def _lines(found: list[Found], spec: dict[str, Any], currency: str, start: str, 
         hint = hint_of(text, spec, section.get("hint", ""))
         if parts.get("date"):
             day = parse_date(parts["date"], spec, start, end)
+        elif section.get("no_date"):  # Interest and fees often have no date. They belong to the last day of the period.
+            day = end
         elif out:  # Many banks print the date only on the first line of a day.
             day = out[-1].date
         else:

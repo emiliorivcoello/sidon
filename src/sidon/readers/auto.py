@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
-from itertools import product
+from itertools import combinations, product
 from pathlib import Path
 from typing import Any
 
@@ -60,6 +60,14 @@ def _amount(currency: str, spaces: bool = False) -> str:
         r"[-\u2212+(]?\s?[\u00a5]?\s?[-\u2212]?\d{1,3}(?:,?\d{3})*(?!\d)\)?"  # fmt: skip
 
 
+#: The name of a day that can stand between the words of a balance and its amount: "Ending balance on May 31, 2031".
+A_DAY = "|".join([date for date, _ in FULL] + [date for date, _ in SHORT if MONTH in date])
+#: The title of a part of the statement can say what its amounts do, when they have no sign.
+CARD_UP, CARD_DOWN = r"purchase|charge|fee|interest|cash advance|balance transfer|debit", r"payment|credit|refund|return"
+BANK_UP, BANK_DOWN = r"deposit|addition|credit|money in|paid in|received|incoming", r"withdrawal|subtraction|debit|purchase|payment|che(?:ck|que)s?\b(?! ?ing)|fee|charge|money out|paid out|outgoing"
+NEUTRAL = r"transaction|activity|details|history"
+
+
 def periods(text: str) -> Iterator[dict[str, Any]]:
     """Each way to read the period: 2 dates in one row with "to" or a dash between them."""
     for (end, end_ways) in FULL:
@@ -78,15 +86,16 @@ def _rows(text: str, date: str, amount: str) -> tuple[int, int]:
     return len(rows), sum(bool(re.search(rf"{amount}\s+{amount}\s*$", r)) for r in rows)
 
 
-def _ends(text: str, amount: str) -> Iterator[tuple[dict[str, str], str]]:
-    """Each way to read the opening and the closing balance, with the words of the closing balance."""
+def _ends(text: str, amount: str, between: str = r"[^\d\n]") -> Iterator[tuple[dict[str, str], str]]:
+    """Each way to read the opening and the closing balance, with the words of the closing balance.
+    `between` is what can stand between the words and the amount."""
 
     def exact(label: str) -> str:
         # The exact words of this file, so that another row with similar words is not taken.
-        words = re.escape(label.strip().rstrip(" -\u2212+($\u20ac\u00a3\u00a5"))
-        return rf"{words}[^\d\n]*?(?P<amount>{amount})"
+        words = re.escape(re.split(A_DAY, label.strip())[0].rstrip(" -\u2212+($\u20ac\u00a3\u00a5"))
+        return rf"{words}(?:{between})*?(?P<amount>{amount})"
 
-    usual = [re.search(rf"(?i)(?P<label>(?:{words})[^\d\n]*?){amount}", text) for words in (OPENS, CLOSES)]
+    usual = [re.search(rf"(?i)(?P<label>(?:{words})(?:{between})*?){amount}", text) for words in (OPENS, CLOSES)]
     if all(usual):
         pairs = [(usual[0]["label"], usual[1]["label"])]  # type: ignore[index]
     else:
@@ -197,22 +206,33 @@ def _result(path: Path, spec: dict[str, Any], currency: str, today: str, market:
         out = module.read(path, spec, currency)
     except (ReadError, money.NotMoney, KeyError, ValueError, re.error):
         return None
-    if out.opening is None or out.closing is None or out.end > today or (out.gap() and not market) or not (out.lines or market):
+    if out.opening is None or out.closing is None or out.end > today or (out.gap() and not market) or not (out.lines or market or "rows" in spec):
         return None
     if any(not day_shift(out.start, -45) <= x.date <= day_shift(out.end, 5) for x in out.lines):
         return None
-    if "rows" in spec and len(re.findall(rf"(?m){spec['rows']}", "\n".join(pdf_reader.page_texts(path)))) != len(out.lines):
-        return None
+    if "rows" in spec:
+        usual = out.lines
+        if any("line" in s for s in spec.get("sections", [])):  # A part with its own rows does not count here.
+            rest = [{k: v for k, v in s.items() if k not in ("line", "no_date")} for s in spec["sections"]]
+            usual = module.read(path, spec | {"sections": rest}, currency).lines
+        if len(re.findall(rf"(?m){spec['rows']}", "\n".join(pdf_reader.page_texts(path)))) != len(usual):
+            return None
     return out
 
 
 def build(paths: list[Path], currency: str, today: str, debt: bool, market: bool) -> dict[str, Any] | None:
     """A reader that reads every one of these files to the cent, or None."""
     first = paths[0]
-    if first.suffix.lower() == ".pdf":
-        guesses = list(pdf_guesses(first, currency, debt, market))
-    else:
-        guesses = list(csv_guesses(first, debt))
+    if first.suffix.lower() != ".pdf":
+        return _proven(paths, csv_guesses(first, debt), currency, today, debt, market)
+    if found := _proven(paths, pdf_guesses(first, currency, debt, market), currency, today, debt, market):
+        return found
+    return None if market else _proven(paths, harder_guesses(paths, currency, debt), currency, today, debt, market)
+
+
+def _proven(paths: list[Path], guesses: Iterator[dict[str, Any]], currency: str, today: str, debt: bool, market: bool) -> dict[str, Any] | None:
+    """The guess that reads every file to the cent, if no other guess gives another result."""
+    first = paths[0]
     good: list[tuple[dict[str, Any], list[Any], list[Statement]]] = []
     for spec in guesses:
         results: list[Statement] = []
@@ -229,12 +249,121 @@ def build(paths: list[Path], currency: str, today: str, debt: bool, market: bool
     if debt and first.suffix.lower() != ".pdf":
         # With every sign turned around, a file with a balance column agrees too. What a person owes is positive.
         good = [g for g in good if sum((b > 0) - (b < 0) for r in g[1] for b in r[2:4]) > 0]
+    # A month without transactions is fine, but some file must have a line. Without one, nothing shows that the reader finds them.
+    good = [g for g in good if market or any(r.lines for r in g[2])]
+    if any(g[1] != good[0][1] for g in good):
+        # 05/04/2031 to 05/05/2031 is a month in one order of day and month, and 1 day in the other order.
+        good = [g for g in good if all(day_shift(r.start, 26) <= r.end <= day_shift(r.start, 35) and all(x.date >= day_shift(r.start, -7) for x in r.lines) for r in g[2])]
     if not good or any(g[1] != good[0][1] for g in good):
         return None  # No guess fits, or 2 guesses fit and give different numbers.
     out = {k: v for k, v in good[0][0].items() if k != "rows"}
     if market and first.suffix.lower() == ".pdf" and (part := _holdings(paths, out, currency)):
         out["holdings"] = part
     return out
+
+
+def harder_guesses(paths: list[Path], currency: str, debt: bool) -> Iterator[dict[str, Any]]:
+    """Layouts that need more than the usual rows: amounts without a sign in parts with a title, a part for checks,
+    interest without a date, more than 1 amount on a row, or only the last day of the period."""
+    texts = ["\n".join(pdf_reader.page_texts(p)) for p in paths]
+    text = texts[0]
+    base: dict[str, Any] = {"type": "pdf-text", "hints": HINTS | (PAID if debt else {})}
+    base |= {"cr_means": "minus" if debt else "plus"} if re.search(r"\d\s?(?:CR|DR)\b", text) else {}
+    # "Shop 34 204.62" is not an amount of 34,204.62 in a file that writes "1,234.56".
+    spaces = re.search(r"\d[ \u00a0\u202f]\d{3}[.,]\d{2}(?!\d)", text) and not re.search(r"\d(?:,\d{3}\.|\.\d{3},)\d{2}(?!\d)", "\n".join(texts))
+    for amount in [_amount(currency), *([_amount(currency, True)] if spaces else [])]:
+        for (ends, _), period in product(list(_ends(text, amount, rf"{A_DAY}|[^\d\n]")), [*periods(text), *_last_day(text)]):
+            if debt:
+                yield from (base | ends | period | {"date_formats": period["period_formats"]} | way for way in _principal(text, amount))
+            for date, ways in (*FULL, *SHORT):
+                begin = rf"^\s*(?P<date>{date})\s+(?:(?P<posted>{date})\s+)?(?!{amount}\s+(?:{date}|{amount}))(?P<text>.+?)"
+                rows = rf"^\s*{date}\s+(?!{amount}\s+(?:{date}|{amount})).*?{amount}\s*$"
+                if not re.search(f"(?m){rows}", "\n".join(texts)):
+                    continue
+                reward = r"(?:\s+\d{1,2}(?:[.,]\d+)?\s?%)?"  # Some cards print what the person gets back, in percent and in money.
+                tails = (rf"\s+(?P<amount>{amount})\s+(?P<balance>{amount})", rf"{reward}\s+{amount}\s+(?P<amount>{amount})", rf"\s+(?P<amount>{amount})")
+                for tail, parts, form in product(tails, _parts(texts, date, amount, debt), ways):
+                    for sign in [{}] if any("sign" in p for p in parts) else [{}, {"amount_means": "opposite"}]:
+                        yield base | ends | period | sign | {"date_formats": form, "line": rf"{begin}{tail}\s*$", "rows": rows} | ({"sections": parts} if any(parts) else {})
+
+
+def _last_day(text: str) -> Iterator[dict[str, Any]]:
+    """The last day of the period and its number of days, when the statement does not print the first day."""
+    count = re.search(r"(?i)\bdays in (?:the |this |your )?(?:billing |statement )?(?:period|cycle)\D{0,3}(?P<days>\d{2})(?!\d)", text)
+    for end, ways in FULL if count else ():
+        if found := re.search(rf"(?i)\b(?P<label>(?:statement |billing |account )?(?:closing|end|ending|statement) date\W{{0,3}}){end}", text):
+            for form in ways:
+                yield {"period": rf"{re.escape(found['label'].rstrip())}\s*(?P<end>{end})", "period_formats": form,
+                       "days": rf"{re.escape(count[0][: -len(count['days'])])}(?P<days>\d{{2}})"}  # type: ignore[index]  # fmt: skip
+
+
+def _principal(text: str, amount: str) -> Iterator[dict[str, Any]]:
+    """A loan statement can have no transactions. The part of the payment that lowers the debt is the only change."""
+    for label in dict.fromkeys(m[1] for m in re.finditer(rf"(?im)^\s*([^\d\n]*?\bprincipal\b[^\d\n]*?)\s+{amount}\s*$", text)):
+        if not re.search(MONEY_WORDS, label):
+            yield {"line": rf"^\s*(?P<text>{re.escape(label)})\s+(?P<amount>{amount})\s*$", "sections": [{"sign": -1, "hint": "payment", "no_date": True}]}
+
+
+def _way(title: str, debt: bool) -> int | None:
+    """What the title of a part does to the balance: 1, -1, 0 if it is not clear, or None if this is no title of a part."""
+    title = re.sub(r"(?i)\b(?:credit|debit) card\b", "card", title)
+    up, down = (re.search(rf"(?i)\b(?:{words})", title) for words in ((CARD_UP, CARD_DOWN) if debt else (BANK_UP, BANK_DOWN)))
+    if up or down:
+        return 0 if up and down else 1 if up else -1
+    return 0 if re.search(rf"(?i)\b(?:{NEUTRAL})", title) else None
+
+
+def _parts(texts: list[str], date: str, amount: str, debt: bool) -> Iterator[list[dict[str, Any]]]:
+    """The parts of the statements that hold lines, with a sign for each part. The balances prove the signs."""
+    titles: dict[str, dict[str, Any]] = {}
+    ways: dict[str, int] = {}
+    bare = False
+    number = rf"^\s*(?P<text>\d{{3,6}})\*?\s+(?P<date>{date})\s+(?P<amount>{amount})\s*$"
+    loose = rf"^\s*(?:(?P<date>{date})\s+(?:(?P<posted>{date})\s+)?)?(?P<text>(?(date).+?|[^\d\n]*?[^\W\d_]{{3}}[^\d\n]*?))\s+(?P<amount>{amount})\s*$"
+    doubt: list[str] = []  # A long text can go on in the next row, and that row can look like a title: "Payment ref abc".
+    for text in texts:
+        title, at, seen, rows = "", 0, False, [" ".join(r.split()) for r in text.splitlines()]
+        for n, row in enumerate(rows):
+            way = None if re.search(r"\d", row) or len(row) < 4 else _way(row, debt)
+            dated, check = re.match(rf"{date}\s.*{amount}$", row), re.match(number, row)
+            if way is not None and not re.match(r"(?i)total\b", row):
+                name = re.sub(r"(?i)\s*\(?continued\)?$", "", row)
+                title, at, below = name, n, next((r for r in rows[n + 1 : n + 3] if not re.match(r"(?i)date\b", r)), "")
+                if re.search(r"(?i)\b(?:interest|fees?)\b", name) and re.match(loose, below) and not re.match(rf"(?i)total\b|{date}\s", below):
+                    titles[name] = {"line": loose, "no_date": True}
+                    ways[name] = way
+            elif title and (dated or check):
+                if title not in titles and seen and at > 0 and re.match(rf"{date}\s.*{amount}$", rows[at - 1]):
+                    doubt.append(title)
+                titles.setdefault(title, {})
+                ways[title] = _way(title, debt) or 0
+                if check:
+                    titles[title] = {"line": number, "text": "Check"}
+            elif dated and not seen:
+                bare = True
+            seen = seen or bool(dated or check)
+    left_out = [set(some) for size in range(len(doubt) + 1) for some in combinations(doubt, size)] if len(doubt) <= 4 else [set(), set(doubt)]
+    for out in left_out:
+        yield from _signs({t: more for t, more in titles.items() if t not in out}, ways, bare, debt)
+
+
+def _signs(titles: dict[str, dict[str, Any]], ways: dict[str, int], bare: bool, debt: bool) -> Iterator[list[dict[str, Any]]]:
+    """The parts with these titles. If a title does not say its sign, each sign is possible."""
+    if not titles or len(titles) > 12:
+        yield [{}]
+        return
+    unclear = [t for t in titles if not ways[t]]
+    for signs in product((None, 1, -1), repeat=len(unclear)) if len(unclear) <= 3 else [(None,) * len(unclear)]:
+        sign = {t: w for t, w in ways.items() if w} | {t: w for t, w in zip(unclear, signs, strict=True) if w}
+        yield [*([{}] if bare else []), *({"start": rf"(?i)^\s*{re.escape(t)}(?:\s*\(?continued\)?)?\s*$", "stop": r"(?i)^\s*total\b"}
+                                           | ({"sign": sign[t]} if t in sign else {}) | _kind(t, debt) | more for t, more in titles.items())]  # fmt: skip
+
+
+def _kind(title: str, debt: bool) -> dict[str, str]:
+    """A part with 1 kind of lines gives each of them its hint."""
+    found = [hint for words, hint in (("interest", "interest"), ("fees?", "fee"), ("payments?", "payment")) if re.search(rf"(?i)\b{words}\b", title)]
+    mixed = re.search(r"(?i)\b(?:credits?|refunds?|returns?|purchases?|adjustments?|deposits?|withdrawals?)\b", title)
+    return {"hint": found[0]} if len(found) == 1 and not mixed and (debt or found[0] != "payment") else {}
 
 
 def _holdings(paths: list[Path], spec: dict[str, Any], currency: str) -> dict[str, str] | None:
