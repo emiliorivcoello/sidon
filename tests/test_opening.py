@@ -106,7 +106,7 @@ const out = {}, errors = [];
     await press("month", () => p.locator("[data-pick-month]").last().tap(), async () => (await p.locator("[data-pick-month]").last().getAttribute("aria-pressed")));
     await press("off", () => p.locator("[data-step='1']").tap({ force: true }), month);
     await press("eye", () => p.tap("#eye"), () => p.getAttribute("#eye", "aria-pressed"));
-    await press("chart", async () => { await p.tap("[data-pick-tab=overview]"); await p.locator("[data-tab=overview] [data-month]:not([hidden]) .chart").first().tap(); }, () => p.locator("#tip").isVisible());
+    await press("chart", async () => { await p.tap("[data-pick-tab=cash]"); await p.locator("[data-tab=cash] [data-month]:not([hidden]) .chart").first().tap(); }, () => p.locator("#tip").isVisible());
     await press("dialog", async () => { await p.tap("#eye"); await p.locator("#pin button", { hasText: "7" }).tap(); }, () => p.locator("#pin .dots i.on").count());
     await p.context().close();
     return got;

@@ -59,9 +59,10 @@ def test_the_same_months_of_the_year_before(look, monkeypatch):
     n = year.readable(page, "2031")
     assert n["same_months_a_year_before"] == {"income": "$15,000.00", "spending": "$2,010.00", "categories": {"Groceries": "$2,010.00"}}
     assert (n["income"], n["spending"], n["kept"]) == ("$17,500.00", "$2,970.00", "$14,530.00")
-    seen = year._overview(page, "2031")
-    assert "Compared with January to May 2030" in seen and "+$2,500.00" in seen and "+$960.00" in seen and "+$900.00" in seen
-    assert "same_months_a_year_before" not in year.readable(page, "2030") and "Compared with" not in year._overview(page, "2030")
+    seen = year._cash(page, "2031")
+    assert "Compared with January to May 2030" in seen and "+$2,500<" in seen and "+$960<" in seen and "+$900<" in seen
+    assert f"<b>Travel</b>, {page.r(90_000)} more than in 2030" in year._overview(page, "2031")
+    assert "same_months_a_year_before" not in year.readable(page, "2030") and "Compared with" not in year._cash(page, "2030")
     assert {f["title"] for f in n["facts"]} >= {"You kept 83% of your income", "Travel grew most: $900.00 more", "March 2031 was the month with the most spending"}
 
 
@@ -87,7 +88,7 @@ def test_the_reasons_of_the_year_add_up(look, monkeypatch):
     assert year.start(page, shown) == "2030-12" and year.start(page, year.months(page, "2030")) == "2030-10"
     seen = year._worth(page, "2031")
     change = page.worth("2031-06") - page.worth("2030-12")
-    assert "Why your net worth changed in 2031" in seen and f"From {page.m(page.worth('2030-12'))} to {page.m(page.worth('2031-06'))}" in seen and page.m(change, True) in seen
+    assert "Why your net worth changed in 2031" in seen and f"From {page.r(page.worth('2030-12'))} to {page.r(page.worth('2031-06'))}" in seen and page.r(change, True) in seen
     page.tracker["changes"].pop("2031-03")  # 1 month without an answer: no sum, because it would be false.
     assert "Why your net worth changed" not in year._worth(page, "2031")
 
@@ -97,7 +98,7 @@ def test_the_largest_purchases_and_the_shops(look, monkeypatch):
     bought = year.purchases(page, year.months(page, "2031"))
     assert (page.shop(bought[0]), bought[0]["flow"], bought[0]["date"]) == ("Specimen Rail Travel", -99_000, "2031-04-20")
     seen = year._spending(page, "2031")
-    assert "Travel, 20 Apr 2031" in seen and "6 times" in seen and f"{page.m(40_250)} each month" in seen and f"The highest month: April 2031</span>{page.m(99_000)}" in seen
+    assert "Travel, 20 Apr 2031" in seen and "6 times" in seen and f"{page.r(40_250)} each month" in seen and f"The highest month: April 2031</span>{page.r(99_000)}" in seen
 
 
 def test_the_assistant_can_read_a_year(look, monkeypatch, capsys):
@@ -112,8 +113,8 @@ def test_the_assistant_can_read_a_year(look, monkeypatch, capsys):
 
 def test_the_lines_of_the_year_add_up(look, monkeypatch):
     page = look("2030-01", "2031-06", "2031-07-05", monkeypatch, trips=[("2031-02", 400_000)])
-    seen = year._overview(page, "2031")
-    assert "Kept in 2031 so far" in seen and "Kept in 2030<" in year._overview(page, "2030")
+    seen = year._cash(page, "2031")
+    assert "Kept in 2031 so far" in seen and "Kept in 2030<" in year._cash(page, "2030")
     # 6 salaries of 3,500, food of 412 to 417, and 1 trip.
     for text in ("January 2031\nIncome so far $3,500.00\nSpending so far $412.00\nKept so far +$3,088.00", "February 2031\nIncome so far $7,000.00\nSpending so far $4,825.00\nKept so far +$2,175.00",
                  "June 2031\nIncome so far $21,000.00\nSpending so far $6,487.00\nKept so far +$14,513.00", "February 2031\nKept \u2212$913.00\nKept so far +$2,175.00"):  # fmt: skip
@@ -137,8 +138,8 @@ def test_a_bill_shows_what_the_user_paid_in_the_year(two, monkeypatch):
     systems(two)
     page = dashboard.Page(two)
     assert year.bills(page, year.months(page, "2031")) == [("Rent", "month", 1_200_000, 600_000), ("Sample Gym", "month", 48_000, 20_000)]
-    seen = year._overview(page, "2031")
-    assert "Paid in 2031 so far" in seen and "$6,200.00" in seen and "$12,480.00" in seen
+    seen = year._spending(page, "2031")
+    assert "Paid in 2031 so far" in seen and "$6,200<" in seen and "$12,480<" in seen
 
 
 def test_the_debts_of_the_year(two, monkeypatch):
@@ -157,8 +158,8 @@ def test_the_debts_of_the_year(two, monkeypatch):
     rows = {d["name"]: (d["paid"], d["cost"], d["fell"]) for d in year.debts(page, year.months(page, "2031"))}
     assert rows == {"Car loan": (300_000, 36_000, 264_000), "Card": (180_000, 600, -60_600)}
     seen = re.sub("<[^>]+>", "", year._worth(page, "2031"))
-    assert "Interest, escrow and fees $360.00, the debt went down $2,640.00$3,000.00" in seen and "Interest and fees $6.00, the debt went up $606.00$1,800.00" in seen
-    assert "Paid in 2031 so far$4,800.00" in seen and "Interest, escrow and fees so far$366.00" in seen and "Payments each month" not in seen
+    assert "Interest, escrow and fees $360, the debt went down $2,640$3,000" in seen and "Interest and fees $6, the debt went up $606$1,800" in seen
+    assert "Paid in 2031 so far$4,800" in seen and "Interest, escrow and fees so far$366" in seen and "Payments each month" not in seen
     assert year.readable(page, "2031")["debts_in_these_months"]["Car loan"] == {"paid": "$3,000.00", "interest_escrow_and_fees": "$360.00", "debt_went_down": "$2,640.00"}
     book = {r[2]: r[3] for r in load_workbook(workbook.write(two))["Years"].iter_rows(values_only=True) if r[0] == "2031"}
     assert (book["Paid for the debt: Car loan"], book["Interest, escrow and fees: Car loan"]) == (3_000, 360)
@@ -176,7 +177,7 @@ def test_the_years_in_the_workbook(look, monkeypatch):
 def test_the_page_has_a_button_for_the_year(look, monkeypatch):
     page = look("2030-07", "2031-06", "2031-07-05", monkeypatch)
     seen = dashboard.render(page.home)
-    assert seen.count('data-month="2031"') == seen.count('data-pick-tab="') == 4 and 'data-pick-year="2031" data-name="2031" data-when="January to June, 6 months"' in seen
+    assert seen.count('data-month="2031"') == seen.count('data-pick-tab="') == 5 and 'data-pick-year="2031" data-name="2031" data-when="January to June, 6 months"' in seen
     # The first button of each year says the year, and the sidebar has a heading for it.
     assert "Jul <span class=\"yr\">\u201930</span>" in seen and "Jan <span class=\"yr\">\u201931</span>" in seen and seen.count('class="yr"') == 2
     assert seen.index('data-pick-month="2030-12"') < seen.index('<span class="head" aria-hidden="true">2030</span>') < seen.index('data-pick-month="2031-01"')
@@ -201,7 +202,7 @@ const { chromium } = require('playwright');
   await p.tap('[data-pick-mode=month]'); out.back = await now();
   await p.keyboard.press('ArrowRight'); out.key = await now();
   await swipe(300, 500, -120); out.swipe = await now();
-  await swipe(300, 500, -120, '.period'); await swipe(300, 500, 120, '[data-month]:not([hidden]) .chart'); await swipe(5, 500, 120); await swipe(300, 500, -30); out.same = await now();
+  await swipe(300, 500, -120, '.period'); await swipe(300, 500, 120, '[data-tab=cash] [data-month]:not([hidden]) .chart'); await swipe(5, 500, 120); await swipe(300, 500, -30); out.same = await now();
   await swipe(100, 500, 120); out.right = await now();
   await browser.close();
   console.log(JSON.stringify(out));

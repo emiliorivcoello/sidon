@@ -278,12 +278,14 @@ const read = async ([picture, texts]) => {
     };
     const tabs = await p.$$eval('[data-pick-tab]', x => x.map(b => b.dataset.pickTab));
     for (const tab of tabs) {
-      await p.click(`[data-pick-tab=${tab}]`);
+      // The bar of a phone has no Analysis. The Overview opens it.
+      if (await p.isVisible(`[data-pick-tab=${tab}]`)) await p.click(`[data-pick-tab=${tab}]`); else { await p.click('[data-pick-tab=overview]'); await p.locator('[data-tab=overview] .all:visible').click(); }
       await p.evaluate(() => { document.querySelectorAll('[data-month]:not([hidden]) details').forEach(d => { d.open = true; }); scrollTo(0, 0); });
       await p.mouse.move(2, 2); await look(tab);
+      if (tab === 'spending') { await p.locator('[data-pick-lens=bills]:visible').click(); await look('bills'); await p.locator('[data-pick-lens=all]:visible').click(); }
     }
     if (!tabs.length) await look('page');
-    if (tabs.length) { await p.click('[data-pick-mode=year]'); await p.click('[data-pick-tab=spending]'); await look('year'); }
+    if (tabs.length) { await p.click('[data-pick-mode=year]'); for (const tab of ['overview', 'cash', 'spending', 'worth']) { await p.click(`[data-pick-tab=${tab}]`); await p.evaluate(() => document.querySelectorAll('[data-month]:not([hidden]) details').forEach(d => { d.open = true; })); await look('year ' + tab); } }
     await p.close(); await lab.close();
   };
   const rest = [...jobs]; await Promise.all([0, 1, 2, 3].map(async () => { while (rest.length) await one(rest.shift()); }));

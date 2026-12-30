@@ -134,10 +134,10 @@ def test_the_page_the_analysis_and_the_workbook(fund):
     runs.run_both(fund, "refresh")
     page, html = dashboard.Page(fund), dashboard.render(fund)
     card = html.split("Why your net worth changed in June 2031")[1].split("What you own")[0]
-    for text in ("$2,750.00", "$75.00", "$55.00", "$40.00", "$2,920.00", "Transfer to a friend", "Employer contribution"):
+    for text in ("+$2,750<", "+$75<", "+$55<", "+$40<", "+$2,920<", "Transfer to a friend", "Employer contribution"):
         assert text in card, text
     assert "No line explains it" not in card  # A part of zero does not show.
-    assert html.count('data-go="why"') == html.count(' wide why"') > 0
+    assert html.count(' wide why"') > 0
     assert "Why your net worth changed in May 2031" not in html  # The first month has no month before it.
     known = analysis.numbers(page, "2031-06")["why_net_worth_changed"]
     assert known == {"kept": 275_000, "change_in_value": 7_500, "transfers_with_1_side": 5_500, "different_dates": 4_000, "no_line_explains_it": 0}

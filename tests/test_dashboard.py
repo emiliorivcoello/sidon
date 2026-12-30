@@ -101,9 +101,9 @@ def test_it_opens_on_the_last_month_that_is_over(demo_once):
 
 def test_the_first_month_has_nothing_to_compare_with(demo_once):
     page = Page(Home(demo_once).dashboard.read_text(encoding="utf-8"))
-    first, second = page.text["overview 2031-01"], page.text["overview 2031-02"]
-    assert "since" not in first and "What changed most" not in first and "not complete" not in first
-    assert "since January 2031" in second and "What changed most" in second
+    first, second = page.text["overview 2031-01"] + page.text["cash 2031-01"], page.text["overview 2031-02"]
+    assert "since" not in first and "What changed most" not in first and "Biggest change" not in first and "not complete" not in first
+    assert "since January 2031" in second and "What changed most" in page.text["cash 2031-02"]
     assert "The line appears after 2 months" in page.text["worth 2031-01"]
     assert "Open difference" not in page.text["analysis 2031-01"]
 
@@ -142,7 +142,7 @@ def test_only_typed_values(home, day, expected):
     setup_flow.add_accounts(home, "property", [{"name": "Home"}])
     setup_flow.type_balance(home, "home", "265000", day)
     page = show(home)
-    assert months(page) == expected and "$265,000.00" in page.text[f"overview {expected[-1]}"]
+    assert months(page) == expected and "$265,000|" in page.text[f"overview {expected[-1]}"]
     assert "full month comes later" not in page.html
     # The value did not change for 3 months. A chart of a flat line is not an error.
     assert ("<polyline" in page.html) == (len(expected) > 1)
@@ -162,8 +162,8 @@ def test_only_debts(home):
         keep(home, card, f"2031-{month}-01", last_day(f"2031-{month}"), 10_000, [(f"2031-{month}-03", "Shop", 2_000), (f"2031-{month}-09", "Payment received", -2_000)])
     keep(home, loan, "2031-05-01", "2031-06-30", 900_000, [("2031-06-05", "Received", -20_000)])
     page = show(home)
-    assert "\u2212$8,900.00" in page.text["overview 2031-06"] and "What you own" not in page.text["worth 2031-06"]
-    assert "Income|$0.00" in page.text["overview 2031-06"]
+    assert "\u2212$8,900|" in page.text["overview 2031-06"] and "What you own" not in page.text["worth 2031-06"]
+    assert "Income|$0|" in page.text["cash 2031-06"] and "No income yet" in page.text["overview 2031-06"]
 
 
 def test_a_closed_account(two):
@@ -172,7 +172,7 @@ def test_a_closed_account(two):
     two.update_account("card", closed=True)
     page = show(two)
     assert "Card" not in page.text["overview 2031-06"] and "Missing data" not in page.html
-    assert "$9.90" in page.text["overview 2031-06"] and "The systems agree" in page.text["analysis 2031-06"]
+    assert "Tracker |$9.90" in page.text["analysis 2031-06"] and "$10|" in page.text["overview 2031-06"] and "The systems agree" in page.text["analysis 2031-06"]
 
 
 def test_a_month_without_a_statement_is_not_complete(two):
@@ -253,7 +253,7 @@ def test_a_long_list_of_unclear_lines_shows_5(two):
 def test_2_bills_with_the_same_name_show_their_day(two):
     lines = [(f"{month}-{day}", "Example Mobile", -amount) for month in between("2031-01", "2031-06") for day, amount in (("04", 3_000), ("19", 5_500))]
     keep(two, "everyday", "2031-01-01", "2031-06-30", 900_000, lines)
-    text = show(two).text["overview 2031-06"]
+    text = show(two).text["spending 2031-06"]
     assert "Example Mobile |around day 4|" in text and "Example Mobile |around day 19|" in text
 
 
@@ -273,7 +273,10 @@ const { chromium } = require('playwright');
     for (const period of mode === 'dark' && await p.$('[data-pick-mode=year]') ? ['year', 'month'] : ['month']) {
     if (await p.$('[data-pick-mode]')) await p.click(`[data-pick-mode=${period}]`);
     for (const tab of await p.$$eval('[data-pick-tab]', x => x.map(b => b.dataset.pickTab))) {
-      await p.click(`[data-pick-tab=${tab}]`);
+      // The bar of a phone has no Analysis. The Overview opens it.
+      if (await p.isVisible(`[data-pick-tab=${tab}]`)) await p.click(`[data-pick-tab=${tab}]`); else { await p.click('[data-pick-tab=overview]'); await p.click('[data-tab=overview] [data-month]:not([hidden]) .all'); }
+      for (const lens of [null, ...await p.$$eval('[data-month]:not([hidden]) [data-pick-lens]', x => x.filter(b => b.getClientRects().length).map(b => b.dataset.pickLens).reverse())]) {
+      if (lens) await p.locator(`[data-pick-lens=${lens}]:visible`).click();
       (await p.evaluate(() => {
         const bad = [], wide = document.documentElement.clientWidth;
         if (document.documentElement.scrollWidth > wide) bad.push('the page scrolls sideways');
@@ -284,20 +287,21 @@ const { chromium } = require('playwright');
           if (r.width && (r.left < b.left - 1 || r.right > b.right + 1)) bad.push('out of its box: ' + e.tagName + ' ' + e.textContent.slice(0, 30));
           if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible') bad.push('cut off: ' + e.textContent.slice(0, 30));
         });
-        document.querySelectorAll('[data-month]:not([hidden]) .row, [data-month]:not([hidden]) .cat, [data-month]:not([hidden]) .bd, [data-month]:not([hidden]) .items li:not(:has(> .shop)), [data-month]:not([hidden]) .shop summary').forEach(e => {
+        document.querySelectorAll('[data-month]:not([hidden]) .row, [data-month]:not([hidden]) .cat, [data-month]:not([hidden]) .bd, [data-month]:not([hidden]) .items li:not(:has(> .shop)), [data-month]:not([hidden]) .shop summary, [data-month]:not([hidden]) .move:not(.names, .long), [data-month]:not([hidden]) .ask').forEach(e => {
           if (!e.getClientRects().length) return;
-          const parts = [...e.children].map(c => c.getBoundingClientRect());
+          const parts = [...e.children].filter(c => !c.matches('.cover')).map(c => c.getBoundingClientRect());
           if (parts.length < 2 || parts.some((a, i) => i && parts[i - 1].right > a.left + 1)) bad.push('2 texts overlap: ' + e.textContent.slice(0, 30));
         });
         return bad;
       })).slice(0, 5).forEach(x => say(period + ' ' + tab + ' ' + x));
+      }
     }
     }
     const picks = await p.$$('[data-pick-month]');
     await picks[0].click();
     if (await p.$$eval('[data-tab]:not([hidden]) > [data-month]:not([hidden])', x => x.length) !== 1) say('a click on a month shows more than 1 month');
-    await p.click('[data-pick-tab=overview]');
-    await p.hover('[data-tab=overview] [data-month]:not([hidden]) .hit');
+    await p.click('[data-pick-tab=cash]');
+    await p.hover('[data-tab=cash] [data-month]:not([hidden]) .hit');
     if (!(await p.textContent('#tip')).includes('Income')) say('no tip');
     await p.close();
   } }));

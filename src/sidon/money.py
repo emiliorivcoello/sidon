@@ -168,3 +168,12 @@ def show(units: int, currency: str, sign: bool = False) -> str:
     if units < 0:
         return "\u2212" + text
     return "+" + text if sign and units else text
+
+
+def whole(units: int, currency: str, sign: bool = False) -> str:
+    """An amount for a card: the nearest whole number, without cents. The exact amount stays in the lists, the check of the 2 systems and the workbook."""
+    places = decimals(currency)
+    one = 10**places
+    near = (abs(units) + one // 2) // one * one
+    text = show(-near if units < 0 else near, currency, sign)
+    return text[: -places - 1] if places else text

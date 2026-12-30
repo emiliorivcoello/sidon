@@ -29,6 +29,9 @@ MOST = 6
 #: The 2 halves of a transfer can be this many days apart.
 WAIT = 5
 NOT_SPENT = ("Income", "Transfer", "Value change", "Duplicate")
+#: The signs of the facts that ask the user for something, although nothing is wrong: a bill that is not in the list, one that did
+#: not come, one that comes next month, and what the interest costs.
+ASKS = ("\U0001f501", "\U0001f50d", "\U0001f5d3\ufe0f", "\U0001f4c5")
 
 
 def percent(part: float, whole: float) -> int:
@@ -118,12 +121,31 @@ def _debt(page: Page, month: str, account: dict[str, Any], owed: int) -> dict[st
 
 def _end(month: str, owed: int, rate: float, payment: int) -> str:
     """The month of the last payment, if the rate and the payment stay the same. "never" when the payment is too small."""
+    return _payoff(month, owed, rate, payment)[0]
+
+
+def _payoff(month: str, owed: int, rate: float, payment: int) -> tuple[str, int]:
+    """The month of the last payment, and the interest until then."""
     if payment <= owed * rate:
-        return "never"
-    left, count = float(owed), 0
+        return "never", 0
+    left, count, interest = float(owed), 0, 0.0
     while left > 0 and count < 1200:
+        interest += left * rate
         left, count = left * (1 + rate) - payment, count + 1
-    return shift(month, count)
+    return shift(month, count), round(interest)
+
+
+def loans(page: Page, month: str) -> list[dict[str, Any]]:
+    """Each loan with a debt in this month. If its rate and its payment are known, also its last month and the interest until then."""
+    out = []
+    for i, balance in page.tracker["balances"].get(month, {}).items():
+        a = page.accounts[i]
+        if is_liability(a) and a["kind"] != "card" and not a.get("closed") and balance["amount"] > 0:
+            row = _debt(page, month, a, balance["amount"]) | {"id": i}
+            if row.get("ends", "never") != "never":
+                row["interest_left"] = _payoff(month, row["owed"], float(row["rate"]) / 1200, row["payment"])[1]
+            out.append(row)
+    return sorted(out, key=lambda d: (-d["owed"], d["name"]))
 
 
 def facts(page: Page, month: str) -> list[dict[str, str]]:
@@ -253,15 +275,21 @@ def _gone(page: Page, month: str, show: Any) -> list[dict[str, str]]:
              "text": f"{what}. Tell your assistant where it went: what it paid for, or which account of yours has it now."}]  # fmt: skip
 
 
-def _cash(page: Page, month: str, past: list[str], show: Any) -> list[dict[str, str]]:
-    """How long the money in the bank lasts. The payments of loans are not spending, but they need cash too."""
+def cover(page: Page, month: str, past: list[str]) -> tuple[int, int, int] | None:
+    """How long the money in the bank lasts: the money, what 1 month needs, and the payments of loans in it. These payments are not
+    spending, but they need cash too."""
     seen = page.tracker["balances"].get(month, {})
     cash = sum(v["amount"] for i, v in seen.items() if page.accounts[i]["kind"] == "bank")
     loans = sum(a.get("details", {}).get("payment") or 0 for i, a in page.accounts.items() if i in seen and seen[i]["amount"] > 0 and is_liability(a) and a["kind"] != "card" and not a.get("closed"))
     whole = [m for m in [*past, month] if not page.not_complete(m, spending=True)]
     need = average([sum(page.flow(m)[1].values()) - _in_payments(page, m) for m in whole or [month]]) + loans
-    if cash <= 0 or need <= 0:
+    return (cash, need, loans) if cash > 0 and need > 0 else None
+
+
+def _cash(page: Page, month: str, past: list[str], show: Any) -> list[dict[str, str]]:
+    if not (found := cover(page, month, past)):
         return []
+    cash, need, loans = found
     long = cash / need
     kind = "watch" if long < 1 else "good" if long >= 3 else "info"
     also = " and the payments of your loans" if loans else ""
@@ -280,9 +308,9 @@ def _interest(debts: list[dict[str, Any]], show: Any) -> list[dict[str, str]]:
     cost = [d for d in debts if d.get("interest_each_month")]
     if cost:
         top = max(cost, key=lambda d: float(d["rate"]))
-        high = f" The highest rate is {top['rate']}%, on {top['name']}." if len(cost) > 1 else f" The rate of {top['name']} is {top['rate']}%."
+        high = f"The highest rate is {top['rate']}%, on {top['name']}." if len(cost) > 1 else f"The rate of {top['name']} is {top['rate']}%."
         out.append({"kind": "info", "icon": "\U0001f4c5", "title": f"Interest costs about {show(sum(d['interest_each_month'] for d in cost))} each month",
-                    "text": f"Sidon calculates this from the balances and the rates that you gave.{high}"})  # fmt: skip
+                    "text": f"{high} Sidon calculates this from the balances and the rates that you gave."})  # fmt: skip
     for d in debts:
         if d.get("ends") == "never":
             out.append({"kind": "watch", "icon": "\u26a0\ufe0f", "title": f"The payment for {d['name']} is too small", "text": f"{show(d['payment'])} each month is not more than the interest, so the debt does not go down."})

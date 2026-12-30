@@ -167,8 +167,8 @@ def test_each_picture_has_1_dark_and_1_light_version(path):
     for end in ("", "-light"):
         with image.open(path.with_stem(path.stem + end)) as found:
             wide, high = found.size
-            # The poster has a purple background, so the test looks at the window on it.
-            places = [(wide // 5, high // 2), (wide // 2, high - 5)] if path.stem == "poster" else [(3, high // 2), (wide - 4, high // 2)]
+            # The poster has a purple background, so the test looks at the window on it, between the cards.
+            places = [(wide // 5, high // 2), (wide * 9 // 20, high - 5)] if path.stem == "poster" else [(3, high // 2), (wide - 4, high // 2)]
             shine[end] = [found.convert("L").getpixel(place) for place in places]
     assert max(shine[""]) < 60 and min(shine["-light"]) > 180, shine
 

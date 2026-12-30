@@ -57,16 +57,18 @@ AI assistant: read [INSTALL.md](INSTALL.md) and follow it.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="guide/images/tour-light.gif">
-  <img align="right" src="guide/images/tour.gif" alt="A tour of the phone page with fake data: the opening with the logo and the passcode, overview, spending, net worth, portfolio, analysis, hidden amounts" width="270">
+  <img align="right" src="guide/images/tour.gif" alt="A tour of the phone page with fake data: the opening with the logo and the passcode, overview, cash flow, spending, net worth, portfolio, analysis, hidden amounts" width="270">
 </picture>
 
-**Overview.** What you kept this month, what changed most, your regular bills, and a forecast of the next month with an honest range.
+**Overview.** 4 short answers: what you have, what you kept, what needs you, and what comes next. Press a card to see why.
+
+**Cash flow.** What came in, what went out, what changed most, and a forecast of the next month with an honest range.
 
 **A whole year.** What came in, what went out and what changed, compared with the year before.
 
-**Spending.** Each category, each shop and each line in it. Sidon sorts the lines by itself and asks only about the unclear ones.
+**Spending.** Each category, each shop and each line in it, and your regular bills. Sidon sorts the lines by itself and asks only about the unclear ones.
 
-**Net worth.** What you own minus what you owe, month by month, and why it changed. Your debts show the interest rate, the limit and the end date.
+**Net worth.** What you own minus what you owe, month by month, and why it changed. For your loans, you see the month of the last payment and the interest until then.
 
 **Portfolio.** What you put in, and what your investments really earned. New money never counts as growth.
 

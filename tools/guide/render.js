@@ -15,8 +15,9 @@ async function pictures(browser, design) {
   const shoot = (page, name) => page.screenshot({ path: `${folder}/${name}.png` });
   let page = await browser.newPage(phone);
   await page.goto(url(job.dashboard));
-  for (const tab of ['overview', 'spending', 'worth', 'portfolio', 'analysis']) {
-    await page.click(`[data-pick-tab=${tab}]`);
+  for (const tab of ['overview', 'cash', 'spending', 'worth', 'portfolio', 'analysis']) {
+    // The bar of a phone has no Analysis. The Overview opens it.
+    if (tab === 'analysis') { await page.click('[data-pick-tab=overview]'); await page.click('[data-tab=overview] [data-month]:not([hidden]) .all'); } else await page.click(`[data-pick-tab=${tab}]`);
     await shoot(page, `phone-${tab}`);
   }
   await page.evaluate(() => { const head = document.querySelector('[data-tab=analysis] [data-month]:not([hidden]) .systems'); scrollTo(0, scrollY + head.getBoundingClientRect().top - 190); });

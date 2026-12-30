@@ -13,6 +13,25 @@ This page says what each value is for, which parts a page can have, and how to c
 4. **The bank is always there.** Next to a short name, the page shows the text that the bank prints.
 5. **The device decides.** Sidon follows the light or dark design, the size of the text, and the wish for less motion or less glass.
 6. **Plain words.** Short sentences, no code, and numbers as digits.
+7. **The answer first, then the reason.** The Overview has at most 4 short cards. Each one opens the tab that explains it.
+
+## The tabs
+
+| Tab | What it answers |
+|---|---|
+| Overview | How much do I have, what did I keep, what needs me, and what comes next? It has no number of its own |
+| Cash flow | What came in and what went out, the forecast, and what changed most |
+| Spending | Where did the money go? A switch shows only the regular bills |
+| Net worth | What do I own and owe, why did it change, and when are the loans at zero? |
+| Portfolio | What did I put in, and what did it earn? |
+| Analysis | All advice, the state of each account, and the check of the 2 systems |
+
+- The bar of a phone has room for 5 tabs. So the Analysis opens from "All advice" on the Overview, and the menu of a computer shows it too.
+- "Needs attention" shows 3 points. An open difference between the systems and missing data always come first.
+- A card without data does not show. "Needs attention" is always there, because it is the way to the Analysis.
+- Large amounts have no cents: `$185,039`. Each amount is rounded alone, so a sum can look wrong by 1. The exact amounts are in single purchases and bills, in the
+  readout of a chart, in the Analysis with the check of the 2 systems, and in the workbook.
+- An arrow says that an amount went up or down. Its color says if that helps the user.
 
 ## Color
 
@@ -116,8 +135,11 @@ Use a part from this list before you make a new one. The names are the classes i
 | Rows | `.rows`, `.row`, `.sum`, `.way`, `.num`, `.kept`, `.piece`, `.bar`, `.bd`, `.owe` |
 | A category that opens, with its shops | `.cat`, `.items`, `.shop` |
 | Why the net worth changed | `.fall` |
-| Buttons in a card | `.go`, `.more` |
-| Advice | `.tip`, `.good`, `.watch`, `.idea`, `.report` |
+| A short card of the Overview. A press anywhere on it opens a tab | `.cover`, `.spark`, `.parts`, `.result`, `.duo`, `.ends`, `.hint` |
+| A point that needs attention, the way to all of them, and the way back | `.ask`, `.all`, `.back`, `.side` |
+| What changed most, with 1 or 2 columns | `.move`, `.names`, `.one`, `.long` |
+| The switch above the spending | `.lens` |
+| Advice | `.tip`, `.good`, `.watch`, `.idea`, `.report`, `.accounts` |
 | Charts | `.chart`, `.bars`, `.gridline`, `.zero`, `.hit`, `.guide`, `.dot`, `.scrub`, `.legend`, `.donut` |
 | Text | `.muted`, `.bad` |
 | The passcode and the opening | `.dots`, `.on`, `.pad`, `.text`, `.hold`, `.opens`, `.opening`, `.pale` |

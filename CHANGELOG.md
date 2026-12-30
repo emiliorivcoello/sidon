@@ -4,14 +4,28 @@ The newest version is first. Each version says if Sidon calculates any number in
 
 ## Next
 
+### New
+
+- The Overview answers first. It has 4 short cards: your net worth with its parts, this month, what needs your attention, and what is ahead. Press a card, and
+  the tab with the details opens. Before, the first page had up to 8 long cards.
+- The new tab Cash flow has your income, your spending, the forecast and what changed most. "What changed most" now compares with the month before and with
+  your usual month.
+- "Needs attention" shows the 3 most important points. An open difference between the 2 systems and missing data always come first.
+- The tab Net worth has a new card, "Your way to zero". It shows the month of the last payment of each loan, what you still owe, and the interest until then.
+  Sidon needs the interest rate and the payment of the loan for it.
+- The tab Spending has a switch: "All spending" and "Regular bills".
+- On a phone, "All advice" on the Overview opens the Analysis. On a computer, the Analysis stays in the menu.
+- The year has the same form: short cards on the Overview, and the charts in Cash flow.
+
 ### Better
 
+- Large amounts have no cents, so they are easier to read. The cents are still in single purchases and bills, in the check of the 2 systems and in the workbook.
 - The locked page runs only the scripts from the files of Sidon.
 - If another version of Sidon made your dashboard, `sidon publish` asks for a refresh first.
 - `sidon passcode cloud` prints a new setup code only. If this copy has a code already, it says where you find it.
 - The scan for personal data checks the complete name of a GitHub address that hides an e-mail.
 
-**Numbers:** No number changes.
+**Numbers:** No number changed. The dashboard rounds large amounts to whole ones, and only on the screen. The interest until the last payment is a new estimate.
 
 ## 0.3.0
 
