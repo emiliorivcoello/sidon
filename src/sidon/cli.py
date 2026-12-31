@@ -17,9 +17,11 @@ from . import (
     __version__,
     analysis,
     app,
+    bills,
     closed,
     compare,
     dashboard,
+    decisions,
     guess,
     intake,
     interview,
@@ -28,6 +30,7 @@ from . import (
     money,
     monthly,
     passcode,
+    plans,
     publish,
     runs,
     setup_flow,
@@ -39,7 +42,7 @@ from . import (
     workbook,
     year,
 )
-from .home import BLANK, Home, SidonError, in_cloud, read_json, repo_root, write_json
+from .home import BLANK, GIFT, Home, SidonError, in_cloud, read_json, repo_root, write_json
 from .months import check as month_check
 from .months import name as month_name
 from .months import shift
@@ -221,6 +224,8 @@ def cmd_refresh(home: Home, args: argparse.Namespace) -> None:
     if month:
         result |= {"closed": all(v == "done" for v in row["systems"].values()), "not_complete": dashboard.Page(home).not_complete(month),
                    "accounts": {a["name"]: f"{a['state']}. {a['note']}." for a in monthly.look(home, month)}}  # fmt: skip
+        if result["closed"] and (more := plans.ask(home, month)):
+            result["next_month"] = more
     out(result)
     if any(v != "done" for v in row["systems"].values()):
         raise SystemExit(3)
@@ -258,7 +263,7 @@ def cmd_rule(home: Home, args: argparse.Namespace) -> None:
         wanted = [(args.rule[0].strip(), args.rule[1])]
     else:
         raise SidonError('Give the text and the category: `sidon rule "Example Foods" Groceries`. Or many at once: `sidon rule \'{"Example Foods": "Groceries"}\'`.')
-    known = [*home.settings["categories"], "Income", "Transfer", "Value change", *(["Duplicate"] if args.line else [])]
+    known = [*home.settings["categories"], "Income", GIFT, "Transfer", "Value change", *(["Duplicate"] if args.line else [])]
     rules, lines = home.load("rules"), read_json(home.data / "tracker.json", {"lines": {}})["lines"]
     for match, category in wanted:
         if category not in known:
@@ -296,6 +301,41 @@ def cmd_split(home: Home, args: argparse.Namespace) -> None:
         out("\n".join([*found[:20], *([f"and {len(found) - 20} more. Use a longer text."] if len(found) > 20 else [])]) or f"No line has the text {args.line!r}.")
 
 
+def cmd_bill(home: Home, args: argparse.Namespace) -> None:
+    """The answer of the user about a bill whose tip came later."""
+    need_home(home)
+    if not args.line:
+        found = [i for i in (read_json(home.data / "comparison.json") or {"items": []})["items"] if i["id"].startswith(bills.KEY) or "bills" in i]
+        out([{k: i[k] for k in ("id", "text", "bills", "fix") if k in i} for i in found])
+        return
+    if not args.answer:
+        raise SidonError("Give the answer: `sidon bill ID one`, `sidon bill ID two`, or the final amount: `sidon bill ID 48.00`.")
+    out(f"Saved: {bills.answer(home, args.line, args.answer)}. Run `sidon refresh` to use it.")
+
+
+def cmd_plan(home: Home, args: argparse.Namespace) -> None:
+    """The large costs that the user expects in the next month."""
+    need_home(home)
+    if args.costs is None:
+        month = month_check(args.month) if args.month else plans.next_month(home)
+        said = plans.costs(home, month)
+        out(plans.ask(home) if said is None and not args.month else {"month": month, "large_costs": None if said is None else {c["name"]: money.show(c["amount"], home.currency) for c in said}})
+        return
+    found = plans.save(home, month_check(args.month), value(args.costs))
+    names = ", ".join(f"{c['name']} {money.show(c['amount'], home.currency)}" for c in found) or "no large costs"
+    out(f"Saved for {month_name(args.month)}: {names}. Run `sidon refresh` to see the forecast.")
+
+
+def cmd_decision(home: Home, args: argparse.Namespace) -> None:
+    """Keep a decision of the user with its date, or show all of them."""
+    need_home(home)
+    if args.words is None:
+        out(decisions.read(home) or "There is no decision yet.")
+        return
+    decisions.add(home, args.words, args.result or "")
+    out("Saved the decision.")
+
+
 def cmd_name(home: Home, args: argparse.Namespace) -> None:
     """The name that the dashboard shows for a shop. It changes no number and no category."""
     need_home(home)
@@ -318,7 +358,7 @@ def cmd_category(home: Home, args: argparse.Namespace) -> None:
         name = " ".join(args.name.split()) if args.name else ""
         if not name:
             raise SidonError("Give the name: `sidon category add NAME`.")
-        if args.action == "add" and name.casefold() in [c.casefold() for c in (*settings["categories"], "Income", "Transfer", "Value change", "Duplicate", "Uncategorized")]:
+        if args.action == "add" and name.casefold() in [c.casefold() for c in (*settings["categories"], "Income", GIFT, "Transfer", "Value change", "Duplicate", "Uncategorized")]:
             raise SidonError(f"There is already a category {name!r}.")
         if args.action == "remove":
             rules = home.load("rules")
@@ -481,7 +521,7 @@ def cmd_open(home: Home, args: argparse.Namespace) -> None:
 
 def cmd_publish(home: Home, args: argparse.Namespace) -> None:
     need_home(home)
-    page = publish.publish(home, Path(args.to) if args.to else None)
+    page = publish.publish(home, Path(args.to) if args.to else None, args.anyway)
     if (page.parent / ".git").exists() or (not args.to and where()[0]["repository"] == "the user's own copy"):
         app.save(home, "yes")  # The page is on its way to the web, so there is nothing to suggest.
     out(f"The locked page is in {page.parent}. " + ("Commit and push that folder to publish it." if args.to or where()[0]["repository"] != "none" else "To see it, open index.html there."))
@@ -636,6 +676,15 @@ def parser() -> argparse.ArgumentParser:
     q.add_argument("line", metavar="ID or TEXT")
     q.add_argument("parts", nargs="?", metavar="JSON", help='such as \'{"Groceries": "60.00", "Family": "rest"}\'')
     q.add_argument("--off", action="store_true", help="take the parts away")
+    q = add("bill", cmd_bill, "Say if 2 amounts are 1 bill with a tip or 2 bills. Alone, it lists the open questions.")
+    q.add_argument("line", nargs="?", metavar="ID")
+    q.add_argument("answer", nargs="?", help="one, two, or the final amount of the bill. forget: ask again")
+    q = add("plan", cmd_plan, "The large costs that the user expects in the next month. Only the forecast uses them.")
+    q.add_argument("month", nargs="?")
+    q.add_argument("costs", nargs="?", help="none, or the costs with their amounts as JSON")
+    q = add("decision", cmd_decision, "Keep a decision of the user with its date, or show all of them.")
+    q.add_argument("words", nargs="?", help="what the user said")
+    q.add_argument("result", nargs="?", help="what happened after it")
     q = add("name", cmd_name, "Choose the name that the dashboard shows for a shop, or list the names.")
     q.add_argument("text", nargs="?", help="a part of the text that the bank prints")
     q.add_argument("name", nargs="?")
@@ -655,6 +704,7 @@ def parser() -> argparse.ArgumentParser:
     q.add_argument("--keep-both", action="store_true")
     q = add("publish", cmd_publish, "Lock the dashboard and put it in the docs folder.")
     q.add_argument("--to", metavar="FOLDER", help="put the locked page in another repository that holds nothing else")
+    q.add_argument("--anyway", action="store_true", help="publish a page with an open error. Only when the user says so")
     add("check", cmd_check, "Read every statement again and run every saved test.")
     q = add("update", cmd_update, "Get a new version of Sidon. It never changes the user's data.")
     q.add_argument("version", nargs="?")

@@ -14,12 +14,13 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from . import labels
+from .home import GIFT, is_liability
 from .months import day_shift, days_apart, last_day, of, shift
 
 if TYPE_CHECKING:
     from .dashboard import Page
 
-NOT_SPENT = ("Income", "Transfer", "Value change", "Duplicate", "Fees and interest")
+NOT_SPENT = ("Income", GIFT, "Transfer", "Value change", "Duplicate", "Fees and interest")
 #: Every: the fewest and the most days between 2 payments, and how many payments show it.
 RHYTHMS = {"week": (6, 8, 6), "two weeks": (12, 16, 5), "month": (24, 38, 3), "quarter": (80, 102, 3), "year": (350, 380, 2)}
 #: Bills with these words, or in these categories, can cost another amount each time.
@@ -141,7 +142,7 @@ def _shops(page: Page) -> dict[str, list[dict[str, Any]]]:
     """The spending of each shop, the oldest line first. The page keeps it, because each month asks for it."""
     if page.by_shop is None:
         page.by_shop = defaultdict(list)
-        rows = [x | {"id": i} for i, x in page.tracker["lines"].items() if x["flow"] < 0 and x["category"] not in NOT_SPENT]
+        rows = [x | {"id": i} for i, x in page.tracker["lines"].items() if x["flow"] < 0 and x["category"] not in NOT_SPENT and not _on_a_loan(page, x)]
         rows = [x for x in rows if not any(b["match"].upper() in x["text"].upper() for b in page.bills)]
         # A bank can print the same shop in 2 ways, such as "EXAMPLEPLUS 800-555-0100" and "EXAMPLE PLUS SHELBY".
         known = {labels.key(name): name for x in rows if (name := page.shop(x))}
@@ -149,6 +150,12 @@ def _shops(page: Page) -> dict[str, list[dict[str, Any]]]:
         for x in sorted(rows, key=lambda x: (x["date"], x["id"])):
             page.by_shop[one[labels.key(page.shop(x))]].append(x)
     return page.by_shop
+
+
+def _on_a_loan(page: Page, line: dict[str, Any]) -> bool:
+    """The interest and the fees on the statement of a loan come each month, and they are no bill of their own."""
+    account = page.accounts.get(line["account"])
+    return bool(account and is_liability(account) and account["kind"] != "card")
 
 
 def _by_amount(rows: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:

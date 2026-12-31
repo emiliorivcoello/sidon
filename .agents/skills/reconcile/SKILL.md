@@ -36,13 +36,24 @@ Look at the statement itself, not only at the results. `./sidon statements ACCOU
 | The id starts with | Look at |
 |---|---|
 | `break-` | 2 statements do not join. Compare the printed balances in both files. Usual causes: a wrong reader, 2 accounts in one, a wrong balance that the user typed, a wrong starting balance |
+| `tip-` | A question about 1 bill, see below |
 | `line-` | The systems treat one line in different ways, or only one of them counts it. Is it a transfer, a purchase, or the same line in 2 files? |
 | `balance-` | A part of a balance has no explanation. Look at the lines of this month, and for files with dates that overlap |
 | `growth-` | The systems see another growth of an investment. Usual cause: money that the user put in has no `transfer` in the reader, or a line is in 2 files |
 | `half-` | Only one system finds the other half of a transfer. Look first at another difference with the same amount. If there is none, go to step 5 |
 | `change-`, `total-` or `ledger` | Probably a mistake in Sidon. Go to step 5 |
 
+**A bill with a tip.** A CSV file from the evening shows a dinner for 40.00, and the next file shows 48.00. Read the question in `text` to the user, and never answer it
+yourself: 2 real purchases can look the same. `./sidon bill` lists these questions.
+
+- 1 bill: `./sidon bill ID one`. Only the larger amount counts.
+- 2 bills: `./sidon bill ID two`. Both count.
+- A `break-` entry with `bills` says that a tip is perhaps in no file. Ask for the final amount of the bill: `./sidon bill ID 48.00`. The id is in `bills`.
+- A wrong answer: `./sidon bill ID forget`. Then run `./sidon refresh`, and Sidon asks again.
+
 ## 3. Propose a fix and ask
+
+Look at `./sidon decision` first: the user can have decided the same point before. After the fix, add the new decision with the same command.
 
 Tell the user in plain words: what the line or the balance is, what each system says, what you think is correct and why, and what changes after the
 fix. Then ask for approval. One difference at a time.

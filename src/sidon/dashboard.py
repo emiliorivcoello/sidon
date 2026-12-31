@@ -17,6 +17,7 @@ from . import (
     __version__,
     analysis,
     app,
+    bills,
     closed,
     compare,
     design,
@@ -26,11 +27,13 @@ from . import (
     labels,
     money,
     monthly,
+    rates,
     regular,
     runs,
 )
 from .home import (
     ASSET_KINDS,
+    GIFT,
     LIABILITY_KINDS,
     MARKET_KINDS,
     PORTFOLIO_KINDS,
@@ -74,7 +77,7 @@ class Page:
         self.changed = closed.changes(home)
         #: What Sidon said about a month before it was over, and what it calculates for each month.
         self.forecasts = read_json(home.data / forecast.FILE, {})
-        self.expected: dict[str, dict[str, Any] | None] = {}
+        self.expected: dict[tuple[str, bool], dict[str, Any] | None] = {}
         #: The last day that the statements of each account cover, and what each investment held on the last day of a statement.
         self.reach: dict[str, str] = {}
         self.held: dict[str, dict[str, list[tuple[str, int]]]] = defaultdict(dict)
@@ -118,6 +121,10 @@ class Page:
     def flow(self, month: str) -> tuple[int, dict[str, int]]:
         row = self.tracker["months"].get(month, {"income": 0, "spending": {}})
         return row["income"], row["spending"]
+
+    def gifts(self, month: str) -> int:
+        """The part of the income that people gave and that does not come again."""
+        return sum(x["flow"] for x in self.lines.get(month, ()) if x["category"] == GIFT)
 
     def no_balance(self, month: str) -> list[str]:
         """The accounts that belong in the net worth of this month and have no balance yet. An account that did not exist yet has 0."""
@@ -299,7 +306,9 @@ def _period(page: Page, years: list[str], spans: dict[str, str]) -> str:
 
 
 def write(home: Home, demo: bool = False) -> Path:
+    seen = runs.shown(home)  # Before the page, so data that changes in the middle makes the page old.
     write_text(home.dashboard, render(home, demo))
+    write_text(home.data / runs.PAGE, seen + "\n")
     return home.dashboard
 
 
@@ -544,8 +553,10 @@ def _points(page: Page, month: str) -> list[tuple[str, str, str, str, str]]:
     newest, out = month >= page.latest(), []
     if page.compared:
         items = page.compared["items"] if newest else compare.in_month(page.compared["items"], month)
-        if found := [i["text"] for i in items if i["id"] in page.compared["open"]]:
-            out.append(("error", "\u26a0\ufe0f", f"{len(found)} open difference{'s' * (len(found) > 1)} between the systems", found[0], "systems"))
+        if found := [i for i in items if i["id"] in page.compared["open"]]:
+            asks = all(i["id"].startswith(bills.KEY) or "bills" in i for i in found)
+            title = f"A question about {len(found)} bill{'s' * (len(found) > 1)}" if asks else f"{len(found)} open difference{'s' * (len(found) > 1)} between the systems"
+            out.append(("error", "\u26a0\ufe0f", title, found[0]["text"], "systems"))
     lost = [] if month == page.now else page.not_complete(month)
     lost = list(dict.fromkeys(([m["text"] for m in page.missing] if newest else []) + lost))
     if lost:
@@ -610,7 +621,7 @@ def _ahead(page: Page, month: str) -> str:
     return f'<div class="card">{_cover(tab, "Open Cash flow" if tab == "cash" else "Open Net worth")}<h3>What is ahead</h3>{_rows(rows)}</div>' if rows else ""
 
 
-def _kept(page: Page, title: str, below: str, income: int, spent: int) -> str:
+def _kept(page: Page, title: str, below: str, income: int, spent: int, gifts: int = 0) -> str:
     """Income minus spending, with both as 1 bar and as numbers."""
     kept = income - spent
     share = f"{analysis.percent(kept, income)}%".replace("-", "\u2212") if income > 0 else "-"
@@ -618,13 +629,14 @@ def _kept(page: Page, title: str, below: str, income: int, spent: int) -> str:
     meter = "".join(f'<i style="flex-grow:{100 * v / whole:.1f};background:var({c})"></i>' for v, c in ((income, "--up"), (spent, "--down")) if v > 0)
     return _card(title, _big(page.r(kept, True), f'<div class="muted">{below}</div>', "good" if kept >= 0 else "bad")
                  + (f'<div class="meter" aria-hidden="true">{meter}</div>' if meter else "")
-                 + f'<div class="tiles">{_tile("Income", page.r(income), "--up")}{_tile("Spending", page.r(spent), "--down")}{_tile("Share kept", share)}</div>', "lead")  # fmt: skip
+                 + f'<div class="tiles">{_tile("Income", page.r(income), "--up")}{_tile("Spending", page.r(spent), "--down")}{_tile("Share kept", share)}</div>'
+                 + (_rows([f'<div class="row"><span>Gifts and support<small>A part of the income. The forecast does not expect it again</small></span><span>{page.r(gifts)}</span></div>']) if gifts else ""), "lead")  # fmt: skip
 
 
 def _cash(page: Page, month: str) -> str:
     """The money that came in and went out, and what the next month will probably cost."""
     income, spending = page.flow(month)
-    out = _kept(page, f"Kept in {name(month)}", "Income minus spending", income, sum(spending.values()))
+    out = _kept(page, f"Kept in {name(month)}", "Income minus spending", income, sum(spending.values()), page.gifts(month))
     return f'<div class="grid">{out}{_card("Income and spending by month", _bars(page, month))}{_forecast(page, month)}{_moves(page, month)}</div>'
 
 
@@ -667,6 +679,7 @@ def _forecast(page: Page, month: str) -> str:
         far = done["outside"]
         chip = f'<span class="chip {"bad" if far > 0 else "good"}">' + (f'{page.r(abs(far))} <span class="lbl">{"above" if far > 0 else "below"} the range</span></span>' if far else "Inside the range</span>")
         rows = [row("The forecast", f"Made on {day_name(done['on'])}", about(done["amount"])), row("The range", "8 of 10 months should be inside", f"{about(done['low'])} to {about(done['high'])}")]
+        rows += [row("The first forecast", f"Made on {day_name(first['on'])}, before you named your large costs", about(first["amount"]))] if (first := done.get("first")) else []
         rows += [row("All forecasts", "Inside the range", f"{right} of {count}")] if count > 1 else []
         out += _card(f"Was the forecast for {name(month)} right?", _big(page.r(done["real"]), chip) + _reach(page, done, done["real"], "Real spending") + _rows(rows))
     if not (found := _coming(page, month)):
@@ -676,11 +689,15 @@ def _forecast(page: Page, month: str) -> str:
     names = ", ".join(map(escape, said["names"][:4])) + (f" and {len(said['names']) - 4} more" if len(said["names"]) > 4 else "")
     rows = [row("Spending so far", f"Until {day_name(max((x['date'] for x in page.lines[coming]), default=page.home.today()))}", page.r(so_far))] if so_far else []
     rows += [row("Regular bills", names, about(said["bills"]))] if said["bills"] else []
-    rows.append(row("Everything else", f"The average of {said['average']} months" if said["average"] > 1 else "As in the month before", about(said["rest"])))
+    if (planned := said.get("planned")) is not None:
+        costs = ", ".join(f"{escape(c['name'])} {about(c['amount'])}" for c in planned[:6]) + (f" and {len(planned) - 6} more" if len(planned) > 6 else "")
+        rows.append(row("Large costs", costs or "You said that none come", about(said["named"])))
+    rows.append(row("Everything else", f"The average of {said['average']} months{', without large purchases' if planned is not None else ''}" if said["average"] > 1 else "As in the month before", about(said["rest"])))
     if said["income"] > 0:
-        rows.append(row("You keep about", f"With an income of {about(said['income'])}, as before", about(said["income"] - said["amount"])))
+        rows.append(row("You keep about", f"With an income of {about(said['income'])}, " + ("without gifts" if said.get("gifts") else "as before"), about(said["income"] - said["amount"])))
     rough = "Your months are very different from each other, so this number is only a rough guess. " if said["high"] > 3 * said["low"] else ""
-    text = f'<p class="muted">{rough}8 of 10 months should be inside the range. Sidon did the same calculation for the last {said["tested"]} months, and the range shows how wrong it was.</p>'
+    named = " It holds only if you named all your large costs." if planned is not None else ""
+    text = f'<p class="muted">{rough}8 of 10 months should be inside the range. Sidon did the same calculation for the last {said["tested"]} months, and the range shows how wrong it was.{named}</p>'
     return _card(f"Forecast of your spending in {name(coming)}", _big(about(said["amount"]), f'<div class="muted">Between {about(said["low"])} and {about(said["high"])}</div>')
                        + _reach(page, said, so_far, "So far") + _rows(rows) + text) + out  # fmt: skip
 
@@ -835,10 +852,15 @@ def _zero(page: Page, month: str) -> str:
     out += f'<div class="tiles">{_tile("Still owed", page.r(owed), "--put")}{_tile("Interest", page.r(interest), "--c1")}{_tile("Together", page.r(owed + interest))}</div>'
     rows = ""
     for d in found:
-        rate = f"{d['rate']}% interest, {'from the statement' if 'rate' in page.accounts[d['id']].get('from_statements', []) else 'as you typed it'}" if "rate" in d else ""
+        where = {rates.PRINTED: "from the statement", rates.TYPED: "as you typed it", rates.CALCULATED: "calculated from the interest on the statements"}
+        rate = f"{d['rate']}% interest, {where[d['rate_from']]}" if "rate" in d else ""
+        if other := rates.other(page.accounts[d["id"]], page.statements):
+            rate += f". The interest on the statements shows about {other}%. Tell your assistant which one is right"
         if "interest_left" in d:
             cost = d["interest_each_month"]
             parts = f"<small>Of the next {page.r(d['payment'])}, about {page.r(d['payment'] - cost)} lowers the debt and {page.r(cost)} is interest</small>"
+            if more := d.get("pay_more"):
+                parts += f"<small>With {page.r(more['each_month'])} more each month: {name(more['ends'], True)}, and {page.r(more['less_interest'])} less interest</small>"
             end = f'{name(d["ends"], True)}<small>{page.r(d["owed"])} left</small>'
         else:
             lost = [w for k, w in (("rate", "interest rate"), ("payment", "payment")) if k not in d]
@@ -861,7 +883,7 @@ def _debts(page: Page, month: str) -> str:
     rows, whole = "", 0
     debts = [a for i, a in page.accounts.items() if is_liability(a) and i in seen and not a.get("closed")]
     for a in sorted(debts, key=lambda a: (a.get("details", {}).get("due_day", 32), a["name"])):
-        payment, unknown = a.get("details", {}).get("payment"), [interview.WORDS[f] for f in a.get("unknown", []) if f != "balance"]
+        payment, unknown = a.get("details", {}).get("payment"), [interview.WORDS[f] for f in a.get("unknown", []) if f != "balance" and not (f == "rate" and rates.known(a, page.statements)[0])]
         text = ", ".join(interview.facts(page.home, a, seen[a["id"]]["amount"]))
         whole += payment or 0
         rows += (f'<div class="row"><span>{escape(a["name"])}<small>{escape(text or "No details yet")}</small>'

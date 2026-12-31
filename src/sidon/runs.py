@@ -14,21 +14,49 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__, closed, compare, guess, split
-from .home import Home, SidonError
+from .home import Home, SidonError, read_json
 from .months import check, days_apart, last_day, name, of, shift
 
 SYSTEMS = {"tracker": "tracker.json", "books": "books.json"}
 NAMES = {"tracker": "The tracker", "books": "The double-entry ledger"}
 INPUTS = ("accounts.json", "balances.json", "rules.json", "data/statements.json")
+#: The dashboard shows these too.
+RESULTS = ("money.json", "analysis.json", "data/tracker.json", "data/books.json", "data/comparison.json", "data/checks.json", "data/plans.json", "data/forecasts.json")
+#: What the data was when Sidon made the dashboard.
+PAGE = "page.txt"
 
 
-def fingerprint(home: Home) -> str:
+def fingerprint(home: Home, files: tuple[str, ...] = INPUTS) -> str:
     """Changes when any input of the systems changes. It shows if the last run is out of date."""
     digest = hashlib.sha256(__version__.encode())
-    for item in INPUTS:
+    for item in files:
         path = home.path / item
         digest.update(path.read_bytes() if path.exists() else b"-")
     return digest.hexdigest()[:16]
+
+
+def shown(home: Home) -> str:
+    """The data that the dashboard shows."""
+    return fingerprint(home, INPUTS + RESULTS)
+
+
+def old_page(home: Home) -> bool:
+    """The data changed after the last run, or after Sidon made the dashboard."""
+    seen, rows = home.data / PAGE, log(home)
+    return not seen.exists() or seen.read_text(encoding="utf-8").strip() != shown(home) or bool(rows and rows[-1]["inputs"] != fingerprint(home))
+
+
+def errors(home: Home) -> list[str]:
+    """What is wrong with the numbers of the last run. A timing difference and a missing file are not wrong."""
+    if not (rows := log(home)):
+        return []  # The page has no numbers yet, and it says so.
+    last = rows[-1]
+    if last["state"] == "started":
+        return ["The last run of the 2 systems did not finish."]
+    if bad := [NAMES.get(s, "The comparison") for s, state in last["systems"].items() if state == "failed"]:
+        return [f"{bad[0]} failed in the last run."]
+    texts = {i["id"]: i["text"] for i in read_json(home.data / "comparison.json", {"items": []})["items"]}
+    return [texts.get(i, i) for i in last.get("open", [])] + last.get("tests", [])
 
 
 def log(home: Home) -> list[dict[str, Any]]:

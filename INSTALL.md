@@ -194,7 +194,7 @@ It needs no password:
 
 Stay in this session, although it started in another folder. The person does not open a new chat.
 
-1. Read `AGENTS.md` in the folder `Sidon`. From now on, all its rules apply. Read `my/notes.md` too, if it exists.
+1. Read `AGENTS.md` in the folder `Sidon`. From now on, all its rules apply. Read `my/notes.md` and `my/decisions.md` too, if they exist.
 2. Read `.agents/skills/setup/SKILL.md` in the folder `Sidon`, and follow it from the start. This session does not know the skills of that folder, so open
    the other files in `.agents/skills/` by yourself when you need them.
 3. Run every command in the folder `Sidon`. Put files of the person only in `Sidon/my`.

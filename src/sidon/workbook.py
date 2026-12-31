@@ -21,7 +21,7 @@ from openpyxl.utils import get_column_letter
 
 from . import design, interview, money, year
 from .dashboard import Page
-from .home import Home, SidonError, is_liability
+from .home import GIFT, Home, SidonError, is_liability
 from .months import day_name, name, shift
 from .setup_flow import EVERY
 
@@ -53,7 +53,7 @@ def ledger_name(account: str, called: dict[str, str]) -> str:
         return called.get(what, what)
     if group == "Suspense":
         return "Transfers with only 1 side" if what == "Only 1 side" else "Transfers on the way"
-    return {"Income": "Income", "Expenses": f"Spending: {what}"}.get(group, {"Opening balances": "Starting balances"}.get(what, what))
+    return {"Income": GIFT if what == "Gifts" else "Income", "Expenses": f"Spending: {what}"}.get(group, {"Opening balances": "Starting balances"}.get(what, what))
 
 
 def write(home: Home) -> Path:
@@ -142,7 +142,7 @@ def write(home: Home) -> Path:
     matches = [b["match"].upper() for b in plans["bills"]]
     spent_on: dict[tuple[str, str], int] = defaultdict(int)
     for x in tracker["lines"].values():
-        special = x["category"] in ("Income", "Transfer", "Value change", "Duplicate")
+        special = x["category"] in ("Income", GIFT, "Transfer", "Value change", "Duplicate")
         if x["month"] in page.months and not special and not any(m in x["text"].upper() for m in matches):
             spent_on[(x["month"], x["category"])] -= x["flow"]
     fill("One-Time Expenses", ["Month", "Category", f"Amount ({currency})"],

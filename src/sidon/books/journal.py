@@ -9,8 +9,8 @@ from datetime import date
 from itertools import accumulate
 from typing import Any
 
-from ..home import Home, read_json, write_json
-from ..months import between, last_day, of
+from ..home import GIFT, Home, read_json, write_json
+from ..months import between, day_shift, last_day, of
 from ..twins import unite
 from . import chart
 from .change import changes
@@ -26,6 +26,7 @@ OWN_MONEY = {"TRANSFER", "CARD", "LOAN", "MORTGAGE", "SAVINGS", "RECEIVED", "CRE
 WINDOW = 5
 LONG_WINDOW = 10  # for a slow bank, and only when the texts leave no doubt
 RETURNED = {"REFUND", "REFUNDED", "REVERSAL", "CHARGEBACK"}
+OPEN_DAYS = 6  # so many days at the start of a download can miss a purchase that the bank put in the file before
 TINY = 100  # below 1.00, equal amounts are often chance
 MOVE_WORDS = ("TRANSFER", "PAYMENT RECEIVED", "PAYMENT THANK YOU", "THANK YOU", "AUTOPAY", "AUTO PAY",
               "CREDIT CARD PAYMENT", "CREDIT CARD PMT", "DIRECT DEBIT PAYMENT", "LOAN PAYMENT",
@@ -81,12 +82,29 @@ def post_account(real: chart.Real, statements: list[dict[str, Any]], rulings: di
     taken = [(_booked(line, s), line, s) for s in spine for line in s["lines"]]
     done = list(spine)
     rest = [s for s in statements if not any(s is t for t in spine)]
-    for s in sorted(rest, key=lambda s: (s["start"], s["end"])):
+    printed = sorted((s for s in rest if not s.get("typed_balance")), key=lambda s: (s["start"], s["end"]))
+    # The newest download comes first: it has the final amount of a bill, and an older one can have the amount without the tip.
+    downloads = sorted((s for s in rest if s.get("typed_balance")), key=lambda s: (s["end"], s["start"]), reverse=True)
+    for s in printed + downloads:
         taken += _missing(s, done, taken)
         done.append(s)
+    taken = _with_tips(taken, rulings)
     taken.sort(key=lambda t: t[0])
     entries = [post_line(real, piece, booked, s, own) for booked, line, s in _own_ids(real, taken) if booked > real.opening_day for piece, own in pieces(line, rulings)]
     return [e for e in entries if e.kind != "duplicate"]
+
+
+def _with_tips(taken: list[tuple[str, dict[str, Any], dict[str, Any]]], rulings: dict[str, Any]) -> list[tuple[str, dict[str, Any], dict[str, Any]]]:
+    """Use the answers of the user: 2 amounts that are 1 bill, and a tip that is in no file."""
+    final, tips = rulings.get("same_bill", {}), rulings.get("tips", {})
+    ids = {line["id"] for _, line, _ in taken}
+    rows = [row for row in taken if not (row[1]["id"] in final and final[row[1]["id"]] in ids)]
+    return rows + [(tips[x["id"]]["day"], x | {"id": f"{x['id']}+tip", "change": tips[x["id"]]["amount"]}, s) for _, x, s in rows if x["id"] in tips]
+
+
+def _solid(sheet: dict[str, Any]) -> str:
+    """The first day on which this file is complete, if nothing else ends it."""
+    return day_shift(sheet["start"], OPEN_DAYS if sheet.get("typed_balance") else 1)
 
 
 def _booked(line: dict[str, Any], sheet: dict[str, Any]) -> str:
@@ -103,7 +121,8 @@ def _missing(s: dict[str, Any], done: list[dict[str, Any]], taken: list[tuple[st
     fresh = sorted(((_booked(x, s), x) for x in s["lines"]), key=lambda row: not _complete(row[0], s, done))
     near = [(b, x) for b, x, _ in taken if s["start"] <= b <= s["end"] or s["start"] <= x["date"] <= s["end"]]
     # Between its first and its last day, the file holds each known line, also with other dates.
-    inside = [s["start"] < min(b, x["date"]) and max(b, x["date"]) < s["end"] for b, x in near]
+    solid = _solid(s)
+    inside = [solid <= min(b, x["date"]) and max(b, x["date"]) < s["end"] for b, x in near]
     likeness = [
         lambda b, x: (x["change"], b, x["date"], x["text"]), lambda b, x: (x["change"], b, x["date"]),
         lambda b, x: (x["change"], x["date"], x["text"]), lambda b, x: (x["change"], x["date"]), lambda b, x: (x["change"], b),
@@ -114,7 +133,23 @@ def _missing(s: dict[str, Any], done: list[dict[str, Any]], taken: list[tuple[st
     known = [row for row, yes in zip(near, inside, strict=True) if not yes]
     for like in likeness:
         fresh, known = _cancel(fresh, known, like)
+    if s.get("typed_balance"):
+        fresh = _other_day(fresh, known, taken)
     return [(b, x, s) for b, x in fresh if not _complete(b, s, done)]
+
+
+def _other_day(fresh: list[Any], known: list[Any], taken: list[Any]) -> list[Any]:
+    """A printed statement can show the day of the purchase, and a download the day of the posting."""
+    in_print = {id(x) for _, x, s in taken if not s.get("typed_balance")}
+    out = list(fresh)
+    for _, x in known:
+        if id(x) not in in_print:
+            continue
+        day = date.fromisoformat(x["date"])
+        twin = next((n for n, (_, y) in enumerate(out) if (y["change"], y["text"]) == (x["change"], x["text"]) and abs((date.fromisoformat(y["date"]) - day).days) <= WINDOW), None)
+        if twin is not None:
+            del out[twin]
+    return out
 
 
 def _cancel(left: list[Any], right: list[Any], likeness: Any) -> tuple[list[Any], list[Any]]:
@@ -129,7 +164,7 @@ def _cancel(left: list[Any], right: list[Any], likeness: Any) -> tuple[list[Any]
 
 def _complete(day: str, s: dict[str, Any], done: list[dict[str, Any]]) -> bool:
     for t in done:
-        after_start = t["start"] < day or (t["start"] == day and s["start"] >= t["start"])
+        after_start = _solid(t) <= day or (t["start"] <= day and s["start"] >= t["start"])
         before_end = day < t["end"] or (t["end"] == day and s["end"] <= t["end"])
         if after_start and before_end:
             return True
@@ -168,12 +203,14 @@ def post_line(real: chart.Real, line: dict[str, Any], booked: str, sheet: dict[s
                  line["id"], f"{sheet['start']}/{sheet['end']}", flags, toward="" if goal == real.id else goal)  # fmt: skip
 
 
-def ruling(line: str, text: str, rulings: dict[str, Any]) -> str | None:
-    """What the user decided for this line, or for the longest words that are in its text."""
+def ruling(line: str, text: str, rulings: dict[str, Any], units: int = 0) -> str | None:
+    """What the user decided for this line, or for the longest words that are in its text. Money that goes to a person is never a gift that the user got."""
     category = rulings["lines"].get(line)
     if not category:
         length = 0
         for rule in rulings["text"]:
+            if units < 0 and rule["category"] == GIFT:
+                continue
             needle = rule["match"].casefold()
             if needle in text.casefold() and len(needle) > length:
                 category, length = rule["category"], len(needle)
@@ -189,7 +226,7 @@ def _toward(line: dict[str, Any], rulings: dict[str, Any]) -> str | None:
 
 
 def other_side(real: chart.Real, line: dict[str, Any], units: int, rulings: dict[str, Any]) -> tuple[str, str, list[str]]:
-    category = ruling(line["id"], line["text"], rulings)
+    category = ruling(line["id"], line["text"], rulings, units)
     if category == "Duplicate":
         return chart.CLEARING, "duplicate", []
     if category == "Transfer":
@@ -198,6 +235,8 @@ def other_side(real: chart.Real, line: dict[str, Any], units: int, rulings: dict
         return chart.VALUE, "value", []
     if category == "Income":
         return chart.INCOME, "income", []
+    if category == GIFT:
+        return chart.GIFTS, "income", []
     if category:
         return chart.SPENDING + category, "expense", []
     if line["hint"] in ("transfer", "payment"):
@@ -376,9 +415,9 @@ def report(entries: list[Entry], accounts: dict[str, chart.Real]) -> dict[str, A
         for p in e.postings:
             moved[p.account][of(e.booked)] += p.units
             shown[chart.ONE_SIDE if p.account == chart.CLEARING and e.alone else p.account][of(e.booked)] += p.units
-            if p.account == chart.INCOME or p.account.startswith(chart.SPENDING):
+            if p.account in (chart.INCOME, chart.GIFTS) or p.account.startswith(chart.SPENDING):
                 flow = flows.setdefault(of(e.day), {"income": 0, "spending": defaultdict(int)})
-                if p.account == chart.INCOME:
+                if p.account in (chart.INCOME, chart.GIFTS):
                     flow["income"] -= p.units
                 else:
                     flow["spending"][p.account.removeprefix(chart.SPENDING)] += p.units
@@ -393,7 +432,7 @@ def report(entries: list[Entry], accounts: dict[str, chart.Real]) -> dict[str, A
         if e.postings[0].account in owner and e.postings[1].account not in (chart.CLEARING, chart.OPENING):
             grown[owner[e.postings[0].account]][of(e.booked)] += e.postings[0].units
     growth = {i: dict(zip(months, accumulate(by_month.values()), strict=True)) for i, by_month in grown.items()}
-    names = {chart.CLEARING: "Transfer", chart.LENT: "Transfer", chart.VALUE: "Value change", chart.INCOME: "Income"}
+    names = {chart.CLEARING: "Transfer", chart.LENT: "Transfer", chart.VALUE: "Value change", chart.INCOME: "Income", chart.GIFTS: GIFT}
     lines = {}
     for e in entries:
         for n, p in enumerate(e.postings[1:] if e.line else ()):  # The third posting is the cost of a loan payment.

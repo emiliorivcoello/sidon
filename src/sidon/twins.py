@@ -22,7 +22,7 @@ from .months import days_apart
 DAYS, LETTERS = 5, 5
 
 
-def _start(line: dict[str, Any]) -> str:
+def start_of(line: dict[str, Any]) -> str:
     return re.sub(r"[\W_]+", "", line["text"]).casefold()[:LETTERS]
 
 
@@ -73,11 +73,11 @@ def _pairs(a: dict[str, Any], b: dict[str, Any]) -> list[tuple[dict[str, Any], d
             if len(mine) != len(other):
                 continue
             both = list(zip(sorted(mine, key=lambda x: x["text"]), sorted(other, key=lambda x: x["text"]), strict=True))
-            if len(both) == 1 or all(_start(x) == _start(y) for x, y in both):
+            if len(both) == 1 or all(start_of(x) == start_of(y) for x, y in both):
                 found += both
         done = {id(z) for pair in found for z in pair}
         left, right = ([x for x in side if id(x) not in done] for side in (ours, theirs))
-        if len(left) == len(right) == 1 and days_apart(left[0]["date"], right[0]["date"]) <= DAYS and _start(left[0]) == _start(right[0]):
+        if len(left) == len(right) == 1 and days_apart(left[0]["date"], right[0]["date"]) <= DAYS and start_of(left[0]) == start_of(right[0]):
             found.append((left[0], right[0]))
         out += found
     return out

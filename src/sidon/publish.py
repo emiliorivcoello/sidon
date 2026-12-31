@@ -13,7 +13,7 @@ import shutil
 from html.parser import HTMLParser
 from pathlib import Path
 
-from . import NOTICE, SOURCE, app, crypt, dashboard, design, guard, passcode
+from . import NOTICE, SOURCE, app, crypt, dashboard, design, guard, passcode, runs
 from .home import Home, SidonError, repo_root, write_text
 
 ASSETS = Path(__file__).parent / "assets"
@@ -70,7 +70,17 @@ def unlock(page: str, digits: str, code: str) -> str:
     return crypt.unseal(key, base64.b64decode(found[3]), b"page").decode()
 
 
-def publish(home: Home, target: Path | None = None) -> Path:
+def ready(home: Home, anyway: bool = False) -> None:
+    """Stop when the page is old, or when its numbers have an open error. `anyway`: the user wants the page with the error on it."""
+    if runs.old_page(home):
+        raise SidonError("Nothing was published: your data is newer than the page. Run `sidon refresh` first.")
+    if (wrong := runs.errors(home)) and not anyway:
+        more = f" There {'is' if len(wrong) == 2 else 'are'} {len(wrong) - 1} more." if len(wrong) > 1 else ""
+        raise SidonError(f"Nothing was published, because an error is open: {wrong[0]}{more} Tell the user, and correct it with the skill `reconcile`. "
+                         "If the user says \"publish it anyway\", run the same command with `--anyway`. The page then shows the error.")  # fmt: skip
+
+
+def publish(home: Home, target: Path | None = None, anyway: bool = False) -> Path:
     """Write the locked page into `docs/`, or into `target`: another repository for the page only."""
     if not home.dashboard.exists():
         raise SidonError("There is no dashboard yet. Run `sidon refresh`.")
@@ -78,6 +88,7 @@ def publish(home: Home, target: Path | None = None) -> Path:
     html = app.without_card(home.dashboard.read_text(encoding="utf-8"))
     if NOTICE not in html:  # The locked page would stop the scripts of another version.
         raise SidonError("Another version of Sidon made this dashboard. Run `sidon refresh` first.")
+    ready(home, anyway)
     page = lock(html, digits, code)
     if unlock(page, digits, code) != html:
         raise SidonError("The locked page does not open again. Nothing was published.")

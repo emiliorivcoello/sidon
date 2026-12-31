@@ -8,7 +8,7 @@ import re
 from collections import defaultdict
 from typing import Any
 
-from ..home import MARKET_KINDS, PORTFOLIO_KINDS, Home, is_liability, read_json, write_json
+from ..home import GIFT, MARKET_KINDS, PORTFOLIO_KINDS, Home, is_liability, read_json, write_json
 from ..months import between, day_shift, days_apart, last_day, of
 from ..twins import unite
 from .change import changes
@@ -34,6 +34,10 @@ PAIR_DAYS, SLOW_DAYS = 5, 10
 SMALL = 100
 #: A shop sends money back. A tax refund is not from a shop.
 SENT_BACK, TAX = re.compile(r"\b(refund|refunded|reversal|chargeback)\b", re.I), re.compile(r"\btax(es)?\b", re.I)
+#: A bank can put a purchase of the first days in the file before. So these days of a download are not complete.
+FIRST_DAYS = 6
+#: The end of the id of a tip that no file shows.
+TIP = "+tip"
 #: The user must look at a move when only 1 side shows that it is one.
 HALF_SURE = "only the other side looks like a transfer"
 
@@ -45,7 +49,7 @@ def run(home: Home) -> dict[str, Any]:
     lines: list[dict[str, Any]] = []
     for account_id, account in accounts.items():
         mine = [s for s in statements if s["account"] == account_id]
-        for line in pick_lines(mine):
+        for line in one_bill(pick_lines(mine), rules):
             if line["counts_from"] <= account["opening"]["date"]:
                 continue
             flow = -line["change"] if is_liability(account) else line["change"]
@@ -73,18 +77,35 @@ def pick_lines(statements: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
     A statement with printed balances always counts in full, the newest first. Another file adds
     only the days that no file before it covers. A file whose balance the user typed comes after the
-    printed ones: the user can download it before the bank writes down the last purchases.
+    printed ones: the user can download it before the bank writes down the last purchases, or before
+    a tip arrives. So the newest download comes first here too.
     """
     proven: list[dict[str, Any]] = []
     loose: list[dict[str, Any]] = []
     for s in sorted(statements, key=lambda s: (not s.get("typed_balance"), s["end"], s["start"]), reverse=True):
         balanced = s["opening"] is not None and s["closing"] is not None
         clash = any(s["start"] <= p["end"] and p["start"] <= s["end"] for p in proven)
-        (loose if clash or not balanced else proven).append(s)
-    out = [{**x, "counts_from": within(x["posted"], s), "sheet": (s["start"], s["end"])} for s in proven for x in s["lines"]]
+        (loose if clash or not balanced or s.get("typed_balance") else proven).append(s)
+    out = [{**x, "counts_from": within(x["posted"], s), "sheet": (s["start"], s["end"]), "typed": bool(s.get("typed_balance"))} for s in proven for x in s["lines"]]
     for n, s in enumerate(loose):
         out += new_lines(s, proven + loose[:n], out)
     return number(out, statements)
+
+
+def one_bill(lines: list[dict[str, Any]], rules: dict[str, Any]) -> list[dict[str, Any]]:
+    """What the user said about bills with a tip. The first amount goes away if the final one is there too. A tip that no file shows
+    gets its own line, on the day of the bill. The balance has it from the first day after the download."""
+    there = {x["id"] for x in lines}
+    out = [x for x in lines if rules.get("same_bill", {}).get(x["id"]) not in there]
+    for x in [x for x in out if x["id"] in rules.get("tips", {})]:
+        tip = rules["tips"][x["id"]]
+        out.append({**x, "id": x["id"] + TIP, "change": tip["amount"], "posted": tip["day"], "counts_from": tip["day"]})
+    return out
+
+
+def half_known(s: dict[str, Any]) -> str:
+    """The last day at the start of a file that is not complete."""
+    return day_shift(s["start"], FIRST_DAYS - 1) if s.get("typed_balance") else s["start"]
 
 
 def within(day: str, s: dict[str, Any]) -> str:
@@ -95,22 +116,24 @@ def new_lines(s: dict[str, Any], before: list[dict[str, Any]], have: list[dict[s
     """The lines of a file that the files before it do not have.
 
     The first and the last day of a file can be half full: a user can download it at noon. So on
-    these 2 days a longer file still adds the lines that are missing.
+    these 2 days a longer file still adds the lines that are missing. A download without its own balance
+    has more such days at its start.
     """
+    starts = {id(p): half_known(p) for p in before}
 
     def new_day(x: dict[str, Any]) -> bool:
         return not any(
             p["start"] <= x["counts_from"] <= p["end"]
-            and (p["start"] < x["counts_from"] or p["start"] <= s["start"])
+            and (starts[id(p)] < x["counts_from"] or p["start"] <= s["start"])
             and (x["counts_from"] < p["end"] or s["end"] <= p["end"]) for p in before
         )  # fmt: skip
 
     # The lines on days that are already covered come first, so they find their match first.
-    mine = sorted(({**x, "counts_from": within(x["posted"], s), "sheet": (s["start"], s["end"])} for x in s["lines"]), key=new_day)
-    deep, edge = [], []
+    mine = sorted(({**x, "counts_from": within(x["posted"], s), "sheet": (s["start"], s["end"]), "typed": bool(s.get("typed_balance"))} for x in s["lines"]), key=new_day)
+    deep, edge, first = [], [], half_known(s)
     for x in have:
         low, high = sorted((x["date"], x["counts_from"]))
-        if s["start"] < low and high < s["end"]:
+        if first < low and high < s["end"]:
             deep.append(x)  # A file is complete between its first and its last day, so it has this line.
         elif high >= s["start"] and low <= s["end"]:
             edge.append(x)
@@ -123,6 +146,12 @@ def new_lines(s: dict[str, Any], before: list[dict[str, Any]], have: list[dict[s
                 waiting[(x["change"], *(x[f] for f in names))].append(x)
             mine = [x for x in mine if not (same := waiting[(x["change"], *(x[f] for f in names))]) or not same.pop()]
             known = [x for rest in waiting.values() for x in rest]
+    if first > s["start"]:
+        # A PDF and a download of 1 bank can show 2 days for 1 purchase. 2 downloads show the same day.
+        for x in [x for x in edge if not x["typed"]]:
+            same = [y for y in mine if y["change"] == x["change"] and y["text"] == x["text"] and days_apart(x["date"], y["date"]) <= PAIR_DAYS]
+            if x in known and same:
+                mine.remove(same[0])
     return [x for x in mine if new_day(x)]
 
 
@@ -137,10 +166,10 @@ def number(lines: list[dict[str, Any]], statements: list[dict[str, Any]]) -> lis
     return lines
 
 
-def rule_for(text: str, rules: dict[str, Any]) -> dict[str, Any]:
-    """The longest user rule that is in the text."""
+def rule_for(text: str, rules: dict[str, Any], flow: int = 0) -> dict[str, Any]:
+    """The longest user rule that is in the text. A person who gives money can also get some, and that is no gift to the user."""
     text = text.upper()
-    found = [r for r in rules["text"] if r["match"].upper() in text]
+    found = [r for r in rules["text"] if r["match"].upper() in text and not (flow < 0 and r["category"] == GIFT)]
     return max(found, key=lambda r: len(r["match"])) if found else {}
 
 
@@ -151,7 +180,7 @@ def sort_lines(lines: list[dict[str, Any]], accounts: dict[str, Any], rules: dic
     unsure = []
     for line in lines:
         kind = accounts[line["account"]]["kind"]
-        rule = {"category": c, "account": rules.get("between", {}).get(line["id"])} if (c := rules["lines"].get(line["id"])) else rule_for(line["text"], rules)
+        rule = {"category": c, "account": rules.get("between", {}).get(line["id"])} if (c := rules["lines"].get(line["id"])) else rule_for(line["text"], rules, line["flow"])
         other = rule.get("account")
         # The account of the user that the money went to or came from, if the user said it.
         line["with"] = other if other in accounts and other != line["account"] else None
@@ -333,8 +362,24 @@ def rest_of_day(statements: list[dict[str, Any]], lines: list[dict[str, Any]], d
     source = [s for s in sorted(statements, key=lambda s: (s["end"], s["start"])) if day in s["printed"]]
     if not source:
         return 0
+    if source[-1].get("typed_balance"):
+        return after_download(source[-1], lines, duplicates)
     there = sum(x["change"] for x in source[-1]["lines"] if within(x["posted"], source[-1]) == day and x["id"] not in duplicates)
     return sum(x["change"] for x in lines if x["counts_from"] == day) - there
+
+
+def after_download(s: dict[str, Any], lines: list[dict[str, Any]], duplicates: set[str]) -> int:
+    """What changed in the days of a download after the user made it: a late purchase or a tip. An older file can have a purchase
+    of the first days that this download leaves out. The balance of the bank has that one already."""
+    known = [x["change"] for x in s["lines"] if x["id"] not in duplicates]
+    now = [x for x in lines if s["start"] <= x["counts_from"] <= s["end"]]
+    left, before = list(known), 0
+    for x in now:
+        if x["change"] in left:
+            left.remove(x["change"])
+        elif x["counts_from"] <= half_known(s) and x["sheet"][1] < s["end"]:
+            before += x["change"]
+    return sum(x["change"] for x in now) - sum(known) - before
 
 
 def began(accounts: dict[str, Any], lent: dict[str, int]) -> dict[str, int]:
@@ -370,7 +415,7 @@ def totals(lines: list[dict[str, Any]]) -> dict[str, Any]:
         month, category = of(line["date"]), line["category"]
         if category in ("Transfer", "Value change", "Duplicate"):
             continue
-        if category == "Income":
+        if category in ("Income", GIFT):
             out[month]["income"] += line["flow"]
         else:
             out[month]["spending"][category] -= line["flow"]

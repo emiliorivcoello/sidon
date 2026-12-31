@@ -11,13 +11,15 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from typing import Any
 
-from . import money
-from .home import MARKET_KINDS, Home, SidonError, is_liability, read_json, write_json
+from . import bills, money
+from .home import GIFT, MARKET_KINDS, Home, SidonError, is_liability, read_json, write_json
 from .months import between, day_name, day_shift, days_apart, name, of, shift
 
 SAME, TIMING, MISSING, ERROR = "same", "timing", "missing data", "error"
 #: 2 files can show the same line with different dates: the purchase and the posting.
 TWIN_DAYS = 5
+#: So many days at the start of a download can miss a purchase, because the bank put it in the file before.
+FIRST_DAYS = 6
 #: How 2 files can show the same line, the best match first.
 SAME_LINE = (("text", "date", "booked"), ("date", "booked"), ("text", "date"), ("date",), ("booked",))
 
@@ -28,14 +30,17 @@ def run(home: Home) -> dict[str, Any]:
     if tracker is None or books is None:
         raise SidonError("A system has no result, so there is nothing to compare.")
     accounts = {a["id"]: a for a in home.load("accounts") if a.get("opening")}
-    duplicates = {i for i, c in home.load("rules")["lines"].items() if c == "Duplicate"}
-    statements = [s | {"lines": [x for x in s["lines"] if x["id"] not in duplicates]}
+    rules = home.load("rules")
+    duplicates = {i for i, c in rules["lines"].items() if c == "Duplicate"}
+    said = lambda i: {k: rules[p][i] for k, p in (("final", "same_bill"), ("tip", "tips")) if i in rules.get(p, {})}  # noqa: E731
+    statements = [s | {"lines": [x | said(x["id"]) for x in s["lines"] if x["id"] not in duplicates]}
                   for s in read_json(home.data / "statements.json", {}).values() if s["account"] in accounts]  # fmt: skip
     items = [*breaks(home, accounts, statements), *balance_items(home, accounts, statements, tracker, books),
              *line_items(home, tracker, books), *total_items(home, tracker, books),
              *growth_items(home, accounts, tracker, books), *change_items(home, accounts, tracker, books)]  # fmt: skip
     if books["trial_balance"]:
         items.append(_item("ledger", "", ERROR, books["trial_balance"], "The postings of the ledger do not add up to zero."))
+    items = tip_items(home, accounts, statements, tracker, books, items, rules)
     items.sort(key=lambda i: (i["month"], i["id"]))
     months = sorted(set(tracker["balances"]) | set(tracker["months"]) | set(books["balances"]) | set(books["months"]))
     result = {
@@ -96,8 +101,35 @@ def breaks(home: Home, accounts: dict[str, Any], statements: list[dict[str, Any]
                     text += " This file prints no balance, so the number comes from a balance that you typed."
                     fix = ("Compare the typed balance with the bank's site. To correct it, run `sidon statements --take-back ID`, "
                            "and then `sidon read FILE --balance AMOUNT DATE` again.")  # fmt: skip
-                out.append(_item(key, of(step["start"]), ERROR, step["amount"], text, account=account_id, fix=fix))
+                more = {} if step["closes"] else {"day": step["start"]}
+                out.append(_item(key, of(step["start"]), ERROR, step["amount"], text, account=account_id, fix=fix, **more))
     return out
+
+
+def tip_items(home: Home, accounts: dict[str, Any], statements: list[dict[str, Any]], tracker: dict[str, Any], books: dict[str, Any],
+              items: list[dict[str, Any]], rules: dict[str, Any]) -> list[dict[str, Any]]:  # fmt: skip
+    """Can a tip that came later explain an error? Then the item is a question about 1 bill. Without an error, the balances prove
+    that the 2 amounts are 2 bills."""
+    lines = {i: x for i, x in tracker["lines"].items() if i in books["lines"]}
+    out, found = [], defaultdict(list)
+    for a, b in bills.pairs(statements, lines, rules):
+        if any(i["why"] == ERROR and i.get("account") == lines[a]["account"] for i in items):
+            found[lines[a]["account"]].append(a)
+            out.append(_item(bills.KEY + a, lines[a]["month"], ERROR, lines[a]["flow"], bills.question(home, lines, a, b), account=lines[a]["account"], final=b, choices=["one", "two"],
+                             fix=f"Ask the user. Then run `sidon bill {a} one` or `sidon bill {a} two`."))  # fmt: skip
+    for i in items:
+        mine = found.get(i.get("account", ""), [])
+        twice = [a for a in mine if abs(i["amount"]) == -lines[a]["flow"]] or (mine if abs(i["amount"]) == -sum(lines[a]["flow"] for a in mine) else [])
+        if i["why"] == ERROR and twice and "line" not in i:
+            i["cause"] = bills.KEY + twice[0]
+        elif i["id"].startswith("break-") and i["why"] == ERROR and "day" in i:
+            debt = is_liability(accounts[i["account"]])
+            if fits := bills.without_a_file(statements, lines, rules, i["account"], i["day"], -i["amount"] if debt else i["amount"]):
+                show = lambda v: money.show(abs(v), home.currency)  # noqa: E731
+                i |= {"bills": {n: f"{lines[n]['text']}, {show(lines[n]['flow'])} on {day_name(lines[n]['date'])}" for n in fits}, "debt": debt}
+                i["text"] += f" Perhaps a bill got its tip of {show(i['amount'])} later: {', or '.join(list(i['bills'].values())[:4])}."
+                i["fix"] = f"Ask the user for the final amount of the bill. Then run `sidon bill {fits[0]} {(abs(lines[fits[0]]['flow']) + abs(i['amount'])) / 10 ** money.decimals(home.currency):.{money.decimals(home.currency)}f}`. " + i["fix"]
+    return items + out
 
 
 def _steps(account: dict[str, Any], statements: list[dict[str, Any]], lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -117,6 +149,11 @@ def _steps(account: dict[str, Any], statements: list[dict[str, Any]], lines: lis
         elif s["start"] > first and s["opening"] is not None:
             before = sum(x["change"] for x in lines if first < x["booked"] < s["start"])
             amount = s["opening"] - have - before - _rest_of_day(lines, s, s["start"])
+            if amount and s.get("typed_balance"):
+                # The opening balance is the typed balance less the lines. So it also has a purchase that this file leaves out.
+                early = lambda day: s["start"] <= day <= _half_known(s)  # noqa: E731
+                left_out = sum(x["change"] for x in lines if early(x["booked"])) - sum(x["change"] for x in s["lines"] if early(_booked(x, s)))
+                amount = amount if s["opening"] - have - before - left_out else 0
             if amount:
                 hole = (day_shift(reach, 1), day_shift(s["start"], -1))
                 out.append({"start": s["start"], "closes": False, "day": s["start"], "printed": s["opening"], "amount": amount,
@@ -182,11 +219,11 @@ def _booked(x: dict[str, Any], s: dict[str, Any]) -> str:
 def _lines(statements: list[dict[str, Any]], account: str) -> list[dict[str, Any]]:
     """The day and the change of each line, counted from the statements and not from a system."""
     used = chain(statements, account)
-    out = [{"booked": _booked(x, s), **x} for s in used for x in s["lines"]]
-    for s in sorted((s for s in statements if s["account"] == account and s not in used), key=lambda s: (s["end"], s["start"]), reverse=True):
-        new = sorted(({"booked": _booked(x, s), **x} for x in s["lines"]), key=lambda x: not _covered(x["booked"], s, used))
+    out = [{"booked": _booked(x, s), "printed": True, **x} for s in used for x in s["lines"]]
+    for s in sorted((s for s in statements if s["account"] == account and s not in used), key=lambda s: (not s.get("typed_balance"), s["end"], s["start"]), reverse=True):
+        new = sorted(({"booked": _booked(x, s), "printed": not s.get("typed_balance"), **x} for x in s["lines"]), key=lambda x: not _covered(x["booked"], s, used))
         near = [x for x in out if s["start"] <= x["booked"] <= s["end"] or s["start"] <= x["date"] <= s["end"]]
-        inside = [x for x in near if s["start"] < min(x["booked"], x["date"]) and max(x["booked"], x["date"]) < s["end"]]
+        inside = [x for x in near if _half_known(s) < min(x["booked"], x["date"]) and max(x["booked"], x["date"]) < s["end"]]
         edge = [x for x in near if x not in inside]
         # Take away the lines that are already there. A file is complete between its first and its last
         # day, so for these lines the amount is enough. At the edges, a date must be the same too.
@@ -195,9 +232,19 @@ def _lines(statements: list[dict[str, Any]], account: str) -> list[dict[str, Any
                 left = Counter((x["change"], *(x[k] for k in same)) for x in old)
                 here = Counter((x["change"], *(x[k] for k in same)) for x in new)
                 old, new = _without(old, here, same), _without(new, left, same)
+        if s.get("typed_balance"):
+            for x in [x for x in old if x["printed"]]:  # A PDF can show the day of the purchase, and a download the day of the posting.
+                same_text = [y for y in new if (y["change"], y["text"]) == (x["change"], x["text"]) and days_apart(x["date"], y["date"]) <= TWIN_DAYS]
+                new = [y for y in new if y is not same_text[0]] if same_text else new
         out += [x for x in new if not _covered(x["booked"], s, used)]
         used = [*used, s]
-    return out
+    there = {x["id"] for x in out}
+    out = [x for x in out if x.get("final") not in there]
+    return out + [x | {"id": x["id"] + "+tip", "change": x["tip"]["amount"], "booked": x["tip"]["day"]} for x in out if "tip" in x]
+
+
+def _half_known(s: dict[str, Any]) -> str:
+    return day_shift(s["start"], FIRST_DAYS - 1) if s.get("typed_balance") else s["start"]
 
 
 def _without(rows: list[dict[str, Any]], gone: Counter[tuple[Any, ...]], same: tuple[str, ...]) -> list[dict[str, Any]]:
@@ -213,7 +260,7 @@ def _without(rows: list[dict[str, Any]], gone: Counter[tuple[Any, ...]], same: t
 
 def _covered(day: str, s: dict[str, Any], used: list[dict[str, Any]]) -> bool:
     """A longer file can still add to the first and the last day of another file: that day can be half full."""
-    return any(t["start"] <= day <= t["end"] and not (day == t["start"] > s["start"]) and not (day == t["end"] < s["end"]) for t in used)
+    return any(t["start"] <= day <= t["end"] and not (day <= _half_known(t) and t["start"] > s["start"]) and not (day == t["end"] < s["end"]) for t in used)
 
 
 def line_items(home: Home, tracker: dict[str, Any], books: dict[str, Any]) -> list[dict[str, Any]]:
@@ -274,7 +321,7 @@ def total_items(home: Home, tracker: dict[str, Any], books: dict[str, Any]) -> l
     explained: Counter[tuple[str, str]] = Counter()
     for side, system in ((1, books), (-1, tracker)):
         for line in system["lines"].values():
-            if line["category"] == "Income":
+            if line["category"] in ("Income", GIFT):
                 explained[(line["month"], "Income")] += side * line["flow"]
             elif line["category"] not in ("Transfer", "Value change", "Duplicate"):
                 explained[(line["month"], line["category"])] -= side * line["flow"]
@@ -348,7 +395,7 @@ def approve(home: Home, item_id: str, category: str) -> dict[str, Any]:
         raise SidonError(f"There is no open difference {item_id!r}.")
     if "line" not in item:
         raise SidonError("This difference has no automatic fix. " + item.get("fix", ""))
-    known = {*home.settings["categories"], "Income", "Transfer", "Value change", "Duplicate"}
+    known = {*home.settings["categories"], "Income", GIFT, "Transfer", "Value change", "Duplicate"}
     if category not in known:
         raise SidonError(f"{category!r} is not a category. Categories: {', '.join(sorted(known))}.")
     rules = home.load("rules")

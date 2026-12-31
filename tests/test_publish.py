@@ -4,12 +4,13 @@ import base64
 import hashlib
 import json
 import re
+import shutil
 
 import pytest
 from conftest import CODE, PASSCODE
 
-from sidon import NOTICE, cli, crypt, dashboard, design, guard, publish
-from sidon.home import Home, SidonError
+from sidon import NOTICE, cli, compare, crypt, dashboard, design, guard, publish, runs
+from sidon.home import Home, SidonError, read_json, write_json
 
 
 @pytest.fixture
@@ -167,3 +168,51 @@ def test_the_page_installs_on_a_home_screen(ready):
         assert data.startswith(b"\x89PNG") and "x".join(str(int.from_bytes(data[n : n + 4])) for n in (16, 20)) == icon["sizes"]
         assert icon["src"] in (docs / "sw.js").read_text()
     assert 'rel="apple-touch-icon" href="icon-180.png"' in page and page.count('name="theme-color"') == 2
+
+
+@pytest.fixture
+def own(ready, tmp_path, monkeypatch):
+    """A copy of the demo that a test can change."""
+    shutil.copytree(ready[0].path, tmp_path / "own")
+    monkeypatch.setenv("SIDON_HOME", str(tmp_path / "own"))
+    return Home(tmp_path / "own"), ready[1]
+
+
+def test_an_open_error_needs_a_yes(own, capsys):
+    home, root = own
+    page = root / "docs" / "index.html"
+    write_json(home.data / "comparison.json", {**read_json(home.data / "comparison.json"), "items": [compare._item("line-1", "2031-06", compare.ERROR, 900, "Demo Noodle Bar: only the ledger counts this line.")]})
+    rows = runs.log(home)
+    runs._record(home, rows[-1] | {"open": ["line-1", "line-2"]})
+    dashboard.write(home)
+    assert cli.main(["publish"]) == 2
+    said = capsys.readouterr().err
+    assert "Demo Noodle Bar: only the ledger counts this line. There is 1 more." in said and "publish it anyway" in said and not page.exists()
+    assert cli.main(["publish", "--anyway"]) == 0 and page.exists()
+
+
+@pytest.mark.parametrize(("row", "text"), [({"state": "started"}, "did not finish"), ({"systems": {"tracker": "failed", "books": "done", "comparison": "skipped"}}, "The tracker failed")])
+def test_a_system_that_failed_stops_the_page(own, row, text):
+    home, _ = own
+    runs._record(home, runs.log(home)[-1] | row)
+    dashboard.write(home)
+    with pytest.raises(SidonError, match=text):
+        publish.publish(home)
+
+
+@pytest.mark.parametrize("name", ["rules", "money", "balances"])
+def test_newer_data_needs_a_refresh(own, name):
+    home, _ = own
+    publish.publish(home)
+    home.save(name, {**home.load(name), "new": []} if name != "balances" else [*home.load(name), {"account": "x", "date": "2031-01-01", "amount": 1}])
+    for anyway in (False, True):
+        with pytest.raises(SidonError, match="newer than the page"):
+            publish.publish(home, anyway=anyway)
+
+
+def test_a_timing_difference_and_a_missing_file_do_not_stop_it(own):
+    home, _ = own
+    items = [compare._item("a", "2031-06", compare.TIMING, 900, "A payment is on its way."), compare._item("b", "2031-06", compare.MISSING, 900, "A statement is not there.")]
+    write_json(home.data / "comparison.json", {**read_json(home.data / "comparison.json"), "items": items})
+    dashboard.write(home)
+    assert publish.publish(home).exists()

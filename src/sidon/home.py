@@ -36,6 +36,9 @@ CATEGORIES = [
     "Leisure", "Travel", "Education", "Family", "Fees and interest", "Other",
 ]  # fmt: skip
 
+#: Money that a person gives and that does not come again. It is income in its month, and the forecast does not expect it.
+GIFT = "Gift or support"
+
 
 class SidonError(Exception):
     """A problem that the user can fix. The text says how."""

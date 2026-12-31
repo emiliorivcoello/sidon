@@ -11,6 +11,10 @@ Tell the user before the first time: "Anyone who has the address can load the lo
 setup code and your passcode together. The address contains your GitHub name." **Ask for a clear yes before the first publish**, and before each change
 of the place. After that, publish with each update without asking.
 
+If an error is open or a system failed, `./sidon publish` stops and says why. Read the reason to the user, and correct it with the skill `reconcile`. If the user does not
+want to wait, ask: "The page will show this open error. Publish it anyway?" Only after a yes, run the same command with `--anyway`. If Sidon says that the data is newer
+than the page, run `./sidon refresh` and publish again, without a question.
+
 ## Choose the place
 
 Ask one question: "Do you want your dashboard as a web page, with an icon on your phone and your computer?" Recommend it: it is the best way to use Sidon. But it is the choice of

@@ -74,9 +74,9 @@ def test_the_published_page_does_not_suggest_itself(user, secret, tmp_path):
     opened = publish.unlock(page, *secret)
     assert "Open Sidon like an app" not in opened and "</footer>" in opened and dashboard.PLAIN_MARK in opened
     # A page in a folder of git goes to the web. A page in another folder is only a file to look at.
-    cli.cmd_publish(user, Namespace(to=str(tmp_path / "look")))
+    cli.cmd_publish(user, Namespace(to=str(tmp_path / "look"), anyway=False))
     assert app.suggestion(user)
-    cli.cmd_publish(user, Namespace(to=str(target)))
+    cli.cmd_publish(user, Namespace(to=str(target), anyway=False))
     assert app.said(user)["said"] == "yes" and app.suggestion(user) is None
 
 

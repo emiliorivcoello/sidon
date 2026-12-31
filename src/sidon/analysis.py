@@ -12,8 +12,8 @@ import json
 import re
 from typing import TYPE_CHECKING, Any
 
-from . import forecast, money, regular
-from .home import Home, SidonError, is_liability
+from . import forecast, money, rates, regular
+from .home import GIFT, Home, SidonError, is_liability
 from .months import day_name, day_shift, days_apart, name, of, shift
 from .readers.moves import BACK
 from .setup_flow import EVERY
@@ -28,7 +28,7 @@ STATES = {"done": "Done", "better": "Better", "mixed": "Mixed", "worse": "Worse"
 MOST = 6
 #: The 2 halves of a transfer can be this many days apart.
 WAIT = 5
-NOT_SPENT = ("Income", "Transfer", "Value change", "Duplicate")
+NOT_SPENT = ("Income", GIFT, "Transfer", "Value change", "Duplicate")
 #: The signs of the facts that ask the user for something, although nothing is wrong: a bill that is not in the list, one that did
 #: not come, one that comes next month, and what the interest costs.
 ASKS = ("\U0001f501", "\U0001f50d", "\U0001f5d3\ufe0f", "\U0001f4c5")
@@ -60,6 +60,8 @@ def numbers(page: Page, month: str) -> dict[str, Any]:
         "month": month, "not_complete": page.not_complete(month), "compared_with": past, "income": income, "spending": spent, "kept": income - spent,
         "categories": [], "net_worth": page.worth(month), "debts": [], "accounts": {},
     }  # fmt: skip
+    if gifts := page.gifts(month):
+        out["gifts_and_support"] = gifts  # A part of the income.
     if income > 0:
         out["kept_percent"] = percent(income - spent, income)
     if past:
@@ -94,14 +96,17 @@ def numbers(page: Page, month: str) -> dict[str, Any]:
     if done := forecast.grade(page, month):
         out["forecast_of_this_month"] = {"spending": done["amount"], "from": done["low"], "to": done["high"], "result": "above" if done["outside"] > 0 else "below" if done["outside"] else "inside"}
     if (coming := shift(month, 1)) >= page.now and (said := forecast.look(page, coming)):
-        out["forecast_for_next_month"] = {"month": coming, "spending": said["amount"], "from": said["low"], "to": said["high"], "regular_bills": said["bills"], "kept": said["income"] - said["amount"]}
+        out["forecast_for_next_month"] = {"month": coming, "spending": said["amount"], "from": said["low"], "to": said["high"], "regular_bills": said["bills"], **({"large_costs": said["planned"]} if said.get("planned") else {}), "kept": said["income"] - said["amount"]}
     return out
 
 
 def _debt(page: Page, month: str, account: dict[str, Any], owed: int) -> dict[str, Any]:
-    d = account.get("details", {})
+    rate, source = rates.known(account, page.statements)
+    d = account.get("details", {}) | ({"rate": rate} if rate else {})
     row = {"name": account["name"], "kind": account["kind"], "owed": owed}
     row |= {k: d[k] for k in ("limit", "rate", "payment") if k in d}
+    if rate and account["kind"] != "card":
+        row["rate_from"] = source
     if d.get("limit"):
         row["limit_used_percent"] = percent(max(owed, 0), d["limit"])
     # A card that the user pays in full costs no interest, so its rate alone says nothing.
@@ -135,6 +140,13 @@ def _payoff(month: str, owed: int, rate: float, payment: int) -> tuple[str, int]
     return shift(month, count), round(interest)
 
 
+def _more(page: Page, payment: int) -> int:
+    """About a tenth of the payment, as a round amount."""
+    part, unit = payment // 10, 10 ** money.decimals(page.currency)
+    size = max(unit, 10 ** (len(str(max(part, 1))) - 1))
+    return max(1, -(-part // size)) * size
+
+
 def loans(page: Page, month: str) -> list[dict[str, Any]]:
     """Each loan with a debt in this month. If its rate and its payment are known, also its last month and the interest until then."""
     out = []
@@ -144,6 +156,10 @@ def loans(page: Page, month: str) -> list[dict[str, Any]]:
             row = _debt(page, month, a, balance["amount"]) | {"id": i}
             if row.get("ends", "never") != "never":
                 row["interest_left"] = _payoff(month, row["owed"], float(row["rate"]) / 1200, row["payment"])[1]
+                extra = _more(page, row["payment"])
+                ends, interest = _payoff(month, row["owed"], float(row["rate"]) / 1200, row["payment"] + extra)
+                if ends < row["ends"]:
+                    row["pay_more"] = {"each_month": extra, "ends": ends, "less_interest": row["interest_left"] - interest}
             out.append(row)
     return sorted(out, key=lambda d: (-d["owed"], d["name"]))
 
@@ -310,7 +326,7 @@ def _interest(debts: list[dict[str, Any]], show: Any) -> list[dict[str, str]]:
         top = max(cost, key=lambda d: float(d["rate"]))
         high = f"The highest rate is {top['rate']}%, on {top['name']}." if len(cost) > 1 else f"The rate of {top['name']} is {top['rate']}%."
         out.append({"kind": "info", "icon": "\U0001f4c5", "title": f"Interest costs about {show(sum(d['interest_each_month'] for d in cost))} each month",
-                    "text": f"{high} Sidon calculates this from the balances and the rates that you gave."})  # fmt: skip
+                    "text": f"{high} Sidon calculates this from the balances and the interest rates."})  # fmt: skip
     for d in debts:
         if d.get("ends") == "never":
             out.append({"kind": "watch", "icon": "\u26a0\ufe0f", "title": f"The payment for {d['name']} is too small", "text": f"{show(d['payment'])} each month is not more than the interest, so the debt does not go down."})

@@ -8,7 +8,7 @@ import shutil
 import pytest
 from conftest import CODE, PASSCODE
 
-from sidon import cli, crypt, vault
+from sidon import cli, crypt, decisions, vault
 from sidon.home import DATA_VERSION, Home, SidonError
 
 NAME, TEXT = "statement 2031-06 Example Harbor Bank.pdf", b"%PDF Demo Noodle Bar 41.50 2031-06-14"
@@ -64,6 +64,14 @@ def test_round_trip(mine, root, tmp_path):
     assert vault.open_(new, root) == (count, None)
     assert content(new) == content(mine)
     assert not (tmp_path / "config").exists()  # A cloud session writes no secret to the disk.
+
+
+def test_the_decisions_of_the_user_come_back(mine, root, tmp_path):
+    decisions.add(mine, "Count the gym as Health", "A rule for Demo Gym")
+    before = decisions.read(mine)
+    vault.save(mine, root)
+    vault.open_(new := other(tmp_path), root)
+    assert "Demo Gym" in before and decisions.read(new) == before
 
 
 def test_the_vault_shows_nothing(mine, root):

@@ -11,7 +11,7 @@ import re
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from . import money
+from . import money, rates
 from .home import LIABILITY_KINDS, MARKET_KINDS, Home, SidonError, is_liability, read_json
 from .months import check as month_check
 from .months import name as month_name
@@ -96,6 +96,8 @@ def left(home: Home, account: dict[str, Any], first: bool | None = None) -> list
     done = {*account.get("details", {}), *account.get("unknown", [])}
     if account["source"] == "manual" and any(b["account"] == account["id"] for b in home.load("balances")):
         done.add("balance")
+    if first is not True and "rate" not in done and rates.calculated(account, _records(home, account["id"])):
+        done.add("rate")
     return [f for f in (fields(account) if first is None else now(home, account, first)) if f not in done]
 
 
@@ -147,6 +149,9 @@ def differs(home: Home) -> list[str]:
                 continue
             out.append(f"{a['name']}: the statement prints the {shown(home, f, found[f])}. You typed {shown(home, f, typed[f]).removeprefix(WORDS[f] + ' ')}. "
                        f"To use the statement: `sidon account {a['id']} {f} statement`.")  # fmt: skip
+        if "rate" not in found and not a.get("closed") and (other := rates.other(a, _records(home, a["id"]))):
+            out.append(f"{a['name']}: you typed an interest rate of {typed['rate']}%. The interest on its statements shows about {other}%. Which one is right? "
+                       f"For the statements: `sidon account {a['id']} rate calculated`. For the typed one: `sidon account {a['id']} rate keep`.")  # fmt: skip
     return out
 
 
@@ -159,7 +164,7 @@ def gaps(home: Home) -> list[str]:
     """What the user skipped, 1 text for each account. A missing balance is in the list of missing data."""
     out = []
     for a in home.load("accounts"):
-        skipped = [WORDS[f] for f in unknown(a)]
+        skipped = [WORDS[f] for f in unknown(a) if not (f == "rate" and rates.calculated(a, _records(home, a["id"])))]
         if skipped and not a.get("closed"):
             names = ", ".join(skipped[:-1]) + " and " + skipped[-1] if len(skipped) > 1 else skipped[0]
             out.append(f"{a['name']}: not known yet: {names}.")
