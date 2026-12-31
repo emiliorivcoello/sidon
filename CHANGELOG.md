@@ -2,7 +2,10 @@
 
 The newest version is first. Each version says if Sidon calculates any number in a new way.
 
-## Next
+## 0.4.0
+
+The first screen answers in seconds, and a new tab shows your cash flow. You repair fewer numbers: Sidon knows a bill whose tip came later, and it separates
+your salary from gifts. The forecast knows the large costs that you expect.
 
 ### New
 
@@ -16,7 +19,6 @@ The newest version is first. Each version says if Sidon calculates any number in
 - The tab Spending has a switch: "All spending" and "Regular bills".
 - On a phone, "All advice" on the Overview opens the Analysis. On a computer, the Analysis stays in the menu.
 - The year has the same form: short cards on the Overview, and the charts in Cash flow.
-
 - A bill counts 1 time when its tip comes later. If a newer CSV file shows the final amount, Sidon uses it. If the files cannot prove it, Sidon asks: "Is this 1 bill
   with a tip, or 2 bills?" The new command is `sidon bill`.
 - The first 6 days of a CSV file without a balance are not complete, because a bank can put a purchase in the file before. Both systems now add what is missing there.

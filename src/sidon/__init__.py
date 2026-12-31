@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Sidon: a private personal finance tracker."""
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 #: The version of the files in the user's data folder. `migrate.py` moves old files forward.
 DATA_VERSION = 1
